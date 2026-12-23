@@ -123,6 +123,12 @@ function applyLevelMood(name) {
     hemi.color.set(0xa89f8c); hemi.groundColor.set(0x14110c); hemi.intensity = 0.06
     amb.color.set(0x332f28); amb.intensity = 0.035
     overheadShadow.color.set(0xe6e4d8)
+  } else if (name === 'level3') {
+    scene.background.set(0x0e0c0a)
+    scene.fog.color.set(0x171310); scene.fog.density = 0.055
+    hemi.color.set(0xb0a294); hemi.groundColor.set(0x16120e); hemi.intensity = 0.06
+    amb.color.set(0x37302a); amb.intensity = 0.035
+    overheadShadow.color.set(0xe8e2d2)
   } else {
     scene.background.set(0x241d0e)
     scene.fog.color.set(0x3a2f14); scene.fog.density = 0.05
@@ -149,10 +155,15 @@ const LEVEL_COPY = {
     objective: 'Follow the tram rails. They end at EL3A — the only room down here with good light.',
     toast: 'Level 2 — Abandoned Utility Halls. Unsafe. Unsecure. Walk softly.',
     collapse: 'You wake on concrete with someone else\'s handprints up both your arms.'
+  },
+  level3: {
+    objective: 'The elevator needs main power. Boiler first, Generator Hall second — and nothing down here hunts by sight alone.',
+    toast: 'Level 3 — Electrical Station. Mind the gates. Mind the dark. Mind what\'s listening.',
+    collapse: 'You come to in a brick hall, hands cleaner than you left them. That\'s worse.'
   }
 }
 // where each level's exit leads (null: nothing built past it yet)
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: null }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: null }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -388,10 +399,17 @@ function takePickup(rec) {
     if (want(0.45)) give('battery', 'Battery')
     if (want(hotbar.has('flashlight') ? 0.06 : 0.55)) give('flashlight', 'Flashlight')
     if (levelName === 'level2' && want(0.3)) give('silence', 'Liquid Silence')
+    if (levelName === 'level3') { // the abundance anomaly — this level restocks itself
+      if (want(0.65)) give('firesalt', 'Firesalt')
+      if (want(0.25)) give('silence', 'Liquid Silence')
+      if (want(0.3)) give('almond', 'Almond Water')
+    }
     if (want(0.35)) {
-      const ids = levelName === 'level2'
-        ? ['l2-circuits', 'l2-clump', 'l2-doors', 'l2-smilers', 'l2-tramway']
-        : ['meg-crate', 'corridor-camp', 'pipes-hint', 'flicker-warning']
+      const ids = levelName === 'level3'
+        ? ['l3-generator', 'l3-boiler', 'l3-assembly', 'l3-sanctum', 'l3-purpified', 'l3-hotspot', 'l3-hounds', 'l3-bars', 'l3-firesalt', 'cookbook']
+        : levelName === 'level2'
+          ? ['l2-circuits', 'l2-clump', 'l2-doors', 'l2-smilers', 'l2-tramway']
+          : ['meg-crate', 'corridor-camp', 'pipes-hint', 'flicker-warning']
       const id = ids[(Math.random() * ids.length) | 0]
       hotbar.add('note', 1)
       grabbed.push('a note')
@@ -423,7 +441,7 @@ function takePickup(rec) {
   }
   if (!ok) { rec.taken = false; rec.mesh.visible = true; rec.ring.visible = true; toast('Hotbar full!'); return }
   audio.pickup()
-  const names = { almond: 'Almond Water — Object 1', energy: 'Energy Bar', battery: 'Battery', flashlight: 'Flashlight [F to toggle]', camcorder: 'VHS Camcorder [F to toggle]', silence: 'Liquid Silence — Object 17 [F to pour]' }
+  const names = { almond: 'Almond Water — Object 1', energy: 'Energy Bar', battery: 'Battery', flashlight: 'Flashlight [F to toggle]', camcorder: 'VHS Camcorder [F to toggle]', silence: 'Liquid Silence — Object 17 [F to pour]', firesalt: 'Firesalt — burn [F]' }
   toast(`Picked up ${names[rec.type] || rec.type}`)
   if (rec.type === 'flashlight') setTimeout(() => toast('F / CLICK — toggle the flashlight. Batteries die. So does sanity.', 3600), 2900)
   refreshVM()
@@ -477,6 +495,17 @@ function useItem() {
     world.pourSilence(controller.pos.x, controller.pos.z, 20)
     audio.hush(20)
     toast('Liquid Silence. The room goes deaf. So does whatever is in it.', 3600)
+  } else if (id === 'firesalt') {
+    if (!hotbar.consume('firesalt')) return
+    audio.firesalt()
+    stats.sanity = Math.min(100, stats.sanity + 5)
+    let scared = 0
+    if (world.hounds) for (const h of world.hounds) {
+      if (Math.hypot(h.x - controller.pos.x, h.z - controller.pos.z) < 15) {
+        h.state = 'lurk'; h.path = []; h.lastKnown = null; h.lastStimT = -99; h.cooldown = 3; scared++
+      }
+    }
+    toast(scared ? 'Firesalt blooms cold orange. The Hounds reconsider their evening.' : 'Firesalt burns cold and orange, briefly. It smells of struck matches and old pennies.', 3400)
   } else if (id === 'note') {
     audio.paper()
     openNote('manila')
@@ -553,6 +582,13 @@ const TITLE_COPY = {
     quote: 'Miles of maintenance tunnel, pipes on every wall, machines that grew back after they were stripped. Most of the doors are locked. Some of the lights are violet. Nothing down here needs to see you to find you.',
     obj: 'Follow the <b>tram rails</b> to EL3A. Throw breakers <b>A, B and C</b>. Then find the door marked <b>3</b> — quietly.',
     diffNum: 3, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
+  },
+  level3: {
+    h1: 'LEVEL&nbsp;3',
+    sub: '“ E L E C T R I C A L &nbsp; S T A T I O N ”',
+    quote: 'An old electrical facility that never got the memo about being abandoned. The machinery runs itself, the pipes carry something black and hot, and behind the indestructible bars, something tall is learning your habits. The supplies are endless. So is the attention.',
+    obj: 'Open the <b>sludge valve</b> in the Boiler Room. Let the pressure build. Throw the <b>main breaker</b> in the Generator Hall. Then take the <b>elevator</b> down — quietly.',
+    diffNum: 5, diff: ['Extreme Danger.', 'Unsecure.', 'High Entity Count.']
   }
 }
 let pickedLevel = 'level0'
@@ -566,7 +602,7 @@ function setTitleCard(name) {
   document.querySelector('.diffNum').textContent = c.diffNum
   for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2' }
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3' }
 for (const [id, name] of Object.entries(PICKERS)) {
   $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
 }
@@ -607,7 +643,7 @@ function startNoclip(target = NEXT_LEVEL[levelName], push = world.exitPush) {
   game.endingT = 0
   game.endTarget = target
   game.endPush = push
-  if (levelName === 'level2') audio.doorOpen(true)
+  if (levelName === 'level2' || levelName === 'level3') audio.doorOpen(true)
   else audio.noclipFall()
   if (document.pointerLockElement) document.exitPointerLock()
   $('interactPrompt').classList.add('hidden')
@@ -618,7 +654,7 @@ function showComingSoon() {
   const mm = String(Math.floor(game.levelRunTime / 60)).padStart(2, '0')
   const ss = String(Math.floor(game.levelRunTime % 60)).padStart(2, '0')
   $('runStats').innerHTML = [
-    [`${mm}:${ss}`, 'TIME IN LEVEL 2'],
+    [`${mm}:${ss}`, `TIME IN LEVEL ${levelName.replace('level', '')}`],
     [`${Math.round(game.distance)}m`, 'DISTANCE WALKED'],
     [`${Math.round(stats.sanity)}%`, 'SANITY REMAINING'],
     [`${game.cratesOpened}`, 'CRATES OPENED'],
@@ -736,6 +772,110 @@ function updateLevel2(dt, prox) {
   else if (up > 0 || game.told.has('exitSeen')) setObjective(`Breakers  ${board}  — look for violet light.`)
   else if (game.corridorFound) setObjective('Read the wall map. Three dead blocks, three breakers: A, B, C. Violet lamps mark them.')
   else setObjective(LEVEL_COPY.level2.objective)
+}
+
+// ============================ Level 3 rules ============================
+// Same split: the level reports, main decides what it costs and says.
+const LEVEL3_EVENTS = {
+  back() { startNoclip('level2', { x: -level.backDoor.nx, z: -level.backDoor.nz }) },
+  valveOpen() {
+    audio.valveTurn()
+    game.holdToast = elapsed + 5
+    toast('The wheel turns against a scream of rust. Behind the brick, pipes groan and begin to fill. Pressure builds while you walk — the Generator Hall breaker is fed from here.', 5400)
+  },
+  pressureFull() {
+    audio.powerUp()
+    toast('A gauge settles somewhere behind the walls. The lines hold their breath — the main breaker will take it now.', 4600)
+  },
+  breakerDead() {
+    audio.spark(0.9, 0)
+    game.glitchSpike = Math.max(game.glitchSpike, 0.3)
+    toast('Dead. The panel is a black mouth — no pressure behind it. The Boiler Room valve feeds this hall. Open the valve.', 4800)
+  },
+  breakerWeak(ev) {
+    audio.spark(0.8, 0)
+    toast(`It clunks, holds for half a second, and lets go. Pressure ${Math.round(ev.pressure * 100)}%. Give the lines time to fill.`, 4400)
+  },
+  breakerOn() {
+    audio.breaker()
+    audio.powerUp()
+    game.glitchSpike = Math.max(game.glitchSpike, 0.5)
+    game.holdToast = elapsed + 5
+    toast('MAIN POWER. Every lamp in the south halls strikes at once — and everything that was listening just heard it. The elevator is awake. MOVE.', 5400)
+  },
+  elevatorPower(ev) { if (ev.dist < 45) audio.elevatorDing() },
+  elevatorCall(ev) { if (ev.dist < 30) audio.elevatorDing() },
+  elevatorDead() {
+    audio.clang()
+    toast('The call button is a doorstop. No power reaches it — Boiler Room valve first, then the Generator Hall breaker.', 4400)
+    game.told.add('exitSeen')
+  },
+  roomEnter(ev) {
+    const lines = {
+      boiler: 'BOILER ROOM. The hottest room you have ever stood in, and the pipes are full of something black.',
+      generator: 'GENERATOR HALL. The machines down here run themselves. The main breaker is set into the far wall.',
+      assembly: 'ASSEMBLY LINE. The belt never stops. Neither does it ever empty.',
+      sanctum: 'SANCTUM. Someone painted the angel, then ended the face. Do not stay for the sermon.',
+      elevator: 'The elevator lobby. Past the checkpoint, past the good light — the doors are waiting on power.'
+    }
+    if (lines[ev.room]) once(`room-${ev.room}`, lines[ev.room], 4600)
+  },
+  steam(ev) { audio.steam(Math.max(0, 1 - ev.dist / 16) ** 1.6, panTo(ev.x, ev.z), ev.dur) },
+  sludge() { once('sludge', 'Black sludge. It eats boot leather like it is paid by the minute. Go around.', 4400) },
+  hotspot(ev) {
+    const d = Math.hypot(ev.x - controller.pos.x, ev.z - controller.pos.z)
+    audio.hotspotScream(Math.max(0.25, 1 - d / 14), panTo(ev.x, ev.z))
+    hurtSanity(4)
+    once('hotspot', 'Your name, in a voice behind the wall. Keep walking. Do not answer it.', 4600)
+  },
+  hotspotAmbient(ev) {
+    audio.whisper()
+    if (Math.random() < 0.5) audio.hotspotScream(0.3, panTo(ev.x, ev.z))
+  },
+  houndWake(ev) {
+    if (ev.dist > 26) return
+    audio.houndBark(Math.max(0.2, 1 - ev.dist / 26), panTo(ev.x, ev.z))
+    if (elapsed < game.holdToast) return
+    once('hound', 'Breathing that keeps time with yours. It hunts by ear — crouch, stillness, dark. Break its line of hearing and it loses the thread.', 4800)
+  },
+  houndBark(ev) { if (ev.dist < 32) audio.houndBark(Math.max(0.15, 1 - ev.dist / 32), panTo(ev.x, ev.z)) },
+  houndLost(ev) {
+    if (ev.dist > 25) return
+    toast(ev.safe ? 'It stops at the checkpoint. Gamma’s doors stay shut to it — this once.' : 'The breathing stops. It lost your line. Stay quiet a while longer.', 3000)
+  },
+  houndHit() {
+    hurtSanity(26)
+    stats.stamina = Math.max(stats.stamina, 45) // adrenaline: enough to break away
+    game.glitchSpike = 1.25
+    audio.sting()
+    toast('Teeth, then a wrench — it works on limbs now, and gives you back to the walls. RUN. Then be silent.', 3400)
+  }
+}
+function updateLevel3(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL3_EVENTS[ev.type]) LEVEL3_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  hurtSanity(fx.sanity * dt)
+  if (fx.steam) { once('steam3', 'Live steam, breathing in and out. Time the gaps — it scalds through anything but distance.'); game.glitchSpike = Math.max(game.glitchSpike, 0.22) }
+  if (fx.heat > 0.45) {
+    stats.staminaDelay = Math.max(stats.staminaDelay, 0.4)
+    once('heat3', 'The heat sits on your chest. You won’t catch your breath in here.')
+  }
+  const sm = world.smiler // nearest Hound
+  if (sm.active && sm.dist < 9) {
+    hurtSanity((9 - sm.dist) * 0.35 * dt)
+    if (once('houndNear', 'That breathing is keeping time with yours. Crouch. Still. Dark. Let it pass.')) audio.whisper()
+  }
+  game.clangTimer -= dt
+  if (game.clangTimer <= 0) { game.clangTimer = 9 + Math.random() * 17; audio.clang() }
+
+  const st = world.state
+  if (prox > 0.35 && st.powered) setObjective('The elevator doors are open. In. Down. Now.')
+  else if (st.powered) setObjective('Main power holds. The south lobby elevator is awake — and so is everything else.')
+  else if (st.valveOpen && st.pressure >= 1) setObjective('Pressure holds. The Generator Hall breaker will take it now — south wall.')
+  else if (st.valveOpen) setObjective(`Pressure building… ${Math.round(st.pressure * 100)}%. The Boiler Room feeds the Generator Hall. Give it time.`)
+  else if (game.told.has('room-boiler')) setObjective('Open the sludge valve in the Boiler Room — mind the steam and the black pool under it.')
+  else if (game.told.has('exitSeen')) setObjective('No power, no elevator. The Boiler Room valve first.')
+  else setObjective(LEVEL_COPY.level3.objective)
 }
 
 // ============================ helpers ============================
@@ -884,6 +1024,7 @@ function animate() {
     } else if (safeNow && !game.corridorFound) {
       game.corridorFound = true // Level 1's corridors, or Level 2's EL3A
       if (levelName === 'level2') toast('EL3A — OFFICE SPACE. Warm light, a kettle, a map. Nothing follows you in here.', 4600)
+      else if (levelName === 'level3') toast('BASE GAMMA. Warm light, a kettle, a working television — showing static. Nothing follows you in here. Mind the finger prick on your way out.', 5200)
       else {
         setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
         audio.whisper()
@@ -945,6 +1086,7 @@ function animate() {
         setObjective('Look for a green EXIT light — corridor doors keep the dark honest.')
       }
     } else if (levelName === 'level2') updateLevel2(dt, prox)
+    else if (levelName === 'level3') updateLevel3(dt, prox)
     else {
       if (prox > 0.5 && !game.exitHinted) {
         game.exitHinted = true
@@ -990,6 +1132,7 @@ function animate() {
     if (ct >= 1.05 && stats.sanity <= 0) {
       controller.pos.copy(spawnPos)
       if (levelName === 'level2' && game.corridorFound) controller.pos.set(level.el3a.x, 0, level.el3a.z) // someone dragged you home
+      else if (levelName === 'level3' && game.corridorFound) controller.pos.set(level.baseGammaCenter.x, 0, level.baseGammaCenter.z) // Gamma collects its strays
       controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
       stats.sanity = 30; game.collapses++
       toast(LEVEL_COPY[levelName].collapse, 4200)
@@ -1210,3 +1353,4 @@ function animate() {
   composer.render()
 }
 animate()
+

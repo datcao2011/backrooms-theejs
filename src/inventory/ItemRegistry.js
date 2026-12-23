@@ -52,6 +52,14 @@ export const ITEM_DEFS = {
       <path d="M25 14l-3 6h6l-3 6" stroke="#ffe27a" stroke-width="1.6" fill="none"/>`),
     desc: 'Recharges the flashlight [F].'
   },
+  firesalt: {
+    name: 'Firesalt', stackable: true, maxStack: 16,
+    icon: svg(`<path d="M14 20h20l3 20H11z" fill="#7a5c38"/>
+      <rect x="12" y="16" width="24" height="5" rx="2" fill="#4a3820"/>
+      <path d="M20 6l3 6-4 1 3 5-6-1-1-5z" fill="#ff9a3a"/>
+      <path d="M31 9l2 4-3 1 2 3-4-1-1-3z" fill="#ffb35c"/>`),
+    desc: 'Object 15. Burn it [F]: warmth, steady hands — and things back off the light.'
+  },
   silence: {
     name: 'Liquid Silence', stackable: true, maxStack: 8,
     icon: svg(`<rect x="20" y="8" width="8" height="6" rx="1" fill="#6f7276"/>
@@ -333,5 +341,136 @@ First the pipes blocked. Then they burst, and the halls smelled like a butcher's
 That's how we saw how many of the faces weren't ours.
 
 They like the dark blocks. They like your torch even more: it tells them where you are. Turn it off, keep a lamp over your head, and get that breaker up. They cannot stand it when the tubes strike.`
+  },
+  // ================= Level 3 — Electrical Station =================
+  'l3-arrival': {
+    title: '— grease-pencil on the doorframe, still wet —',
+    body: `LEVEL 3. The Electrical Station. Survival Difficulty 4: unsafe, unsecure, high entity count — and "high" is doing a lot of work in that sentence.
+
+You came through the Level 2 door. That steel leaf behind you goes back. Everything else here goes somewhere worse, so read the walls:
+
+• The level runs on MAIN POWER and the mains are dead. The elevator in the Base Gamma annex takes you to Level 4 or 5 — but only once the Generator Hall breaker holds, and the breaker only holds once the Boiler Room valve is open and pressure is built.
+• Generator Hall: south-west. Boiler Room: north-east. Follow the heat for the boiler; follow the hum for the hall. The Assembly Line hall in the middle is lit and stocked — restock there.
+• The dark narrow stretches are hotspots. People hear things in them. Things that agree with each other. Walk through, don't linger, don't listen for words.
+• Indestructible bars block half this level. What's behind them is not your business. Mine neither. Keep walking.
+
+— off the last Level 2 maintenance card, someone added a line in different ink: "They hear the breaker. They always hear the breaker."`
+  },
+  'l3-generator': {
+    title: 'GENERATOR HALL — MAIN BREAKER procedure',
+    body: `The big panel on the south wall is the MAIN BREAKER. It has one job: power the elevator annex.
+
+If you throw it with the boiler shut, it trips instantly and the whole hall hears it. The generator is starved until the Boiler Room sludge valve is open and pressure has built. You'll know: the floor stops shaking, the gauges come up, the hum goes from a cough to a note.
+
+• Throw it only when pressure holds. Then LEAVE — every ear on this level just heard where you're standing.
+• The machines here run themselves. Some of them spark. Some of them grow back. Don't put your hand near a wheel that isn't plugged into anything.
+• Firesalt turns up in the trays here. Burn it if a Hound is close. It hates the light-back.`
+  },
+  'l3-boiler': {
+    title: 'BOILER ROOM — sludge valve card',
+    body: `The black stuff in the pipes is not oil. It's scalding, it's poison, and the fumes alone will cook your brain given time. The pools on the floor are the same stuff. Step around them. If you step in them, keep moving and don't breathe deep — and get the burns looked at in Base Gamma.
+
+The big wheel on the south pipe is the sludge valve. Open it and the boiler drinks. Pressure builds over a minute or so — you'll feel it in the floor. When the gauges hold steady, the Generator Hall breaker will stay up.
+
+The floor vents blow steam on a cycle. Count the cycle, then cross in the gap. Heat burns stamina here — you will not catch your breath in this room. Work fast, then get out.`
+  },
+  'l3-assembly': {
+    title: 'ASSEMBLY LINE — sector inventory sheet',
+    body: `Whatever this place assembles, it assembles everything. Bottles, bars, batteries, tools — the line sets them out in piles like it's apologising. M.E.G. estimates say most of what the organisation owns came off floors like this one. Take what you can carry. Then take a little less, because you still have to walk.
+
+Notes from the last inventory team:
+• The belt never stops. The stock replenishes itself through means nobody will sign their name to.
+• Crates here are honest crates. Open them.
+• If the line-side lights start sagging rhythmically, that's the mains breathing. Count it. When it stops breathing, move.`
+  },
+  'l3-basegamma': {
+    title: 'BASE GAMMA — PUBLIC SECTOR welcome card',
+    body: `Welcome to Base Gamma, wanderer. Minerva Muñoz, Base Leader. This annex (public sector checkpoint) is open to anyone who reaches it — food, water, a bunk, and the strongest Wi-Fi signal in the Backrooms, such as it is.
+
+House rules, non-negotiable:
+• Everyone gets finger-pricked at the desk. Blood colour check. No exceptions, no ranks, no "you know who I am". We lost good people to a Skin-Stealer who smiled nicely at the door. Don't argue with the guard.
+• Hounds will not cross the threshold while the annex lamps are up. Keep them up. If a lamp dies, report it, don't just walk past it.
+• Don't wander toward the blue lounge the Jerry people run, and don't accept anything from Scylla Colony. There is a reason both are banned.
+• The elevator east takes you onward — Level 4 or 5, whichever it has decided. It needs main power: Generator Hall breaker, Boiler Room valve. Both are marked.
+
+Rest. Eat. Then go quietly.`
+  },
+  'l3-sanctum': {
+    title: '— diary page, frantic hand, seed-stained endpapers —',
+    body: `They covered the bricks with canvas again. The tall one, with wings. Someone has scribbled the face out so hard the paper tore. It is always the face.
+
+I did not make her. But I tend what she left, and these dim vault rooms are the only quiet left in the whole station. The pests from Base Gamma can have their machines. She had this place once, before him, before the burning and the long fall. The paintings are newer than the walls. I know. I have been... careful. Quiet. Present, in the way weather is present.
+
+If you are reading this, you are one of the pests. Leave the offerings alone. Leave the statues alone. The one in the corner with the purple in her bricks was like you, once, in the way that matters.`
+  },
+  'l3-purpified': {
+    title: '— inscription, painted by hand beside something purple —',
+    body: `My beautiful creation, seeing you in such a state hurts me more than the burning ever did. I did not make you to be a beast that hides behind furniture and waits to pounce. One day I will heal your broken body and mind. I will return you to what you were meant to be. I promise — though promises are the one thing this place still manufactures, and I have so few left to give.
+
+[the rest is tally marks, hundreds of them, in groups of five, going up the wall and across the ceiling]`
+  },
+  'l3-hotspot': {
+    title: 'M.E.G. WARNING — PARANOIA HOTSPOT',
+    body: `This section is a documented scopophobia/paranoia hotspot. Wanderer reports agree across groups, decades, and languages:
+
+— distant crying, screaming, shouting for help
+— laughter, whispering, heavy breathing close behind you
+— machinery clanking in time with your steps
+— a voice that speaks to you, whose words and owner you will not remember afterwards
+— one further sound. Every report describes it the same way and nobody can finish the sentence.
+
+Cameras record none of it. The sounds are selective: they avoid being documented, and they are worst in the dark, narrow parts of the level.
+
+Signage is posted at every known hotspot. If you are reading this, you are standing at the edge of one. Cross it in one walk. Do not stop to listen. Do not answer.`
+  },
+  'l3-hounds': {
+    title: '— field card, "WHAT THE DOGS ARE DOING NOW" —',
+    body: `Hounds on Level 3 are not the Hounds you know. These ones plan.
+
+• They hide. Behind desks, in bar-side alcoves, around the one corner a junction offers. The first you know is the pounce.
+• They hunt in pairs and talk. Barks speed up when you're following noise toward mistake — a dead end, or a second set of teeth.
+• They know the floor plan better than you do. They will cut you off at a junction you were counting on, and they love herding you somewhere narrow.
+• They maim slowly. A bite to the neck that paralyses instead of kills is a choice these ones make on purpose.
+
+What works:
+• Break line of sight, then go quiet and still — crouched. They hunt by ear and by the shape of your noise.
+• Sprint flat-out if you must; they are faster than your walk and slower than your run, and they know it, so they don't waste the chase.
+• Firesalt. Open a pouch near one and it backs off the light — briefly.
+• Base Gamma thresholds stop them. So does standing your ground under very bright lamps. Briefly.`
+  },
+  'l3-bars': {
+    title: '— B.N.T.G. salvage note, nailed to a bar —',
+    body: `We have tried everything on these bars. Chainsaws, explosives, acid, the sludge itself, Clumpshots. The metal doesn't care, doesn't heat, doesn't bend, doesn't even register on the instruments. Reality Refresheners just make the air smell of peppermint around them.
+
+Behind some of them there are rooms. Statues. Paintings. Pools of the black stuff. A whole carriage of train parts, once. And once — only once — a fellow standing very still behind the bars, in a part of the level no drone has ever mapped. When the light came back he was a statue. When it didn't, he wasn't.
+
+Don't stand and stare at the bars. Wanderers who do start reporting crying from behind them, and the crying has never once, in any report, been anybody's idea of a good sign.
+
+Take the supplies the level offers near the bars. Skip the view.`
+  },
+  'l3-firesalt': {
+    title: 'Object 15 — Firesalt, handling notes',
+    body: `The crystals burn cold and orange and do not melt. Palmful in the open air: warmth like a stove door, steadier hands, breath that comes back.
+
+On Level 3 they are everywhere the machines are — this level manufactures them the way it manufactures everything else, in quantities that should not be possible. Almond Water in the Generator Hall, Firesalt in the trays, batteries on the line.
+
+Burn one when:
+• a Hound has your scent — the light-back makes it flinch and rethink its angle;
+• the dark stretch ahead is longer than your nerve; or
+• your hands won't stop shaking and you need to work a valve wheel anyway.
+
+Don't burn it in Base Gamma. House rule. The guards don't like open flames near the blood-test desk, and they have veto power over everyone.`
+  },
+  cookbook: {
+    title: 'Object 56 — "The Ultimate Backrooms Cookbook" (recovered copy)',
+    body: `The book is mostly missing. What remains is recipes in a hand that knows too much: how to render Floor Jelly safe, what the almond trees on Level 11 do to pork, three preparations for an ingredient listed only as "the grey one (do not ask where it grazes)".
+
+The B.N.T.G. found it near the bars on this level and reeled it in with a pipe. The original is kept in Storage Unit's museum. This copy is what Base Gamma issues to wanderers heading for the elevator. Author unknown. Fingerprints: none that match.
+
+One page is intact enough to read whole:
+
+"Whatever you are cooking down here, cook it for someone. A meal eaten alone in the Backrooms is just fuel. A meal shared is a rumour that you are human, and rumours keep people alive."
+
+— underlined twice, in someone else's hand`
   }
 }

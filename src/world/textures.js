@@ -462,6 +462,69 @@ export function makeTextures() {
       speckle(ctx, S, 5200, ['#555', '#bbb'], 0.15, 0.45, 2)
     }, { srgb: false, repeat: true })
   }
+  // Level 3 station brick: courses of inconsistent colour, soot and damp —
+  // the walls were never all built from the same kiln, or the same century
+  const stationTones = ['#6e4a3a', '#7d5540', '#5f4034', '#83604a', '#4e3a30', '#71503c', '#8a6a52', '#5a4636']
+  const stationBrick = {
+    map: canvasTex(512, (ctx, S) => {
+      brickRows(ctx, S, '#453c33', (x, y, w, h, id) => {
+        ctx.fillStyle = stationTones[id % stationTones.length]
+        ctx.fillRect(x, y, w, h)
+        const t = brickTone[id]
+        ctx.fillStyle = t < 0.12 ? 'rgba(24,20,18,0.55)' : 'rgba(255,214,170,0.06)'
+        ctx.fillRect(x, y, w, 2)
+        if (t > 0.86) { ctx.fillStyle = 'rgba(30,24,20,0.7)'; ctx.fillRect(x + w * 0.3, y, 3, h) } // burnt header
+      })
+      const g = ctx.createLinearGradient(0, 0, 0, S) // soot settling from the top
+      g.addColorStop(0, 'rgba(16,13,11,0.5)'); g.addColorStop(0.35, 'rgba(16,13,11,0)')
+      g.addColorStop(0.8, 'rgba(12,10,8,0)'); g.addColorStop(1, 'rgba(10,9,7,0.45)')
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+      dampBlotches(ctx, S, 14, 'rgba(16,12,9,1)', 0.5)
+      dampBlotches(ctx, S, 6, 'rgba(196,184,164,1)', 0.16)
+      streaks(ctx, S, 18, 'rgba(12,9,7,1)', 0.85)
+      streaks(ctx, S, 8, 'rgba(110,62,30,1)', 0.6) // rust weeping from old fixings
+      speckle(ctx, S, 5200, ['#241d18', '#a08a70'], 0.05, 0.25, 2)
+      cracks(ctx, S, 9, 6)
+      tideLine(ctx, S, S * 0.88, 'rgba(12,9,6,0.5)')
+      tideLine(ctx, S, S * 0.97, 'rgba(8,6,4,0.65)')
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      brickRows(ctx, S, '#383838', (x, y, w, h, id) => {
+        const v = 115 + brickTone[id] * 75 | 0
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, y, w, h)
+      })
+      speckle(ctx, S, 6400, ['#555', '#bbb'], 0.15, 0.45, 2)
+      cracks(ctx, S, 9, 6)
+    }, { srgb: false, repeat: true })
+  }
+  // purpur: brick half-noclipped into the wall, wrong in a way that glows
+  const purpur = {
+    map: canvasTex(512, (ctx, S) => {
+      brickRows(ctx, S, '#241238', (x, y, w, h, id) => {
+        const t = brickTone[id]
+        ctx.fillStyle = `rgb(${86 + t * 44 | 0},${38 + t * 22 | 0},${128 + t * 62 | 0})`
+        ctx.fillRect(x, y, w, h)
+        ctx.fillStyle = 'rgba(214,170,255,0.10)'; ctx.fillRect(x, y, w, 2)
+      })
+      // veins of light, like the mortar is lit from inside
+      ctx.strokeStyle = 'rgba(190,120,255,0.75)'; ctx.lineWidth = 2
+      for (let i = 0; i < 26; i++) {
+        let x = Math.random() * S, y = Math.random() * S
+        ctx.beginPath(); ctx.moveTo(x, y)
+        for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 90; y += (Math.random() - 0.4) * 70; ctx.lineTo(x, y) }
+        ctx.stroke()
+      }
+      dampBlotches(ctx, S, 10, 'rgba(20,8,36,1)', 0.55)
+      speckle(ctx, S, 2400, ['#caa0ff', '#3a1c5c'], 0.1, 0.3, 2)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      brickRows(ctx, S, '#303030', (x, y, w, h, id) => {
+        const v = 110 + brickTone[id] * 80 | 0
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, y, w, h)
+      })
+      speckle(ctx, S, 4200, ['#666', '#aaa'], 0.15, 0.4, 2)
+    }, { srgb: false, repeat: true })
+  }
   // trodden floor: oil, chalk powder, grit
   const utilFloor = {
     map: canvasTex(512, (ctx, S) => {
@@ -568,6 +631,6 @@ export function makeTextures() {
   return {
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
-    utilWall, utilBrick, utilFloor, paintMetal, glowSpot, signs, floorMarks
+    utilWall, utilBrick, stationBrick, purpur, utilFloor, paintMetal, glowSpot, signs, floorMarks
   }
 }

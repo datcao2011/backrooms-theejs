@@ -34,7 +34,8 @@ export class AudioEngine {
     const t = this.ctx.currentTime
     const mood = {
       level1: { hum: 0.014, drone: 44, rumble: 0.05, whirr: 0 },
-      level2: { hum: 0.011, drone: 38, rumble: 0.085, whirr: 0.02 }
+      level2: { hum: 0.011, drone: 38, rumble: 0.085, whirr: 0.02 },
+      level3: { hum: 0.009, drone: 36, rumble: 0.065, whirr: 0.034 }
     }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
     this.humBase = mood.hum
     this.whirrBase = mood.whirr
@@ -507,6 +508,81 @@ export class AudioEngine {
     this.hushT = seconds
     this.hushFilter.frequency.setTargetAtTime(130, t + 0.2, 0.25)
     this.hushGain.gain.setTargetAtTime(0.4, t + 0.2, 0.25)
+  }
+
+  // ===================== Level 3 one-shots =====================
+  houndBark(v = 1, pan = 0) { // a Hound talking to the pack: throat, teeth, distance
+    if (!this.enabled || v < 0.02) return
+    const ctx = this.ctx, t = ctx.currentTime
+    const out = pan && ctx.createStereoPanner ? (() => { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(this.master); return p })() : this.master
+    const base = 240 + Math.random() * 90
+    for (const [at, dur] of [[0, 0.16], [0.21, 0.13]]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'
+      o.frequency.setValueAtTime(base, t + at)
+      o.frequency.exponentialRampToValueAtTime(base * 0.42, t + at + dur)
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4
+      f.frequency.setValueAtTime(900, t + at); f.frequency.exponentialRampToValueAtTime(420, t + at + dur)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.0001, t + at)
+      g.gain.exponentialRampToValueAtTime(0.16 * v, t + at + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0005, t + at + dur)
+      o.connect(f); f.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + dur + 0.03)
+    }
+    this.burst({ rate: 1.2, f0: 1600, f1: 700, q: 1.1, v: 0.06 * v, dur: 0.28, attack: 0.03, pan })
+  }
+
+  hotspotScream(v = 1, pan = 0) { // the sound nobody describes twice
+    if (!this.enabled || v < 0.02) return
+    const ctx = this.ctx, t = ctx.currentTime
+    const out = pan && ctx.createStereoPanner ? (() => { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(this.master); return p })() : this.master
+    // two detuned voices sliding down into a minor second, over formant noise
+    for (const mul of [1, 1.06]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'
+      const f0 = (520 + Math.random() * 140) * mul
+      o.frequency.setValueAtTime(f0, t)
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t + 1.5)
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 6
+      f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(520, t + 1.5)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.055 * v, t + 0.22)
+      g.gain.setValueAtTime(0.055 * v, t + 0.9)
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 1.7)
+      o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + 1.8)
+    }
+    this.burst({ rate: 0.9, f0: 1500, f1: 400, q: 5, v: 0.09 * v, dur: 1.4, attack: 0.25, pan })
+    this.burst({ rate: 0.5, type: 'lowpass', f0: 300, f1: 80, q: 1, v: 0.10 * v, dur: 1.6, attack: 0.3, pan })
+  }
+
+  valveTurn() { // a wheel the size of a cart, turning against sludge
+    if (!this.enabled) return
+    for (let i = 0; i < 7; i++) this.burst({ rate: 0.8, f0: 300 + Math.random() * 260, f1: 140, q: 6, v: 0.12, at: i * 0.17, dur: 0.07, attack: 0.008, pan: (Math.random() - 0.5) * 0.4 })
+    this.burst({ rate: 0.45, type: 'lowpass', f0: 420, f1: 90, q: 1.2, v: 0.16, at: 0.1, dur: 1.5, attack: 0.2 })
+  }
+
+  elevatorDing() { // one clear bell note in a dead station
+    if (!this.enabled) return
+    const ctx = this.ctx, t = ctx.currentTime
+    for (const [fr, v] of [[880, 0.12], [1318, 0.05], [1760, 0.03]]) {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fr
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 1.8)
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1.9)
+    }
+    this.doorOpen(true)
+  }
+
+  firesalt() { // cold orange fire, briefly
+    if (!this.enabled) return
+    for (let i = 0; i < 10; i++) this.burst({ rate: 1.9, type: 'highpass', f0: 2400, f1: 3600, q: 1, v: 0.05 + Math.random() * 0.05, at: Math.random() * 0.7, dur: 0.05, attack: 0.004 })
+    this.burst({ rate: 0.7, type: 'lowpass', f0: 900, f1: 160, q: 0.8, v: 0.20, dur: 0.6, attack: 0.06 })
+    this.thump(0.3)
+  }
+
+  spark(v = 1, pan = 0) { // machinery failing, politely
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 2.2, type: 'highpass', f0: 3200, f1: 5200, q: 2, v: 0.09 * v, dur: 0.09, attack: 0.003, pan })
+    this.burst({ rate: 1.7, f0: 2100, f1: 3000, q: 8, v: 0.07 * v, at: 0.07, dur: 0.05, attack: 0.003, pan })
   }
 
   noclipFall() { // reality letting go
