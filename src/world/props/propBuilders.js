@@ -79,6 +79,25 @@ export function camcorderPropMesh() {
   g.add(body, lens, glass, screen, handle, stripe)
   return g
 }
+// Object 15 "Firesalt": a waxed pouch of orange crystals that burn cold
+export function firesaltMesh() {
+  const g = new THREE.Group()
+  const pouch = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.062, 0.1, 12),
+    new THREE.MeshStandardMaterial({ color: 0x7a5c38, roughness: 0.95 }))
+  pouch.position.y = 0.05; pouch.castShadow = true
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.008, 6, 14),
+    new THREE.MeshStandardMaterial({ color: 0x4a3820, roughness: 0.9 }))
+  tie.rotation.x = Math.PI / 2; tie.position.y = 0.095
+  const saltMat = new THREE.MeshStandardMaterial({ color: 0xff9a3a, emissive: 0xff6a1a, emissiveIntensity: 1.4, roughness: 0.4 })
+  g.add(pouch, tie)
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.016 + (i % 3) * 0.005), saltMat)
+    c.position.set(Math.cos(i * 2.4) * 0.035, 0.115 + (i % 2) * 0.012, Math.sin(i * 2.4) * 0.035)
+    c.rotation.set(i, i * 1.7, 0)
+    g.add(c)
+  }
+  return g
+}
 // Object 17 "Liquid Silence": a glass jar of something that swallows light too
 export function silenceMesh() {
   const g = new THREE.Group()
