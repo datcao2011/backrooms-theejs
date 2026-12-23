@@ -1,0 +1,77 @@
+# AGENTS.md — `datcao2011/backrooms-threejs`
+
+Guide for AI coding agents working on this repository. Read this before editing or adding new Backrooms levels.
+
+---
+
+## 1. Project Overview
+- **Stack**: Three.js (WebGL), Vite/ES Modules, Web Audio API, pure HTML/CSS UI overlays.
+- **Target**: Playable 3D Backrooms game on both **PC (Pointer Lock + Keyboard/Mouse)** and **Mobile (Touch Virtual Joystick + Action Buttons)**.
+- **Lore Source**: **Backrooms Wikidot** (`https://backrooms-wiki.wikidot.com/`). Always fetch the relevant Wikidot page when implementing a new level, item, or entity.
+
+---
+
+## 2. Directory & File Map
+*(Adjust exact filenames if the repo diverges, keep responsibilities separated)*
+
+```text
+src/
+├── main.js                      # Entry point, game loop, renderer & level bootstrapping
+├── shaders/                     # All custom GLSL shaders
+│   ├── dustShader.js            # Floating dust motes particle shader
+│   ├── volumetricLight.js       # Fake volumetric god rays / light shafts
+│   ├── vhsGlitch.js             # Scanline, chromatic flicker, reality glitch
+│   └── eyeAfterimage.js         # Signature 3-orb eye glare / persistence of vision
+├── postprocessing/              # EffectComposer & rendering pipeline
+│   └── composer.js              # ACES Filmic, UnrealBloomPass, bokeh, vignette, film grain
+├── world/                       # Level generation & environments
+│   ├── LevelManager.js          # Loads/switches levels & handles noclip transitions
+│   ├── textures.js              # Procedural canvas PBR textures (wallpaper, carpet, ceiling, puddles)
+│   ├── levels/
+│   │   ├── level0.js            # Level 0 ("The Lobby") procedural maze, Manila Room, noclip exits
+│   │   └── _template.js         # Base pattern for creating new levels (e.g., level1.js)
+│   └── props/                   # Procedural 3D props (Almond Water bottle, table, chair, lights)
+├── player/                      # Player physics, camera & unified input
+│   ├── PlayerController.js      # Movement, collision, gravity, jump, crouch, sprint, head-bob
+│   ├── MobileControls.js        # Touch virtual joystick (left), camera drag (right), action buttons
+│   ├── PCControls.js            # Pointer Lock, WASD, Space, Ctrl/C, Shift, E, F/Click, 1-9
+│   └── PlayerStats.js           # Stamina & Sanity state, decay/regeneration logic
+├── inventory/                   # Minecraft-style 9-slot hotbar & lore items
+│   ├── HotbarUI.js              # Bottom-center 9-slot UI rendering & selection
+│   ├── ItemRegistry.js          # Lore items catalog (Almond Water, Flashlight, Camera, Notes)
+│   └── InteractionSystem.js     # Raycast interaction (`E` key / Mobile Interact button)
+└── audio/
+    └── AudioEngine.js           # Web Audio API 60Hz hum, footsteps, ambient drones, item SFX
+
+3. Where Specific Systems Live (Quick Reference)
+ * 3D Graphics, Lighting & Post-Processing: src/postprocessing/composer.js + src/shaders/*
+   * Mandatory Visuals: Do NOT disable EffectComposer, ACESFilmicToneMapping, UnrealBloomPass, PCFSoftShadowMap, or the 3-orb eye afterimage shader when adding new levels.
+ * Mobile Joystick & Touch Buttons: src/player/MobileControls.js (and corresponding CSS in index.html or src/style.css).
+   * Buttons required: Jump (Space), Crouch/Crawl (Ctrl), Sprint (Shift), Interact (E), Use Item (F).
+ * PC Controls & Pointer Lock: src/player/PCControls.js.
+ * Hotbar & Items: src/inventory/HotbarUI.js & src/inventory/ItemRegistry.js.
+ * Procedural Textures (No external assets needed): src/world/textures.js.
+ * Level Switching & Exit Triggers: src/world/LevelManager.js.
+   * Current prototype: exiting/noclipping out of Level 0 triggers the "COMING SOON" overlay.
+4. How to Add a New Level (e.g., Level 1)
+When asked to build a new level:
+ * Fetch Lore First: Check https://backrooms-wiki.wikidot.com/level-X for architecture, lighting, entities, items, and exits.
+ * Create src/world/levels/levelX.js:
+   * Export a factory/class implementing the same interface as level0.js:
+     * init(scene, renderer, player) — build geometry, lights, fog, props, and spatial audio.
+     * update(dt, player, camera) — animate flickering lights, particles, entities, and check exit/noclip triggers.
+     * dispose() — clean up geometries, materials, lights, and listeners before switching levels.
+   * Return colliders / walkable bounds so PlayerController.js handles physics automatically.
+ * Register in src/world/LevelManager.js:
+   * Add the new level to the registry and update the previous level's exit/noclip trigger (replace "COMING SOON" with levelManager.loadLevel('level1') when ready).
+ * Add Level-Specific Assets:
+   * Add new procedural PBR materials to src/world/textures.js.
+   * Add new Wikidot lore items to src/inventory/ItemRegistry.js (never hardcode inventory logic inside a level file).
+   * Add level-specific ambience/footstep sounds to src/audio/AudioEngine.js.
+ * Preserve Graphics & Controls:
+   * Reuse the existing composer.js post-processing stack and adjust fog color/density, bloom strength, and light colors to match the new level's mood.
+   * Never rewrite or break MobileControls.js, PCControls.js, or HotbarUI.js when only adding a level.
+5. Conventions & Rules
+ * Performance vs. Visuals: Keep AAA cinematic lighting/shaders intact; optimize via instancing (InstancedMesh), chunking, and proper dispose() calls rather than deleting post-processing.
+ * No Unnecessary External Assets: Prefer procedural canvas textures and Web Audio API synthesis so the game stays lightweight and works cleanly on GitHub Pages / static hosts.
+ * Mobile First Parity: Every new interaction (doors, notes, switches, items) must work through InteractionSystem.js so both E (PC) and the on-screen Interact button (Mobile) trigger it automatically.
