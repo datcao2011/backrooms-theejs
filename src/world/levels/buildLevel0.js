@@ -701,6 +701,7 @@ export function buildLevel0(level, tex) {
   return {
     group, colliders, fixtures, pickups, figure,
     manilaRect: manRect, exit, exitPlane: group.userData.exitPlane || null,
+    exitPush: exit ? { x: exit.kind === 'v' ? -exit.cellSide : 0, z: exit.kind === 'h' ? -exit.cellSide : 0 } : null,
     update, nearestOnFixture, gazeIntensity, inManila, crossedExit,
     exitProximity: (px, pz) => group.userData.exitProximity || 0,
     tex

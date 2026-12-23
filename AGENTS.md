@@ -25,11 +25,14 @@ src/
 ├── postprocessing/              # EffectComposer & rendering pipeline
 │   └── composer.js              # ACES Filmic, UnrealBloomPass, bokeh, vignette, film grain
 ├── world/                       # Level generation & environments
-│   ├── LevelManager.js          # Loads/switches levels & handles noclip transitions
-│   ├── textures.js              # Procedural canvas PBR textures (wallpaper, carpet, ceiling, puddles)
+│   ├── LevelManager.js          # Level registry: useLevel(name) disposes old world & boots the new one
+│   ├── textures.js              # Procedural canvas PBR textures (wallpaper, carpet, ceiling, puddles, concrete, rust)
 │   ├── levels/
 │   │   ├── level0.js            # Level 0 ("The Lobby") procedural maze, Manila Room, noclip exits
-│   │   └── _template.js         # Base pattern for creating new levels (e.g., level1.js)
+│   │   ├── buildLevel0.js       # Level 0 meshes: yellow walls, fixtures, hallucination figure, glitch wall
+│   │   ├── level1.js            # Level 1 ("Habitable Zone") halls + sectors + corridor complexes + exit throat
+│   │   ├── buildLevel1.js       # Level 1 meshes: concrete, pipes, Flickering blackouts, Smiler, crates, EXIT doors
+│   │   └── _template.js         # Base pattern for creating new levels (e.g., level2.js)
 │   └── props/                   # Procedural 3D props (Almond Water bottle, table, chair, lights)
 ├── player/                      # Player physics, camera & unified input
 │   ├── PlayerController.js      # Movement, collision, gravity, jump, crouch, sprint, head-bob
@@ -52,18 +55,21 @@ src/
  * Hotbar & Items: src/inventory/HotbarUI.js & src/inventory/ItemRegistry.js.
  * Procedural Textures (No external assets needed): src/world/textures.js.
  * Level Switching & Exit Triggers: src/world/LevelManager.js.
-   * Current prototype: exiting/noclipping out of Level 0 triggers the "COMING SOON" overlay.
-4. How to Add a New Level (e.g., Level 1)
+   * Current flow: exiting/noclipping out of Level 0 arrives on Level 1 (white-fade + toast); exiting Level 1's pipe throat triggers the "COMING SOON" overlay for Level 2.
+   * The title screen has a LEVEL 0 / LEVEL 1 picker (activateLevel + title-card copy swap in main.js).
+4. How to Add a New Level (e.g., Level 2)
 When asked to build a new level:
  * Fetch Lore First: Check https://backrooms-wiki.wikidot.com/level-X for architecture, lighting, entities, items, and exits.
- * Create src/world/levels/levelX.js:
-   * Export a factory/class implementing the same interface as level0.js:
-     * init(scene, renderer, player) — build geometry, lights, fog, props, and spatial audio.
-     * update(dt, player, camera) — animate flickering lights, particles, entities, and check exit/noclip triggers.
-     * dispose() — clean up geometries, materials, lights, and listeners before switching levels.
+ * Create src/world/levels/levelX.js (data) + src/world/levels/buildLevelX.js (meshes) — copy the split used by level1.js/buildLevel1.js:
+   * levelX.js: seeded generator exporting generateLevel/CELL/WALL_H; pure data (walls, spawn, sectors, props, exit geometry).
+   * buildLevelX.js: exports buildLevelX(level, tex) returning a world object with the common interface:
+     * group, colliders, pickups, fixtures, figure (optional), exit/exitPush/exitPlane
+     * update(dt, t, px, pz, camPos, opts) — animate fixtures, particles, entities, crate lifecycles, and exit triggers
+     * nearestOnFixture(px, pz), gazeIntensity(camPos, camDir), crossedExit(px, pz), exitProximity(px, pz), inSafe/inManila(px, pz)
+     * dispose() — clean up geometries, materials, cloned textures, instanced meshes before switching levels
    * Return colliders / walkable bounds so PlayerController.js handles physics automatically.
  * Register in src/world/LevelManager.js:
-   * Add the new level to the registry and update the previous level's exit/noclip trigger (replace "COMING SOON" with levelManager.loadLevel('level1') when ready).
+   * Add the new level to REGISTRY (generate + build + seed offset) and update the previous level's exit (Level 1's COMING SOON becomes the new arrival transition in main.js).
  * Add Level-Specific Assets:
    * Add new procedural PBR materials to src/world/textures.js.
    * Add new Wikidot lore items to src/inventory/ItemRegistry.js (never hardcode inventory logic inside a level file).

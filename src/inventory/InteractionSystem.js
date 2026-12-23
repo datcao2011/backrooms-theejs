@@ -8,7 +8,8 @@ import * as THREE from 'three'
 const PROMPTS = {
   almond: 'Pick up <b>Almond Water</b>', energy: 'Pick up <b>Energy Bar</b>',
   battery: 'Pick up <b>Battery</b>', flashlight: 'Pick up <b>Flashlight</b>',
-  camcorder: 'Pick up <b>VHS Camcorder</b>', note: 'Read the <b>note</b>'
+  camcorder: 'Pick up <b>VHS Camcorder</b>', note: 'Read the <b>note</b>',
+  crate: 'Pry open the <b>supply crate</b>'
 }
 
 export class InteractionSystem {

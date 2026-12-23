@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import './style.css'
-import { CELL, WALL_H } from './world/levels/level0.js'
 import { makeTextures } from './world/textures.js'
 import { LevelManager } from './world/LevelManager.js'
 import { PlayerController } from './player/PlayerController.js'
@@ -79,8 +78,9 @@ scene.add(camera)
 }
 
 // ============================ lights (global) ============================
-scene.add(new THREE.HemisphereLight(0xfff0c0, 0x6b5527, 0.22))
-scene.add(new THREE.AmbientLight(0x66552a, 0.05))
+const hemi = new THREE.HemisphereLight(0xfff0c0, 0x6b5527, 0.22)
+const amb = new THREE.AmbientLight(0x66552a, 0.05)
+scene.add(hemi); scene.add(amb)
 // soft overhead shadow caster that follows the player (cheap fake of
 // many real shadow lights; flashlight below adds a second shadow map)
 const overheadShadow = new THREE.SpotLight(0xffe2ae, 9, 10, 0.95, 1.0, 1.5)
@@ -94,22 +94,77 @@ scene.add(overheadShadow); scene.add(overheadShadow.target)
 
 // ============================ world ============================
 const levelManager = new LevelManager(seed)
-const level = levelManager.level
 const tex = makeTextures()
-const world = levelManager.build(tex)
-scene.add(world.group)
-// tame IBL on standard materials (puddles keep strong reflections)
-world.group.traverse((o) => {
-  if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
-    if (o.material.envMapIntensity === undefined || o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.10
-  }
-  if (o.isMesh && o.material && o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = 1.4
-})
-
-const spawnPos = new THREE.Vector3(level.spawnWorld.x, 0, level.spawnWorld.z)
-const controller = new PlayerController(camera, spawnPos, level.spawnWorld.yaw)
+levelManager.setTextures(tex)
+let levelName = 'level0'
+let level = null, world = null
+const spawnPos = new THREE.Vector3(0, 0, 0)
+const controller = new PlayerController(camera, spawnPos, 0)
 const audio = new AudioEngine()
 const stats = new PlayerStats()
+
+function applyLevelMood(name) {
+  if (name === 'level1') {
+    scene.background.set(0x2e3330)
+    scene.fog.color.set(0x3c4340); scene.fog.density = 0.032
+    hemi.color.set(0xbfd0c8); hemi.groundColor.set(0x1c211f); hemi.intensity = 0.18
+    amb.color.set(0x3d4744); amb.intensity = 0.12
+    overheadShadow.color.set(0xdfe8e2)
+  } else {
+    scene.background.set(0x77602f)
+    scene.fog.color.set(0x86703d); scene.fog.density = 0.036
+    hemi.color.set(0xfff0c0); hemi.groundColor.set(0x6b5527); hemi.intensity = 0.22
+    amb.color.set(0x66552a); amb.intensity = 0.05
+    overheadShadow.color.set(0xffe2ae)
+  }
+}
+
+const LEVEL_COPY = {
+  level0: {
+    objective: 'Find the Manila Room — or a flickering wall. [E] picks things up',
+    objectiveAlt: 'Find the Manila Room — or a flickering wall.',
+    toast: 'You are alone here. The Isolation makes sure of it.'
+  },
+  level1: {
+    objective: 'Find the others — or at least their supplies. Green EXIT lights mark safe corridors.',
+    objectiveAlt: 'Green EXIT lights mark corridor doors — the only safe dark.',
+    toast: 'Level 1 — The Habitable Zone. The silence is yours now. The rest of it is not.'
+  }
+}
+const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
+
+function activateLevel(name) {
+  if (world) {
+    scene.remove(world.group)
+    if (world.dispose) world.dispose()
+  }
+  levelName = name
+  world = levelManager.useLevel(name)
+  level = levelManager.data
+  scene.add(world.group)
+  // tame IBL on standard materials (puddles keep strong reflections)
+  world.group.traverse((o) => {
+    if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+      if (o.material.envMapIntensity === undefined || o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.10
+    }
+    if (o.isMesh && o.material && o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = 1.4
+  })
+  applyLevelMood(name)
+  const sp = level.spawnWorld
+  spawnPos.set(sp.x, 0, sp.z)
+  controller.pos.copy(spawnPos)
+  controller.yaw = sp.yaw; controller.pitch = 0
+  const roots = world.pickups.map((p) => p.mesh)
+  if (world.exitPlane) roots.push(world.exitPlane)
+  interaction.roots = roots
+  audio.setAmbience(name)
+  game.levelRunTime = 0
+  game.flickerSeen = false
+  game.corridorFound = false
+  game.smilerSeen = false
+  game.clangTimer = 9
+  if (game.state !== 'title') setObjective(LEVEL_COPY[name].objective)
+}
 
 // ============================ view models ============================
 const vmGroup = new THREE.Group()
@@ -229,8 +284,10 @@ const filmU = filmPass.uniforms
 const game = {
   state: 'title', // title | playing | reading | ending | soon
   flashlightOn: false, camcorderOn: false, vhsAmt: 0,
-  runTime: 0, distance: 0, collapses: 0,
+  runTime: 0, levelRunTime: 0, distance: 0, collapses: 0,
   manilaFound: false, exitHinted: false, hinted2min: false,
+  cratesOpened: 0, flickerSeen: false, corridorFound: false, smilerSeen: false,
+  clangTimer: 9, arriveFade: 0,
   notesRead: new Set(),
   afterimage: 0, glitchSpike: 0, glitchTimer: 8,
   endingT: 0, collapseT: -1, drinkT: -1,
@@ -278,14 +335,43 @@ function setObjective(text) {
 }
 
 // ============================ interaction ============================
-const interactRoots = world.pickups.map((p) => p.mesh)
-if (world.exitPlane) interactRoots.push(world.exitPlane)
 const interaction = new InteractionSystem({
-  roots: interactRoots, camera,
+  roots: [], camera,
   promptEl: $('interactPrompt'), glowEl: $('btnInteract'), isTouch
 })
+activateLevel('level0')
 
 function takePickup(rec) {
+  // Level 1 supply crates: pry open, roll loot, leave the shell
+  if (rec.type === 'crate') {
+    if (rec.opened) return
+    rec.opened = true
+    rec.taken = false
+    rec.ring.visible = false
+    audio.crateOpen()
+    game.cratesOpened++
+    const grabbed = []
+    const want = (p) => Math.random() < p
+    const give = (id, label) => {
+      if (hotbar.add(id, 1)) { grabbed.push(label) } else if (id === 'flashlight') {
+        stats.chargeBattery(0.5); grabbed.push('battery +50%')
+      }
+    }
+    if (want(0.8)) give('almond', 'Almond Water')
+    if (want(0.55)) give('energy', 'Energy Bar')
+    if (want(0.45)) give('battery', 'Battery')
+    if (want(hotbar.has('flashlight') ? 0.06 : 0.55)) give('flashlight', 'Flashlight')
+    if (want(0.35)) {
+      const ids = ['meg-crate', 'corridor-camp', 'pipes-hint', 'flicker-warning']
+      const id = ids[(Math.random() * ids.length) | 0]
+      hotbar.add('note', 1)
+      grabbed.push('a note')
+      setTimeout(() => openNote(id), 650)
+    }
+    toast(grabbed.length ? `Crate: ${grabbed.join(', ')}` : 'Crate: empty. It hums, disappointed.')
+    refreshVM()
+    return
+  }
   rec.taken = true
   rec.mesh.visible = false
   rec.ring.visible = false
@@ -410,14 +496,46 @@ document.addEventListener('pointerlockchange', () => {
 })
 
 // ============================ game flow ============================
+const TITLE_COPY = {
+  level0: {
+    h1: 'LEVEL&nbsp;0',
+    sub: '“ T H R E S H O L D ”',
+    quote: 'You awaken to the grating sound of buzzing fluorescent lights and the rancid stench of soggy carpet. A barren, sprawling maze stretches before you, insidiously yellow, frustratingly random.',
+    obj: 'Find the <b>Manila Room</b>. Stay sane. Then find a wall that flickers — and throw yourself through it.',
+    diff: ['Safe.', 'Secure.', 'Unconfirmed Entities.']
+  },
+  level1: {
+    h1: 'LEVEL&nbsp;1',
+    sub: '“ H A B I T A B L E &nbsp; Z O N E ”',
+    quote: 'An endless chimera between an underground parking lot and an abandoned warehouse. The hum is gone. The dark is not empty. Distances here lie to you.',
+    obj: 'Follow the <b>colored cloth</b> to the others. Survive the <b>Flickering</b>. Then walk until the pipes appear.',
+    diff: ['Safe.', 'Secure.', 'Presence of Anomalous Resources.']
+  }
+}
+let pickedLevel = 'level0'
+function setTitleCard(name) {
+  const c = TITLE_COPY[name]
+  $('titleH1').innerHTML = c.h1
+  $('titleSub').textContent = c.sub
+  $('titleQuote').textContent = c.quote
+  $('titleObj').innerHTML = c.obj
+  $('diffList').innerHTML = c.diff.map((li) => `<li>${li}</li>`).join('')
+  $('pickLvl0').classList.toggle('active', name === 'level0')
+  $('pickLvl1').classList.toggle('active', name === 'level1')
+}
+$('pickLvl0').addEventListener('click', () => { pickedLevel = 'level0'; if (game.state === 'title') activateLevel('level0'); setTitleCard('level0') })
+$('pickLvl1').addEventListener('click', () => { pickedLevel = 'level1'; if (game.state === 'title') activateLevel('level1'); setTitleCard('level1') })
+setTitleCard('level0')
+
 $('enterBtn').addEventListener('click', () => {
   audio.init()
   $('titleScreen').classList.add('hidden')
   $('hud').classList.remove('hidden')
   if (isTouch) mobileControls.show()
   game.state = 'playing'
-  setObjective('Find the Manila Room — or a flickering wall. [E] picks things up')
-  toast('You are alone here. The Isolation makes sure of it.', 4200)
+  if (levelName !== pickedLevel) activateLevel(pickedLevel)
+  setObjective(LEVEL_COPY[levelName].objective)
+  toast(LEVEL_COPY[levelName].toast, 4200)
   refreshVM()
   if (!isTouch) pcControls.lockPointer()
 })
@@ -429,7 +547,7 @@ $('menuBtn').addEventListener('click', () => { location.search = `?seed=${seed}`
 
 // controller callbacks
 controller.onFootstep = (intensity) => {
-  audio.footstep(intensity, controller.crouchAmount > 0.4)
+  audio.footstep(intensity, controller.crouchAmount > 0.4, levelName === 'level1')
 }
 controller.onJump = () => {
   stats.spendStamina(7, 1.2)
@@ -447,19 +565,34 @@ function startNoclip() {
 }
 function showComingSoon() {
   game.state = 'soon'
-  const mm = String(Math.floor(game.runTime / 60)).padStart(2, '0')
-  const ss = String(Math.floor(game.runTime % 60)).padStart(2, '0')
+  const isL1 = levelName === 'level1'
+  const mm = String(Math.floor(game.levelRunTime / 60)).padStart(2, '0')
+  const ss = String(Math.floor(game.levelRunTime % 60)).padStart(2, '0')
+  $('soonKicker').textContent = isL1 ? 'YOU WALKED OUT OF THE HABITABLE ZONE' : 'YOU NOCLIPPED THROUGH THE WALL'
+  $('soonSub').textContent = 'Level 2 — Abandoned Utility Halls is under construction'
   $('runStats').innerHTML = [
-    [`${mm}:${ss}`, 'TIME IN LEVEL 0'],
+    [`${mm}:${ss}`, `TIME IN LEVEL ${isL1 ? 1 : 0}`],
     [`${Math.round(game.distance)}m`, 'DISTANCE WALKED'],
     [`${Math.round(stats.sanity)}%`, 'SANITY REMAINING'],
-    [game.manilaFound ? 'FOUND' : 'MISSED', 'THE MANILA ROOM'],
+    isL1
+      ? [`${game.cratesOpened}`, 'CRATES OPENED']
+      : [game.manilaFound ? 'FOUND' : 'MISSED', 'THE MANILA ROOM'],
     [`${game.notesRead.size}`, 'NOTES READ'],
     [`${game.collapses}`, 'SANITY COLLAPSES']
   ].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')
   $('comingSoon').classList.remove('hidden')
   $('hud').classList.add('hidden')
   mobileControls.hide()
+}
+
+function arriveLevel1() {
+  activateLevel('level1')
+  game.state = 'playing'
+  game.arriveFade = 1.15
+  setObjective(LEVEL_COPY.level1.objective)
+  toast(LEVEL_COPY.level1.toast, 5200)
+  refreshVM()
+  if (!isTouch) pcControls.lockPointer()
 }
 
 // ============================ helpers ============================
@@ -497,9 +630,10 @@ const fmtVHS = (t) => {
   return `SP ${h}:${m}:${s}`
 }
 
-// ============================ hallucinatory figure ============================
+// ============================ hallucinatory figure (Level 0) ============================
 function updateFigure(dt) {
   const fig = world.figure
+  if (!fig) return
   const fwd = controller.forward()
   if (!game.figure.active) {
     game.figureTimer -= dt
@@ -511,7 +645,7 @@ function updateFigure(dt) {
         const d = 13 + Math.random() * 7
         const x = controller.pos.x + Math.cos(ang) * d
         const z = controller.pos.z + Math.sin(ang) * d
-        if (x < 1 || z < 1 || x > level.W * CELL - 1 || z > level.H * CELL - 1) continue
+        if (x < 1 || z < 1 || x > level.W * level.CELL - 1 || z > level.H * level.CELL - 1) continue
         if (pointBlocked(x, z, 0.5)) continue
         fig.position.set(x, 0, z)
         fig.rotation.y = Math.atan2(controller.pos.x - x, controller.pos.z - z)
@@ -573,21 +707,29 @@ function animate() {
     controller.pos.set(sp.x, 0, sp.z)
   } else if (st === 'playing') {
     game.runTime += dt
+    game.levelRunTime += dt
     controller.update(dt, world.colliders, { staminaOk: stats.stamina > 1 })
     if (controller.moving) game.distance += controller.speedNow * dt
+    camera.getWorldDirection(camDir)
     // ---- stamina & sanity (PlayerStats) ----
     const nearInfo = game.nearestInfo
     const dark = !nearInfo || nearInfo.dist > 11 || nearInfo.fixture.value < 0.3
-    const inManilaNow = world.inManila(controller.pos.x, controller.pos.z)
-    if (inManilaNow && !game.manilaFound) {
-      game.manilaFound = true
-      setObjective('THE MANILA ROOM — the hum softens here. You can breathe. You can be seen.')
-      audio.whisper() // this one is almost kind
+    const safeNow = (world.inSafe || world.inManila)(controller.pos.x, controller.pos.z)
+    if (levelName === 'level0') {
+      if (safeNow && !game.manilaFound) {
+        game.manilaFound = true
+        setObjective('THE MANILA ROOM — the hum softens here. You can breathe. You can be seen.')
+        audio.whisper() // this one is almost kind
+      }
+    } else if (safeNow && !game.corridorFound) {
+      game.corridorFound = true
+      setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
+      audio.whisper()
     }
     stats.update(dt, {
       sprinting: controller.sprinting, moving: controller.moving,
-      crouching: controller.crouchAmount > 0.4, inManila: inManilaNow,
-      dark, figureActive: game.figure.active
+      crouching: controller.crouchAmount > 0.4, inManila: safeNow,
+      dark, figureActive: game.figure.active || (levelName === 'level1' && world.smiler.active && world.smiler.dist < 8)
     })
     // ---- collapse at zero sanity (soft fail — you wake at spawn) ----
     if (stats.sanity <= 0 && game.collapseT < 0) {
@@ -596,16 +738,61 @@ function animate() {
     }
     // ---- objectives / hints ----
     const prox = world.exitProximity(controller.pos.x, controller.pos.z)
-    if (prox > 0.5 && !game.exitHinted) {
-      game.exitHinted = true
-      setObjective('That wall is flickering WRONG. Walk at it. Throw yourself through. [E]')
-    } else if (game.runTime > 150 && !game.exitHinted && !game.hinted2min) {
-      game.hinted2min = true
-      setObjective('Listen for a wall that buzzes a half-step off the mains hum…')
-    } else if (stats.sanity < 25 && !game.manilaFound) {
-      setObjective('Your hands won\'t stop shaking. Almond Water. The Manila Room. Anything.')
+    if (levelName === 'level1') {
+      // consume Level 1 world events (Flickering, Smiler, crates)
+      for (const ev of world.events.splice(0)) {
+        if (ev === 'flickerStart') {
+          audio.powerDown()
+          if (!game.flickerSeen) {
+            game.flickerSeen = true
+            toast('THE FLICKERING. Kill your light. Green EXIT — get to the corridors.', 5200)
+            setObjective('Do NOT be the only light in the halls. Feel your way to the green EXIT.')
+          } else toast('The Flickering. You know the drill.', 2400)
+        } else if (ev === 'flickerEnd') {
+          audio.powerUp()
+          toast('The lights stagger back. Count your fingers.', 2600)
+        } else if (ev === 'smilerCaught') {
+          stats.sanity = Math.max(0, stats.sanity - 30)
+          game.glitchSpike = 1.2
+          audio.sting()
+          toast('It found your light.', 3200)
+        }
+      }
+      // the Smiler erodes you from a distance
+      if (world.smiler.active && world.smiler.dist < 10) {
+        stats.sanity = Math.max(0, stats.sanity - (10 - world.smiler.dist) * 0.5 * dt)
+        if (!game.smilerSeen && world.smiler.dist < 15) {
+          game.smilerSeen = true
+          audio.whisper()
+          toast('Something is smiling in the dark. Turn your light OFF.', 4200)
+        }
+      }
+      // distant pipe clangs
+      game.clangTimer -= dt
+      if (game.clangTimer <= 0) {
+        game.clangTimer = 7 + Math.random() * 15
+        audio.clang()
+      }
+      if (prox > 0.4 && !game.exitHinted) {
+        game.exitHinted = true
+        setObjective('Pipes. Dials. Cold mineral air. This way is Level 2 — keep walking.')
+      } else if (!game.flickerSeen && game.levelRunTime > 55) {
+        setObjective('The lights have been steady too long. They will not stay that way.')
+      } else if (!game.corridorFound && game.levelRunTime > 20) {
+        setObjective('Look for a green EXIT light — corridor doors keep the dark honest.')
+      }
+    } else {
+      if (prox > 0.5 && !game.exitHinted) {
+        game.exitHinted = true
+        setObjective('That wall is flickering WRONG. Walk at it. Throw yourself through. [E]')
+      } else if (game.runTime > 150 && !game.exitHinted && !game.hinted2min) {
+        game.hinted2min = true
+        setObjective('Listen for a wall that buzzes a half-step off the mains hum…')
+      } else if (stats.sanity < 25 && !game.manilaFound) {
+        setObjective('Your hands won\'t stop shaking. Almond Water. The Manila Room. Anything.')
+      }
     }
-    // ---- noclip crossing ----
+    // ---- noclip / threshold crossing ----
     if (world.crossedExit(controller.pos.x, controller.pos.z)) startNoclip()
   } else if (st === 'reading') {
     controller.time += dt
@@ -613,18 +800,20 @@ function animate() {
   } else if (st === 'ending') {
     game.endingT += dt
     const et = game.endingT
-    // push through the wall, camera rolls and pitches as reality lets go
-    const ex = world.exit
-    if (ex) {
-      const out = -ex.cellSide
-      if (ex.kind === 'v') controller.pos.x += out * dt * 2.2
-      else controller.pos.z += out * dt * 2.2
+    // push through the threshold, camera rolls and pitches as reality lets go
+    const push = world.exitPush
+    if (push) {
+      controller.pos.x += push.x * dt * 2.2
+      controller.pos.z += push.z * dt * 2.2
     }
     controller.time += dt
     controller.applyCamera(dt)
     camera.rotation.z += et * dt * 0.9
     camera.rotation.x -= et * dt * 0.35
-    if (et > 1.55) { showComingSoon(); filmU.uFadeWhite.value = 0 }
+    if (et > 1.55) {
+      if (levelName === 'level0') arriveLevel1()
+      else { showComingSoon(); filmU.uFadeWhite.value = 0 }
+    }
   }
 
   // collapse fade handling
@@ -636,15 +825,25 @@ function animate() {
       controller.pos.copy(spawnPos)
       controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
       stats.sanity = 30; game.collapses++
-      toast('You don\'t remember the walk back. Your throat tastes of carpet.', 4200)
-      setObjective('Find the Manila Room — or a flickering wall.')
+      toast(levelName === 'level1'
+        ? 'You come to under a pipe that shouldn\'t be dripping. Your head is pounding.'
+        : 'You don\'t remember the walk back. Your throat tastes of carpet.', 4200)
+      setObjective(defaultObjective())
     }
     if (ct > 2.6) { game.collapseT = -1; filmU.uFadeBlack.value = 0 }
   }
 
   // ----- world animation -----
   const playerX = controller.pos.x, playerZ = controller.pos.z
-  world.update(dt, t, playerX, playerZ, camera.position)
+  const holdingFlashNow = hotbar.currentId() === 'flashlight'
+  const lightOnNow = game.flashlightOn && holdingFlashNow
+  world.update(dt, t, playerX, playerZ, camera.position, levelName === 'level1' ? {
+    flashlightOn: lightOnNow,
+    sprinting: controller.sprinting,
+    camYaw: controller.yaw,
+    camDir,
+    fwd: { x: -Math.sin(controller.yaw), z: -Math.cos(controller.yaw) }
+  } : undefined)
 
   // periodic info: nearest fixture (hum/sanity), flicker distance
   game.infoTimer -= dt
@@ -663,13 +862,13 @@ function animate() {
 
   // ----- overhead shadow light follows (snapped to reduce shimmer) -----
   const snapX = Math.round(playerX * 2) / 2, snapZ = Math.round(playerZ * 2) / 2
-  overheadShadow.position.set(snapX, WALL_H - 0.04, snapZ)
+  overheadShadow.position.set(snapX, level.WALL_H - 0.04, snapZ)
   overheadShadow.target.position.set(snapX + Math.sin(controller.yaw) * -0.4, 0, snapZ + Math.cos(controller.yaw) * -0.4)
   overheadShadow.target.updateMatrixWorld()
 
   // ----- flashlight / battery -----
-  const holdingFlash = hotbar.currentId() === 'flashlight'
-  const lightOn = game.flashlightOn && holdingFlash
+  const holdingFlash = holdingFlashNow
+  const lightOn = lightOnNow
   if (game.flashlightOn && holdingFlash) {
     if (stats.drainBattery(dt)) {
       game.flashlightOn = false
@@ -736,8 +935,9 @@ function animate() {
   if (st === 'playing') {
     audio.update(dt, {
       flickerDist: game.nearestFlickerDist,
-      inManila: world.inManila(playerX, playerZ),
-      sanity: stats.sanity, time: t
+      inManila: (world.inSafe || world.inManila)(playerX, playerZ),
+      sanity: stats.sanity, time: t,
+      flickerActive: levelName === 'level1' && world.flicker.active
     })
     // hallucination schedule
     game.whisperTimer -= dt
@@ -783,14 +983,14 @@ function animate() {
   game.glitchSpike = Math.max(0, game.glitchSpike - dt * 0.5)
   const exitProx = world.exitProximity(playerX, playerZ)
   filmU.uTime.value = t
-  filmU.uGrain.value = 0.045 + (1 - sanity01) * 0.11 + (world.figure.visible ? 0.04 : 0)
+  filmU.uGrain.value = 0.045 + (1 - sanity01) * 0.11 + (world.figure && world.figure.visible ? 0.04 : 0)
   filmU.uChroma.value = 0.0016 + (1 - sanity01) * 0.005
   filmU.uVignette.value = 0.55 + controller.crouchAmount * 0.08
   filmU.uVigPulse.value = stats.sanity < 38 ? (38 - stats.sanity) / 38 : 0
   filmU.uVhs.value = game.vhsAmt
   filmU.uSat.value = 1 - (1 - sanity01) * 0.28 - game.vhsAmt * 0.18
   filmU.uAfter.value = Math.min(1, game.afterimage)
-  let glitch = exitProx * 0.8 + game.glitchSpike + (world.figure.visible ? 0.22 : 0) + game.vhsAmt * 0.08
+  let glitch = exitProx * 0.8 + game.glitchSpike + (world.figure && world.figure.visible ? 0.22 : 0) + game.vhsAmt * 0.08
   if (st === 'ending') {
     glitch = Math.min(1.6, game.endingT * 1.15)
     filmU.uFadeWhite.value = THREE.MathUtils.smoothstep(game.endingT, 0.85, 1.5)
@@ -799,6 +999,11 @@ function animate() {
     filmU.uDistort.value = 0.055 + game.vhsAmt * 0.04
   }
   filmU.uGlitch.value = glitch
+  // arrival white-fade after noclip into Level 1
+  if (game.arriveFade > 0) {
+    game.arriveFade = Math.max(0, game.arriveFade - dt * 0.7)
+    filmU.uFadeWhite.value = Math.min(1, game.arriveFade)
+  }
   bloom.strength = 0.36 + game.afterimage * 0.45 + exitProx * 0.15
 
   // ----- DOF focus on the wall ahead -----

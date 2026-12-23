@@ -26,6 +26,13 @@ button{font-family:inherit;cursor:pointer;}
   padding:14px 34px;font-size:17px;font-weight:bold;letter-spacing:3px;
   box-shadow:0 0 24px rgba(255,220,120,.35),inset 0 1px 0 #fff6d8;border-radius:2px;}
 #enterBtn:hover,#resumeBtn:hover,#restartBtn:hover{filter:brightness(1.12);}
+/* level picker on the title card */
+.levelPick{display:flex;gap:8px;justify-content:center;margin:0 0 14px;}
+.lvlBtn{background:rgba(0,0,0,.4);color:#cbbd8e;border:1px solid rgba(255,230,160,.35);
+  padding:8px 18px;font-size:12.5px;letter-spacing:2px;border-radius:2px;}
+.lvlBtn:hover{border-color:rgba(255,230,160,.8);color:#f3e5bb;}
+.lvlBtn.active{background:linear-gradient(180deg,#e8c96a,#b8933c);color:#221a04;border-color:#ffeec0;
+  font-weight:bold;box-shadow:0 0 14px rgba(255,220,120,.3);}
 .miniBtn,.ghostBtn{background:rgba(0,0,0,.35);color:#e8d9a8;border:1px solid rgba(255,230,160,.4);
   padding:6px 12px;font-size:12px;letter-spacing:1px;border-radius:2px;}
 .miniBtn:hover,.ghostBtn:hover{background:rgba(255,220,120,.15);}

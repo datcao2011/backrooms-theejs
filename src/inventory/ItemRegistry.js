@@ -110,5 +110,106 @@ starting it.`
 salt water to things with DNA in them. Don't eat the carpet. Don't drink
 from the floor, no matter how thirsty.
 Almond Water in sealed thermoses remains safe on this level.`
+  },
+
+  // ===================== Level 1 — Habitable Zone =====================
+  arrival1: {
+    title: '— an off-colour room, filled with notes —',
+    body: `So the flickering wall worked. Congratulations — you're on Level 1. The Habitable Zone. You traded the buzz for silence, the carpet for concrete. Don't celebrate too hard.
+
+The halls are NOT what they look like. Distances lie here — non-Euclidean, the notes call it. Pick a landmark: a pillar, a crate, a colored cloth. Walk at it and never look away. If it doesn't get closer, it was never where you thought. Pick another.
+
+There ARE people down here. Groups. They leave colored cloth landmarks with supplies and notes tied to them. Find the cloth, find the people.
+
+— M. (still alive, somehow)`
+  },
+  arrival2: {
+    title: '— taped to the wall, newest ink —',
+    body: `THE FLICKERING. Read this twice.
+
+Sometimes every light in the halls dies at once. Everything that hunts does it by dark. Three rules and they will keep you breathing:
+
+1. Kill your flashlight. You do NOT want to be the only bright thing in the dark.
+2. Find the green EXIT light — it stays on. It marks a corridor door. Feel along the wall to it, don't run, they HEAR you.
+3. Corridors are safe. Whatever comes out at night does not follow you in. Sit tight in a room until the lights return.
+
+— Ale, M.E.G. Team "Compass Point"`
+  },
+  'meg-aquila': {
+    title: 'M.E.G. landmark — Aquila Sector patrol drop',
+    body: `Hello, wanderer!
+
+How auspicious that you've made it here — the fact that you're reading this safely is no small feat. Your reward is this Almond Water, courtesy of the Major Explorer Group.
+
+You're in the Aquila Sector — grey halls, big pillars, the usual. This is where most people no-clip in, so our Base Alpha is close by. Patrols in lime-yellow outfits sweep these halls looking for newcomers. Flag one down, or follow the cloth landmarks door to door.
+
+Please leave the empty bottle here with the note so we can refill it. Thanks and good luck!`
+  },
+  'meg-gild': {
+    title: 'M.E.G. landmark — Gild Sector patrol drop',
+    body: `Hello, wanderer!
+
+The Gild Sector — more lights, more color, and more crates than anywhere else on the level. The B.N.T.G. run their Trader's Keep around here; they don't shelter anyone for free, so pocket anything valuable you find.
+
+Crate etiquette, in case nobody taught you:
+• Check behind you. Crates like to appear there.
+• After a Flickering, new ones turn up. So do other things.
+• Take what you need and MOVE ON — a crate unwatched may not be there when you look back.
+• Before reaching in: identify. People have found worse than canned peaches in there.
+
+— Ale, M.E.G. Team "Compass Point"`
+  },
+  'meg-gothic': {
+    title: 'M.E.G. landmark — Gothic Sector patrol drop',
+    body: `Hello, wanderer!
+
+Arches and round pillars mean you've reached the Gothic Sector. The Ariane Circle's Hippocrates-1 is headquartered here — if you're hurt or sick, they treat wanderers for free.
+
+If you hear grating or rustling from INSIDE a wall, step away from it. Dullers no-clip through walls to ambush. If a wall or the ceiling vibrates for no reason, leave the area quietly — something big is burrowing through it.
+
+Stick to the middle of the halls, keep your landmark habit, and you'll do fine.
+
+— Ale, M.E.G. Team "Compass Point"`
+  },
+  'meg-crate': {
+    title: '— on M.E.G. letterhead, folded eight times —',
+    body: `FIELD BULLETIN — SUPPLY CRATES
+
+The crates are why we call this place the Habitable Zone. Nobody packs them. Nobody owns them. They contain what you need, roughly when you need it: water, cans, tools, the occasional vintage toy. M.E.G. sorters stencil them for the Vault.
+
+Field observations:
+• They appear behind your back or after a Flickering event. Check your six.
+• They vanish once not looked at. Never walk away from an open one.
+• Contents are not guaranteed harmless. Identify before you reach in.
+• Do not over-encumber yourself. The heaviest thing you carry should be your caution.`
+  },
+  'corridor-camp': {
+    title: 'Creating an Encampment in the Corridors — Nomad Troop "Ariane thread"',
+    body: `Congratulations on finding the corridors, wanderer! The halls warp and lie; the corridors don't. Their geometry is honest — finally a place you can trust your own eyes.
+
+Camp rules, learned the hard way:
+• Bedroom-sized rooms are ideal. Too big and the dread follows you in.
+• Avoid natural door locks AT ALL COSTS. They disappear when looked at, and they do not reappear with you on the wrong side.
+• Barricade with furniture. Make no noise during a Flickering.
+• There's no food out here. Gather everything in the halls FIRST.
+• When you wake: abandon the camp and retrace your steps. The halls keep no promises about what's behind you.`
+  },
+  'pipes-hint': {
+    title: '— charcoal on cardboard, heavy hand —',
+    body: `Found the way onward. No wall to throw yourself through this time — a SMOOTH door, the notes call it. A threshold you just walk across.
+
+The pipes told me. Out past the far halls they stop pretending: ceiling pipes running thicker, dial panels bolted to the walls, the air going cold and mineral. Keep walking that way — one corridor, two — and you're in Level 2. The Abandoned Utility Halls. People say it's where the real maze begins.
+
+If the pipes are calling you, follow them. That's the whole secret. That's how you get to Level 2.
+
+— M.`
+  },
+  'flicker-warning': {
+    title: '— shaky handwriting, pressed hard enough to tear —',
+    body: `It came out of the dark with the lights gone. Slapping. Skin on concrete. I held the door and it breathed on the other side of it and scraped four claws down the metal, slow, like it had all the time there ever was.
+
+When the lights came back it was gone. Long sets of four marks. Foam on the handle.
+
+I don't care what the difficulty class says. Class 1. Safe. Secure. NOTHING in these halls is safe when the Flickering comes. Corridors. Green light. Go.`
   }
 }

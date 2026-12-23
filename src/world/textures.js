@@ -185,5 +185,149 @@ export function makeTextures() {
     }
   }, { srgb: false, repeat: true })
 
-  return { wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple }
+  // ===================== Level 1 — Habitable Zone =====================
+  // Painted concrete (walls + pillars): bland, discolored, scuffed,
+  // damp-stained grey — "an endless chimera between an underground
+  // parking lot and an abandoned warehouse" (Wikidot).
+  const concreteWallCanvases = (base, dark) => {
+    const S = 512
+    const map = canvasTex(S, (ctx) => {
+      ctx.fillStyle = base; ctx.fillRect(0, 0, S, S)
+      // formwork panel seams + tie holes
+      ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 3
+      ctx.strokeRect(6, 6, S / 2 - 12, S / 2 - 12); ctx.strokeRect(S / 2 + 6, 6, S / 2 - 12, S / 2 - 12)
+      ctx.strokeRect(6, S / 2 + 6, S / 2 - 12, S / 2 - 12); ctx.strokeRect(S / 2 + 6, S / 2 + 6, S / 2 - 12, S / 2 - 12)
+      for (const [x, y] of [[S * 0.25, S * 0.25], [S * 0.75, S * 0.25], [S * 0.25, S * 0.75], [S * 0.75, S * 0.75]]) {
+        ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill()
+      }
+      // discoloration + damp drips
+      dampBlotches(ctx, S, 8, dark, 0.34)
+      for (let i = 0; i < 6; i++) {
+        const x = Math.random() * S, len = 60 + Math.random() * 200
+        const g = ctx.createLinearGradient(0, 0, 0, len)
+        g.addColorStop(0, dark); g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.globalAlpha = 0.22; ctx.fillStyle = g
+        ctx.fillRect(x, Math.random() * 80, 2 + Math.random() * 6, len)
+      }
+      // hairline cracks
+      ctx.strokeStyle = 'rgba(20,20,22,0.5)'; ctx.lineWidth = 1.2
+      for (let i = 0; i < 6; i++) {
+        let x = Math.random() * S, y = Math.random() * S
+        ctx.beginPath(); ctx.moveTo(x, y)
+        for (let s = 0; s < 6; s++) { x += (Math.random() - 0.5) * 60; y += Math.random() * 40; ctx.lineTo(x, y) }
+        ctx.stroke()
+      }
+      speckle(ctx, S, 2200, ['#00000018', '#ffffff14', '#3c3f41'], 0.03, 0.12)
+      // scuffed base band (v=0 bottom)
+      const bg = ctx.createLinearGradient(0, S * 0.86, 0, S)
+      bg.addColorStop(0, 'rgba(12,14,13,0)'); bg.addColorStop(0.4, 'rgba(12,14,13,0.5)'); bg.addColorStop(1, 'rgba(8,10,9,0.85)')
+      ctx.fillStyle = bg; ctx.fillRect(0, S * 0.86, S, S * 0.14)
+    }, { repeat: true })
+    const bump = canvasTex(S, (ctx) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 2600, ['#6a6a6a', '#989898'], 0.2, 0.5)
+      ctx.strokeStyle = '#5c5c5c'; ctx.lineWidth = 3
+      ctx.strokeRect(6, 6, S / 2 - 12, S / 2 - 12); ctx.strokeRect(S / 2 + 6, 6, S / 2 - 12, S / 2 - 12)
+      ctx.strokeRect(6, S / 2 + 6, S / 2 - 12, S / 2 - 12); ctx.strokeRect(S / 2 + 6, S / 2 + 6, S / 2 - 12, S / 2 - 12)
+    }, { srgb: false, repeat: true })
+    return { map, bump }
+  }
+  const concrete = concreteWallCanvases('#9aa0a2', 'rgba(30,38,40,1)')
+  // smooth raw concrete for floors
+  const concreteFloorMap = canvasTex(512, (ctx) => {
+    ctx.fillStyle = '#7f8587'; ctx.fillRect(0, 0, 512, 512)
+    speckle(ctx, 512, 9000, ['#6d7274', '#8d9395', '#5c6163', '#989e9f'], 0.1, 0.4, 2.4)
+    dampBlotches(ctx, 512, 10, 'rgba(28,32,33,1)', 0.4) // damp/dark patches
+    ctx.strokeStyle = 'rgba(18,20,21,0.55)'; ctx.lineWidth = 1.6
+    for (let i = 0; i < 10; i++) { // cracks
+      let x = Math.random() * 512, y = Math.random() * 512
+      ctx.beginPath(); ctx.moveTo(x, y)
+      for (let s = 0; s < 8; s++) { x += (Math.random() - 0.5) * 90; y += (Math.random() - 0.5) * 90; ctx.lineTo(x, y) }
+      ctx.stroke()
+    }
+    // saw-cut expansion joints
+    ctx.strokeStyle = 'rgba(30,33,34,0.6)'; ctx.lineWidth = 4
+    ctx.strokeRect(0, 0, 512, 512)
+    ctx.beginPath(); ctx.moveTo(256, 0); ctx.lineTo(256, 512); ctx.moveTo(0, 256); ctx.lineTo(512, 256); ctx.stroke()
+  }, { repeat: true })
+  const concreteFloorBump = canvasTex(512, (ctx) => {
+    ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, 512, 512)
+    speckle(ctx, 512, 7000, ['#6a6a6a', '#a0a0a0'], 0.25, 0.6, 2.2)
+    ctx.fillStyle = '#4e4e4e'
+    ctx.fillRect(0, 0, 512, 5); ctx.fillRect(0, 253, 512, 5); ctx.fillRect(253, 0, 5, 512); ctx.fillRect(0, 0, 5, 512)
+  }, { srgb: false, repeat: true })
+
+  // rusted metal: pipes, shelving, door frames
+  const rust = canvasTex(256, (ctx) => {
+    ctx.fillStyle = '#5e6166'; ctx.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 60; i++) {
+      const x = Math.random() * 256, y = Math.random() * 256, r = 4 + Math.random() * 34
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+      const c = ['rgba(122,66,26,0.55)', 'rgba(94,48,18,0.6)', 'rgba(140,88,40,0.4)'][(Math.random() * 3) | 0]
+      g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+    }
+    speckle(ctx, 256, 1600, ['#2c2e31', '#7a7d80', '#43301c'], 0.1, 0.35)
+  }, { repeat: true })
+
+  // wooden crate: planks + M.E.G. style stencil
+  const crate = canvasTex(256, (ctx) => {
+    ctx.fillStyle = '#8a6a38'; ctx.fillRect(0, 0, 256, 256)
+    for (let p = 0; p < 5; p++) {
+      ctx.fillStyle = `rgba(${120 + Math.random() * 36 | 0},${88 + Math.random() * 24 | 0},44,0.5)`
+      ctx.fillRect(0, p * 52, 256, 50)
+      ctx.fillStyle = 'rgba(28,16,2,0.9)'; ctx.fillRect(0, p * 52, 256, 3)
+    }
+    for (let i = 0; i < 80; i++) { // grain
+      ctx.strokeStyle = `rgba(50,30,6,${0.08 + Math.random() * 0.22})`; ctx.lineWidth = 1 + Math.random()
+      ctx.beginPath(); const y = Math.random() * 256
+      ctx.moveTo(0, y); ctx.bezierCurveTo(80, y + Math.random() * 6 - 3, 170, y + Math.random() * 6 - 3, 256, y); ctx.stroke()
+    }
+    // corner brackets
+    ctx.fillStyle = 'rgba(60,60,64,0.85)'
+    ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256)
+    // stenciled crate marks
+    ctx.strokeStyle = 'rgba(40,24,4,0.75)'; ctx.lineWidth = 4
+    ctx.strokeRect(30, 30, 196, 196)
+    ctx.fillStyle = 'rgba(40,24,4,0.8)'; ctx.font = 'bold 44px monospace'; ctx.textAlign = 'center'
+    ctx.fillText('SUPPLY', 128, 122); ctx.fillText('01', 128, 168)
+  }, { repeat: false })
+
+  // green EXIT sign (emissive)
+  const exitSign = canvasTex(128, (ctx) => {
+    ctx.fillStyle = '#04140a'; ctx.fillRect(0, 0, 128, 128)
+    ctx.fillStyle = '#39ff88'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center'
+    ctx.fillText('EXIT', 64, 58)
+    ctx.fillStyle = 'rgba(57,255,136,0.25)'; ctx.fillRect(10, 78, 108, 6)
+  })
+
+  // gauge/dial panel for the "Pipe Dreams" exit corridor
+  const dials = canvasTex(256, (ctx) => {
+    ctx.fillStyle = '#3a3d40'; ctx.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 8; i++) {
+      const x = 34 + (i % 4) * 62, y = i < 4 ? 74 : 186
+      ctx.fillStyle = '#232527'; ctx.beginPath(); ctx.arc(x, y, 22, 0, 7); ctx.fill()
+      ctx.strokeStyle = '#8e9498'; ctx.lineWidth = 2; ctx.stroke()
+      ctx.strokeStyle = '#d8dde0'; ctx.beginPath(); ctx.moveTo(x, y)
+      const a = -2.2 + Math.random() * 4.4
+      ctx.lineTo(x + Math.cos(a) * 16, y + Math.sin(a) * 16); ctx.stroke()
+    }
+    speckle(ctx, 256, 500, ['#1e2022', '#54585c'], 0.1, 0.3)
+  })
+
+  // M.E.G. lime-yellow landmark cloth
+  const cloth = canvasTex(128, (ctx) => {
+    ctx.fillStyle = '#c8e63c'; ctx.fillRect(0, 0, 128, 128)
+    ctx.fillStyle = '#22271a'; ctx.font = 'bold 26px monospace'; ctx.textAlign = 'center'
+    ctx.fillText('M.E.G.', 64, 62)
+    ctx.font = 'bold 16px monospace'
+    ctx.fillText('BASE ALPHA', 64, 92)
+    // worn edge + dirt
+    speckle(ctx, 128, 300, ['#8fa32a', '#6d6d4a'], 0.1, 0.3)
+  })
+
+  return {
+    wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
+    concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth
+  }
 }
