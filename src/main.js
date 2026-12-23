@@ -381,6 +381,12 @@ function closeNote() {
   if (!isTouch) pcControls.lockPointer()
 }
 $('noteClose').addEventListener('pointerdown', (e) => { e.preventDefault(); closeNote() })
+// Tapping/clicking the dimmed backdrop around the paper also closes it —
+// an always-available exit on touch screens where the button might be
+// below the fold on short viewports.
+$('noteReader').addEventListener('pointerdown', (e) => {
+  if (e.target && e.target.id === 'noteReader') closeNote()
+})
 
 // ============================ input (PC + touch) ============================
 const pcControls = new PCControls({

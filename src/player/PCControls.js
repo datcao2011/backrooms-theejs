@@ -39,7 +39,7 @@ export class PCControls {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
       const state = this.getState()
       if (state === 'reading') {
-        if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') this.onCloseNote()
+        if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter' || e.code === 'Escape') this.onCloseNote()
         return
       }
       if (state !== 'playing') return
