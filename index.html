@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#141002" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23c9a94e'/%3E%3Crect x='4' y='4' width='24' height='5' fill='%23fff3c4'/%3E%3Crect x='4' y='14' width='24' height='18' fill='%238a7550'/%3E%3C/svg%3E" />
+    <title>LEVEL 0 — Threshold · Backrooms</title>
+  </head>
+  <body>
+    <div id="game"></div>
+
+    <!-- subtle CSS grain over everything (under shader grain, cheap atmosphere) -->
+    <div id="cssGrain"></div>
+
+    <!-- ======================= HUD ======================= -->
+    <div id="hud" class="hidden">
+      <div id="stats">
+        <div class="statRow">
+          <span class="statLabel">STAMINA</span>
+          <div class="barOuter"><div id="staminaBar" class="barFill stamina"></div></div>
+        </div>
+        <div class="statRow">
+          <span class="statLabel">SANITY</span>
+          <div class="barOuter"><div id="sanityBar" class="barFill sanity"></div></div>
+        </div>
+        <div class="statRow hidden" id="batteryRow">
+          <span class="statLabel">BATTERY</span>
+          <div class="barOuter"><div id="batteryBar" class="barFill battery"></div></div>
+        </div>
+      </div>
+
+      <div id="objective"></div>
+      <div id="crosshair"></div>
+      <div id="interactPrompt" class="hidden"></div>
+      <div id="toast" class="hidden"></div>
+      <div id="itemName" class="hidden"></div>
+
+      <div id="hotbar"></div>
+
+      <div id="vhsOverlay" class="hidden">
+        <div class="vhsTop"><span id="vhsPlay">▶ PLAY</span><span class="vhsRec">● REC</span></div>
+        <div class="vhsBottom"><span id="vhsDate">PM 9:47&nbsp;&nbsp;JUN. 23 1998</span><span id="vhsTime">SP 0:00:00</span></div>
+      </div>
+    </div>
+
+    <!-- ======================= TOUCH CONTROLS ======================= -->
+    <div id="touchLayer" class="hidden">
+      <div id="lookArea"></div>
+      <div id="joyBase" class="hidden"><div id="joyStick"></div></div>
+      <div id="joyZone"><div id="joyHint">DRAG<br/>MOVE</div></div>
+      <div id="touchButtons">
+        <button id="btnUse" class="tBtn small" title="Use item">USE</button>
+        <button id="btnInteract" class="tBtn big" title="Interact">E</button>
+        <button id="btnJump" class="tBtn" title="Jump">JUMP</button>
+        <button id="btnCrouch" class="tBtn" title="Crouch">CRCH</button>
+        <button id="btnSprint" class="tBtn" title="Sprint">RUN</button>
+      </div>
+    </div>
+
+    <!-- ======================= NOTE READER ======================= -->
+    <div id="noteReader" class="hidden">
+      <div id="notePaper">
+        <div id="noteTitle"></div>
+        <div id="noteBody"></div>
+        <button id="noteClose">✕ &nbsp;[E]</button>
+      </div>
+    </div>
+
+    <!-- ======================= TITLE ======================= -->
+    <div id="titleScreen">
+      <div class="titleCard">
+        <div class="diffCard">
+          <div class="diffHead">SURVIVAL DIFFICULTY</div>
+          <div class="diffNum">1</div>
+          <ul>
+            <li>Safe.</li><li>Secure.</li><li>Unconfirmed Entities.</li>
+          </ul>
+        </div>
+        <h1>LEVEL&nbsp;0</h1>
+        <div class="titleSub">“ T H R E S H O L D ”</div>
+        <p class="quote">You awaken to the grating sound of buzzing fluorescent lights and the rancid stench of soggy carpet. A barren, sprawling maze stretches before you, insidiously yellow, frustratingly random.</p>
+        <p class="objectiveLine">Find the <b>Manila Room</b>. Stay sane. Then find a wall that flickers — and throw yourself through it.</p>
+        <button id="enterBtn">▶ &nbsp;ENTER LEVEL 0</button>
+        <div class="titleMeta">
+          <span id="seedLabel">SEED —</span>
+          <button id="newSeedBtn" class="miniBtn">↻ new maze</button>
+        </div>
+        <div class="controlsGrid" id="controlsGrid">
+          <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>SPACE</b> jump</span>
+          <span><b>SHIFT</b> sprint</span><span><b>C / CTRL</b> crouch</span><span><b>E</b> interact</span>
+          <span><b>F / CLICK</b> use item</span><span><b>1–9 / WHEEL</b> hotbar</span>
+        </div>
+        <div class="citation">Lore adapted from “Level 0 — Threshold” &amp; “Object 1 — Almond Water”, Backrooms Wikidot (CC BY-SA 3.0). Fan-made prototype — not affiliated.</div>
+      </div>
+    </div>
+
+    <!-- ======================= PAUSE ======================= -->
+    <div id="pauseOverlay" class="hidden">
+      <div class="pauseCard">
+        <h2>PAUSED</h2>
+        <p>The hum continues without you.</p>
+        <button id="resumeBtn">▶ &nbsp;RESUME</button>
+        <button id="restartBtnPause" class="ghostBtn">↻ restart — new maze</button>
+      </div>
+    </div>
+
+    <!-- ======================= COMING SOON ======================= -->
+    <div id="comingSoon" class="hidden">
+      <div class="soonInner">
+        <div class="soonKicker">YOU NOCLIPPED THROUGH THE WALL</div>
+        <h1 id="soonTitle">COMING&nbsp;SOON</h1>
+        <p class="soonSub">Level 1 — Habitable Zone is under construction</p>
+        <div id="runStats"></div>
+        <div class="soonBtns">
+          <button id="restartBtn">↻ &nbsp;RESTART LEVEL 0</button>
+          <button id="menuBtn" class="ghostBtn">TITLE SCREEN</button>
+        </div>
+        <div class="citation">The dark echoes of liminality grip one's heart, feeding the madness… but you made it out.</div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
