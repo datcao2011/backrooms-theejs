@@ -122,9 +122,23 @@ export function generateLevel0(seed) {
   const inRedRect = (x, z) => x >= redRect.x0 && x <= redRect.x1 && z >= redRect.z0 && z <= redRect.z1
 
   // ---------- Blackout quadrant ----------
-  const bx = ri(2) ? W - 6 : 1, bz = ri(2) ? H - 6 : 1
-  const blackoutRect = { x0: bx, z0: bz, x1: bx + 4, z1: bz + 4 }
-  const inBlackout = (x, z) => x >= blackoutRect.x0 && x <= blackoutRect.x1 && z >= blackoutRect.z0 && z <= blackoutRect.z1
+  const bx = ri(2) ? W - 7 : 1, bz = ri(2) ? H - 7 : 1
+  const blackoutRect = { x0: bx, z0: bz, x1: bx + 5, z1: bz + 5 }
+  // Second blackout pocket somewhere mid-map (not on the Manila Room,
+  // not on top of spawn) — Level 0 has whole stretches with no light.
+  let blackoutRect2 = null
+  for (let tries = 0; tries < 200 && !blackoutRect2; tries++) {
+    const cx = 2 + ri(W - 9), cz = 2 + ri(H - 9)
+    const rect = { x0: cx, z0: cz, x1: cx + 4, z1: cz + 4 }
+    if (manhattan({ x: cx + 2, z: cz + 2 }, spawn) < 16) continue
+    const overlapsManila = cx + 5 >= manila.x0 && cx <= manila.x1 && cz + 5 >= manila.z0 && cz <= manila.z1
+    const overlapsFirst = cx + 5 >= blackoutRect.x0 && cx <= blackoutRect.x1 && cz + 5 >= blackoutRect.z0 && cz <= blackoutRect.z1
+    if (overlapsManila || overlapsFirst) continue
+    blackoutRect2 = rect
+  }
+  if (!blackoutRect2) blackoutRect2 = { x0: W - 8, z0: H - 8, x1: W - 4, z1: H - 4 }
+  const inRect = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1
+  const inBlackout = (x, z) => inRect(blackoutRect, x, z) || inRect(blackoutRect2, x, z)
 
   // ---------- reachability (BFS from spawn over passages) ----------
   const neighborsOpen = (x, z) => {
@@ -249,7 +263,7 @@ export function generateLevel0(seed) {
 
   return {
     W, H, CELL, WALL_H, rng, vWall, hWall, spawn, spawnWorld,
-    manila, redRect, blackoutRect, exit, arches, pillars,
+    manila, redRect, blackoutRect, blackoutRect2, exit, arches, pillars,
     dist, reachableCells, classifyV, classifyH,
     inManilaRect, inRedRect, inBlackout,
     cellCenter: (x, z) => ({ x: (x + 0.5) * CELL, z: (z + 0.5) * CELL })

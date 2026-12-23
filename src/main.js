@@ -37,14 +37,14 @@ renderer.setSize(innerWidth, innerHeight)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.12
+renderer.toneMappingExposure = 1.0
 renderer.outputColorSpace = THREE.SRGBColorSpace
 container.appendChild(renderer.domElement)
 const canvas = renderer.domElement
 
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x9a7f43)
-scene.fog = new THREE.FogExp2(0xa8894a, 0.032)
+scene.background = new THREE.Color(0x77602f)
+scene.fog = new THREE.FogExp2(0x86703d, 0.036)
 
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 140)
 camera.rotation.order = 'YXZ'
@@ -79,11 +79,11 @@ scene.add(camera)
 }
 
 // ============================ lights (global) ============================
-scene.add(new THREE.HemisphereLight(0xfff0c0, 0x6b5527, 0.5))
-scene.add(new THREE.AmbientLight(0x66552a, 0.14))
+scene.add(new THREE.HemisphereLight(0xfff0c0, 0x6b5527, 0.22))
+scene.add(new THREE.AmbientLight(0x66552a, 0.05))
 // soft overhead shadow caster that follows the player (cheap fake of
 // many real shadow lights; flashlight below adds a second shadow map)
-const overheadShadow = new THREE.SpotLight(0xffe2ae, 20, 10, 0.95, 1.0, 1.5)
+const overheadShadow = new THREE.SpotLight(0xffe2ae, 9, 10, 0.95, 1.0, 1.5)
 overheadShadow.castShadow = true
 overheadShadow.shadow.mapSize.set(1024, 1024)
 overheadShadow.shadow.camera.near = 0.3
@@ -101,7 +101,7 @@ scene.add(world.group)
 // tame IBL on standard materials (puddles keep strong reflections)
 world.group.traverse((o) => {
   if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
-    if (o.material.envMapIntensity === undefined || o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.22
+    if (o.material.envMapIntensity === undefined || o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.10
   }
   if (o.isMesh && o.material && o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = 1.4
 })
@@ -686,7 +686,7 @@ function animate() {
       const h = Math.abs(Math.sin(Math.floor(t * 9) * 12.9) * 43758) % 1
       flick = h > 0.45 ? 1 : 0.25
     }
-    flashlight.intensity = 95 * flick
+    flashlight.intensity = 115 * flick
     beamMat.uniforms.uIntensity.value = 0.16 * flick
     beam.visible = true
   } else {
@@ -799,7 +799,7 @@ function animate() {
     filmU.uDistort.value = 0.055 + game.vhsAmt * 0.04
   }
   filmU.uGlitch.value = glitch
-  bloom.strength = 0.52 + game.afterimage * 0.45 + exitProx * 0.15
+  bloom.strength = 0.36 + game.afterimage * 0.45 + exitProx * 0.15
 
   // ----- DOF focus on the wall ahead -----
   if (bokeh && bokeh.uniforms && bokeh.uniforms.focus) {

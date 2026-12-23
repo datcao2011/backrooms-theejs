@@ -197,8 +197,8 @@ export function buildLevel0(level, tex) {
   const tubeMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
   const housingXforms = []
   const tubeXforms = [] // per fixture: two matrices
-  const baseWarm = new THREE.Color(2.3, 1.95, 1.25)
-  const baseRed = new THREE.Color(2.4, 0.32, 0.18)
+  const baseWarm = new THREE.Color(1.45, 1.18, 0.68)
+  const baseRed = new THREE.Color(1.55, 0.24, 0.14)
   const deadCol = new THREE.Color(0.10, 0.10, 0.09)
 
   function addFixture(x, z, state, zone) {
@@ -224,13 +224,19 @@ export function buildLevel0(level, tex) {
   }
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
     if (level.inManilaRect(x, z)) continue
+    const nearSpawn = Math.abs(x - level.spawn.x) + Math.abs(z - level.spawn.z) <= 2
+    // Dark stretches: ~30% of cells have no fixture at all, so whole
+    // corridors fall black between pools of light (the spawn pocket
+    // always has one so the opening beats stay readable).
+    if (!nearSpawn && rng() < 0.30) continue
     const c = level.cellCenter(x, z)
     let state = 'steady'
     const r = rng()
-    if (level.inBlackout(x, z)) state = r < 0.92 ? 'dead' : (r < 0.97 ? 'flicker' : 'steady')
+    if (level.inBlackout(x, z)) state = r < 0.94 ? 'dead' : (r < 0.98 ? 'flicker' : 'steady')
     else if (level.inRedRect(x, z)) state = r < 0.3 ? 'flicker' : 'steady'
-    else if (r < 0.12) state = 'dead'
-    else if (r < 0.26) state = 'flicker'
+    else if (nearSpawn) state = r < 0.25 ? 'flicker' : 'steady'
+    else if (r < 0.30) state = 'dead'
+    else if (r < 0.47) state = 'flicker'
     addFixture(c.x + (rng() - 0.5) * 0.5, c.z + (rng() - 0.5) * 0.5, state, level.inRedRect(x, z) ? 'red' : 'norm')
   }
   // Manila Room: two calm, steady fixtures (the room feels safe)
@@ -257,12 +263,12 @@ export function buildLevel0(level, tex) {
   // ---------- light pool (few real lights following the nearest tubes) ----------
   const poolLights = []
   for (let i = 0; i < 6; i++) {
-    const L = new THREE.PointLight(0xffd9a0, 0, 14, 1.8)
+    const L = new THREE.PointLight(0xffd9a0, 0, 11, 1.9)
     L.position.set(-50, -10, -50)
     group.add(L)
     poolLights.push({ light: L, fixture: null })
   }
-  const manilaLight = new THREE.PointLight(0xffd9a0, 15, 11, 1.8)
+  const manilaLight = new THREE.PointLight(0xffd9a0, 9, 10, 1.8)
   manilaLight.position.set((manRect.minX + manRect.maxX) / 2, WALL_H - 0.35, (manRect.minZ + manRect.maxZ) / 2)
   group.add(manilaLight)
   let poolTimer = 0
@@ -607,13 +613,13 @@ export function buildLevel0(level, tex) {
     poolTimer -= dt
     if (poolTimer <= 0) { poolTimer = 0.15; updatePool(px, pz) }
     for (const p of poolLights) {
-      if (p.fixture) p.light.intensity = 17 * p.fixture.value
+      if (p.fixture) p.light.intensity = 7.5 * p.fixture.value
     }
-    manilaLight.intensity = 15 + Math.sin(t * 9.3) * 0.4
+    manilaLight.intensity = 9 + Math.sin(t * 9.3) * 0.3
     // cones + dust
     if (coneMat) {
       coneMat.uniforms.uTime.value = t
-      coneMat.uniforms.uIntensity.value = 0.13 + 0.025 * Math.sin(t * 7.3)
+      coneMat.uniforms.uIntensity.value = 0.07 + 0.015 * Math.sin(t * 7.3)
     }
     const dustMat = group.userData.dustMat
     if (dustMat && camPos) {
