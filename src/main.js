@@ -100,21 +100,27 @@ let levelName = 'level0'
 let level = null, world = null
 const spawnPos = new THREE.Vector3(0, 0, 0)
 const controller = new PlayerController(camera, spawnPos, 0)
+// headless-test hook: expose the live player transform with ?debugpos
+if (new URLSearchParams(location.search).has('debugpos')) {
+  window.__game = () => ({ x: controller.pos.x, z: controller.pos.z, yaw: controller.yaw, level: levelName, state: game.state })
+}
 const audio = new AudioEngine()
 const stats = new PlayerStats()
 
 function applyLevelMood(name) {
+  // deep-dark moods: unlit stretches read near-black until the flashlight
+  // sweeps them; pools of tube light carry the contrast
   if (name === 'level1') {
-    scene.background.set(0x2e3330)
-    scene.fog.color.set(0x3c4340); scene.fog.density = 0.032
-    hemi.color.set(0xbfd0c8); hemi.groundColor.set(0x1c211f); hemi.intensity = 0.18
-    amb.color.set(0x3d4744); amb.intensity = 0.12
+    scene.background.set(0x111513)
+    scene.fog.color.set(0x171c1a); scene.fog.density = 0.045
+    hemi.color.set(0x9fb4ac); hemi.groundColor.set(0x11150f); hemi.intensity = 0.06
+    amb.color.set(0x2c3532); amb.intensity = 0.035
     overheadShadow.color.set(0xdfe8e2)
   } else {
-    scene.background.set(0x77602f)
-    scene.fog.color.set(0x86703d); scene.fog.density = 0.036
-    hemi.color.set(0xfff0c0); hemi.groundColor.set(0x6b5527); hemi.intensity = 0.22
-    amb.color.set(0x66552a); amb.intensity = 0.05
+    scene.background.set(0x241d0e)
+    scene.fog.color.set(0x3a2f14); scene.fog.density = 0.05
+    hemi.color.set(0xcfae55); hemi.groundColor.set(0x2a2210); hemi.intensity = 0.07
+    amb.color.set(0x4a3d1c); amb.intensity = 0.025
     overheadShadow.color.set(0xffe2ae)
   }
 }
@@ -861,6 +867,10 @@ function animate() {
   }
 
   // ----- overhead shadow light follows (snapped to reduce shimmer) -----
+  // It only earns its light when a live fixture is actually overhead —
+  // dead stretches stay truly dark (flashlight territory).
+  const lit = world.litNear ? world.litNear(playerX, playerZ) : 1
+  overheadShadow.intensity += (9 * lit - overheadShadow.intensity) * Math.min(1, dt * 9)
   const snapX = Math.round(playerX * 2) / 2, snapZ = Math.round(playerZ * 2) / 2
   overheadShadow.position.set(snapX, level.WALL_H - 0.04, snapZ)
   overheadShadow.target.position.set(snapX + Math.sin(controller.yaw) * -0.4, 0, snapZ + Math.cos(controller.yaw) * -0.4)

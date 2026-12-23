@@ -685,6 +685,17 @@ export function buildLevel0(level, tex) {
   function inManila(px, pz) {
     return px >= manRect.minX && px <= manRect.maxX && pz >= manRect.minZ && pz <= manRect.maxZ
   }
+  // is there a live tube nearly overhead? gates the follow shadow light so
+  // dead stretches stay dark
+  function litNear(px, pz) {
+    let best = 0
+    for (const f of fixtures) {
+      if (f.value <= best) continue
+      const dx = f.x - px, dz = f.z - pz
+      if (dx * dx + dz * dz < 9) best = f.value
+    }
+    return best
+  }
   function crossedExit(px, pz) {
     if (!exit) return false
     if (exit.kind === 'v') {
@@ -702,7 +713,7 @@ export function buildLevel0(level, tex) {
     group, colliders, fixtures, pickups, figure,
     manilaRect: manRect, exit, exitPlane: group.userData.exitPlane || null,
     exitPush: exit ? { x: exit.kind === 'v' ? -exit.cellSide : 0, z: exit.kind === 'h' ? -exit.cellSide : 0 } : null,
-    update, nearestOnFixture, gazeIntensity, inManila, crossedExit,
+    update, nearestOnFixture, gazeIntensity, inManila, crossedExit, litNear,
     exitProximity: (px, pz) => group.userData.exitProximity || 0,
     tex
   }

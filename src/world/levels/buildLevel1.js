@@ -297,43 +297,77 @@ export function buildLevel1(level, tex) {
   group.add(bulbInst)
 
   // ---------- corridor green EXIT doors (the safe path) ----------
+  // The generator carves a full wall segment out for each door; we fill the
+  // gap back in with stub walls either side of a door-sized (1.7 m) opening,
+  // jambs + header around it, the steel leaf hinged propped-open into the
+  // hall, and the glowing EXIT sign proud of the header's hall face.
   const exitSignMat = track(new THREE.MeshBasicMaterial({ map: tex.exitSign }), 'mat')
+  const leafMat = track(new THREE.MeshStandardMaterial({ color: 0x51565a, metalness: 0.6, roughness: 0.45 }), 'mat')
   const doorLights = []
+  const DOOR_W = 1.7, DOOR_HALF = DOOR_W / 2
   for (const cor of level.corridors) {
     for (const d of cor.doors) {
-      const frameMat = rustMat
       const vertical = d.axis === 'v'
-      // jambs + header around the gap
+      // stub walls: from the jamb outer edge to the gap end (+0.13 overlap
+      // into the neighbouring wall segment so there's no visible seam)
+      const stubLen = CELL / 2 - DOOR_HALF - 0.5 + 0.13
+      const stubOff = DOOR_HALF + 0.5 + stubLen / 2
       for (const s of [-1, 1]) {
-        const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.34 : 0.5, 2.6, vertical ? 0.5 : 0.34), 'geo'), frameMat)
-        const px = vertical ? d.x : d.x + s * (CELL / 2 - 0.1)
-        const pz = vertical ? d.z + s * (CELL / 2 - 0.1) : d.z
+        const stub = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.24 : stubLen, WALL_H, vertical ? stubLen : 0.24), 'geo'), wallMats.corridor)
+        stub.position.set(vertical ? d.x : d.x + s * stubOff, WALL_H / 2, vertical ? d.z + s * stubOff : d.z)
+        stub.castShadow = true; stub.receiveShadow = true
+        group.add(stub)
+        colliders.push(vertical
+          ? { minX: d.x - 0.13, maxX: d.x + 0.13, minZ: d.z + s * (DOOR_HALF + 0.5), maxZ: d.z + s * (CELL / 2 + 0.13) }
+          : { minX: d.x + s * (DOOR_HALF + 0.5), maxX: d.x + s * (CELL / 2 + 0.13), minZ: d.z - 0.13, maxZ: d.z + 0.13 })
+        for (const e of [-1, 1]) {
+          faceSpots.push({
+            x: stub.position.x + (vertical ? e * 0.15 : 0), z: stub.position.z + (vertical ? 0 : e * 0.15),
+            nx: vertical ? e : 0, nz: vertical ? 0 : e, rotY: vertical ? (e > 0 ? Math.PI / 2 : -Math.PI / 2) : (e > 0 ? 0 : Math.PI)
+          })
+        }
+      }
+      // jambs flanking the opening (fill 0.85..1.35 outside the doorway)
+      for (const s of [-1, 1]) {
+        const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.36 : 0.5, 2.6, vertical ? 0.5 : 0.36), 'geo'), rustMat)
+        const px = vertical ? d.x : d.x + s * (DOOR_HALF + 0.25)
+        const pz = vertical ? d.z + s * (DOOR_HALF + 0.25) : d.z
         jamb.position.set(px, 1.3, pz)
         jamb.castShadow = true
         group.add(jamb)
         colliders.push({
-          minX: px - (vertical ? 0.17 : 0.25), maxX: px + (vertical ? 0.17 : 0.25),
-          minZ: pz - (vertical ? 0.25 : 0.17), maxZ: pz + (vertical ? 0.25 : 0.17)
+          minX: px - (vertical ? 0.18 : 0.25), maxX: px + (vertical ? 0.18 : 0.25),
+          minZ: pz - (vertical ? 0.25 : 0.18), maxZ: pz + (vertical ? 0.25 : 0.18)
         })
       }
-      const header = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.4 : CELL, 0.8, vertical ? CELL : 0.4), 'geo'), frameMat)
+      // header over the doorway only (pure overhead — no collider, walk under it)
+      const header = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.4 : DOOR_W + 1.0, 0.8, vertical ? DOOR_W + 1.0 : 0.4), 'geo'), rustMat)
       header.position.set(d.x, 3.0, d.z)
       group.add(header)
-      colliders.push({
-        minX: d.x - (vertical ? 0.2 : CELL / 2), maxX: d.x + (vertical ? 0.2 : CELL / 2),
-        minZ: d.z - (vertical ? CELL / 2 : 0.2), maxZ: d.z + (vertical ? CELL / 2 : 0.2),
-        headGate: true
-      })
-      // leaf, propped open
-      const leaf = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.06 : 0.95, 2.5, vertical ? 0.95 : 0.06), 'geo'),
-        track(new THREE.MeshStandardMaterial({ color: 0x51565a, metalness: 0.6, roughness: 0.45 }), 'mat'))
-      leaf.position.set(d.x + (vertical ? d.nx * 0.5 : -0.5), 1.25, d.z + (vertical ? -0.5 : d.nz * 0.5))
-      leaf.rotation.y = vertical ? d.nx * 0.9 : d.nz * 0.9
+      // steel leaf, hinged at one jamb and propped open into the hall
+      const leafGeo = track(new THREE.BoxGeometry(vertical ? 0.06 : DOOR_W - 0.06, 2.5, vertical ? DOOR_W - 0.06 : 0.06), 'geo')
+      leafGeo.translate(vertical ? 0 : -(DOOR_W - 0.06) / 2, 0, vertical ? -(DOOR_W - 0.06) / 2 : 0)
+      const leaf = new THREE.Mesh(leafGeo, leafMat)
+      const swing = vertical ? -d.nx * 1.72 : d.nz * 1.72
+      if (vertical) {
+        leaf.position.set(d.x, 1.25, d.z + DOOR_HALF - 0.02)
+      } else {
+        leaf.position.set(d.x + DOOR_HALF - 0.02, 1.25, d.z)
+      }
+      leaf.rotation.y = swing
       leaf.castShadow = true
       group.add(leaf)
-      // glowing EXIT sign + its little green halo
+      // keep the propped leaf feelable without blocking the doorway
+      // (the leaf swings ~98°, so it stands almost perpendicular to the wall)
+      for (const t of [0.35, 0.85]) {
+        const ext = (DOOR_W - 0.06) * t
+        const bx = vertical ? d.x + d.nx * ext * 0.95 : d.x + DOOR_HALF - 0.02
+        const bz = vertical ? d.z + DOOR_HALF - 0.02 : d.z + d.nz * ext * 0.95
+        colliders.push({ minX: bx - 0.28, maxX: bx + 0.28, minZ: bz - 0.28, maxZ: bz + 0.28 })
+      }
+      // glowing EXIT sign, proud of the header's hall face
       const sign = new THREE.Mesh(track(new THREE.PlaneGeometry(0.62, 0.62), 'geo'), exitSignMat)
-      sign.position.set(d.x, 2.72, d.z)
+      sign.position.set(d.x + d.nx * 0.24, 3.0, d.z + d.nz * 0.24)
       sign.rotation.y = vertical ? (d.nx > 0 ? Math.PI / 2 : -Math.PI / 2) : (d.nz > 0 ? 0 : Math.PI)
       group.add(sign)
       const L = new THREE.PointLight(0x39ff88, 3.2, 5.5, 2.0)
@@ -573,6 +607,80 @@ export function buildLevel1(level, tex) {
     registerPickup({ type: 'note', mesh: noteWrap, noteId: lm.noteId, x: lm.x + 0.2, z: lm.z + 0.6, baseY: 0, phase: rng() * 10, taken: false, spin: false })
   }
 
+  // ---------- the car dump (Aquila): dead rusted vehicles ----------
+  if (level.carSpots && level.carSpots.length) {
+    const bodyGeo = track(new THREE.BoxGeometry(4.3, 0.62, 1.8), 'geo')
+    const cabinGeo = track(new THREE.BoxGeometry(2.15, 0.55, 1.68), 'geo')
+    const roofGeo = track(new THREE.BoxGeometry(2.25, 0.07, 1.74), 'geo')
+    const glassGeo = track(new THREE.BoxGeometry(1.95, 0.36, 1.56), 'geo')
+    const wheelGeo = track(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10), 'geo')
+    const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x10161a, roughness: 0.25, metalness: 0.6 }), 'mat')
+    const wheelMat = track(new THREE.MeshStandardMaterial({ color: 0x191919, roughness: 0.95 }), 'mat')
+    const charMat = track(new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.98, metalness: 0.1 }), 'mat')
+    const paintMats = [0x5a6b72, 0x72604a, 0x4c5a4f, 0x6e3a30].map((c) =>
+      track(new THREE.MeshStandardMaterial({ map: tex.rust, color: c, roughness: 0.82, metalness: 0.35 }), 'mat'))
+    const oilMat = track(new THREE.MeshStandardMaterial({ color: 0x0b0c0b, transparent: true, opacity: 0.55, roughness: 0.4, depthWrite: false }), 'mat')
+    const carAabbs = []
+    for (let ci = 0; ci < level.carSpots.length; ci++) {
+      const s = level.carSpots[ci]
+      const car = new THREE.Group()
+      const paint = s.burnt ? charMat : paintMats[ci % paintMats.length]
+      const body = new THREE.Mesh(bodyGeo, paint)
+      body.position.y = 0.66; body.castShadow = true; body.receiveShadow = true
+      const cabin = new THREE.Mesh(cabinGeo, paint)
+      cabin.position.set(-0.25, 1.22, 0); cabin.castShadow = true
+      car.add(body, cabin)
+      if (!s.burnt) {
+        const roof = new THREE.Mesh(roofGeo, paint)
+        roof.position.set(-0.25, 1.5, 0); roof.castShadow = true
+        const glass = new THREE.Mesh(glassGeo, glassMat)
+        glass.position.set(-0.25, 1.2, 0)
+        car.add(roof, glass)
+      }
+      const wheelSlots = [[1.4, 0.82], [1.4, -0.82], [-1.4, 0.82], [-1.4, -0.82]]
+      const skip = s.missingWheel ? (rng() * 4) | 0 : -1
+      wheelSlots.forEach(([wx, wz], wi) => {
+        if (wi === skip) return
+        const w = new THREE.Mesh(wheelGeo, wheelMat)
+        w.rotation.x = Math.PI / 2
+        w.position.set(wx, 0.34, wz)
+        w.castShadow = true
+        car.add(w)
+      })
+      car.position.set(s.x, -s.sink, s.z)
+      car.rotation.y = s.rot
+      car.rotation.z = s.tilt
+      group.add(car)
+      // oil shadow under the wreck
+      const oil = new THREE.Mesh(puddleGeo, oilMat)
+      oil.rotation.x = -Math.PI / 2; oil.rotation.z = rng() * Math.PI
+      oil.position.set(s.x, 0.014 + ci * 0.0004, s.z)
+      oil.scale.set(1.5 + rng() * 0.9, 0.9 + rng() * 0.5, 1)
+      oil.renderOrder = 1
+      group.add(oil)
+      const hx = Math.abs(Math.cos(s.rot)) * 2.2 + Math.abs(Math.sin(s.rot)) * 0.95
+      const hz = Math.abs(Math.sin(s.rot)) * 2.2 + Math.abs(Math.cos(s.rot)) * 0.95
+      colliders.push({ minX: s.x - hx, maxX: s.x + hx, minZ: s.z - hz, maxZ: s.z + hz })
+      carAabbs.push({ x: s.x, z: s.z, hx, hz })
+    }
+    // a M.E.G. note scrawled on the lot — on the cell no wreck covers
+    let noteX = null, noteZ = null, bestClear = -1
+    for (let x = level.carLot.x0; x <= level.carLot.x1; x++) for (let z = level.carLot.z0; z <= level.carLot.z1; z++) {
+      if (level.dist[z * level.W + x] < 0) continue
+      const wx = (x + 0.5) * CELL, wz = (z + 0.5) * CELL
+      const clear = Math.min(...carAabbs.map((a) => Math.max(Math.abs(wx - a.x) - a.hx, Math.abs(wz - a.z) - a.hz)))
+      if (clear > bestClear) { bestClear = clear; noteX = wx; noteZ = wz }
+    }
+    if (noteX !== null) {
+      const lotNote = new THREE.Mesh(track(new THREE.PlaneGeometry(0.3, 0.42), 'geo'),
+        track(new THREE.MeshStandardMaterial({ map: tex.paper, roughness: 0.95, side: THREE.DoubleSide }), 'mat'))
+      lotNote.rotation.x = -Math.PI / 2; lotNote.rotation.z = rng() * 3
+      lotNote.position.set(noteX, 0.02, noteZ)
+      const lotWrap = new THREE.Group(); lotWrap.add(lotNote)
+      registerPickup({ type: 'note', mesh: lotWrap, noteId: 'carlot', x: noteX, z: noteZ, baseY: 0, phase: rng() * 10, taken: false, spin: false })
+    }
+  }
+
   // ---------- scattered supplies & notes ----------
   const noteMat = track(new THREE.MeshStandardMaterial({ map: tex.paper, roughness: 0.95, side: THREE.DoubleSide }), 'mat')
   const randCellPos = (minDist = 0, avoid = []) => {
@@ -800,6 +908,18 @@ export function buildLevel1(level, tex) {
     }
     return false
   }
+  // is there a live tube nearly overhead? gates the follow shadow light —
+  // during a Flickering only the emergency corridor circuit counts
+  function litNear(px, pz) {
+    let best = 0
+    for (const f of fixtures) {
+      const v = (flicker.active && !f.emergency) ? 0 : f.value
+      if (v <= best) continue
+      const dx = f.x - px, dz = f.z - pz
+      if (dx * dx + dz * dz < 9) best = v
+    }
+    return best
+  }
   function spawnCrateBehind(px, pz, fwd) {
     for (let t = 0; t < 10; t++) {
       const base = Math.atan2(fwd.z, fwd.x) + Math.PI + (rng() - 0.5) * 1.2
@@ -1000,7 +1120,7 @@ export function buildLevel1(level, tex) {
     flicker, events, landmarks,
     exit, exitPlane: group.userData.exitPlane || null,
     exitPush: level.exitCross ? { x: level.exitCross.dirX, z: level.exitCross.dirZ } : null,
-    update, nearestOnFixture, gazeIntensity,
+    update, nearestOnFixture, gazeIntensity, litNear,
     inSafe: inCorridorWorld, crossedExit,
     exitProximity: (px, pz) => group.userData.exitProximity || 0,
     spawnCrateBehind,

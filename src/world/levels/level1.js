@@ -215,17 +215,43 @@ export function generateLevel1(seed) {
     }
   }
 
+  // ---------- the car dump: Aquila keeps its parking-lot heritage ----------
+  // A fenced-feeling corner of dead, rusted vehicles — the wiki's
+  // "underground parking lot" half of the chimera, made literal.
+  const carLot = { x0: 2, z0: 23, x1: Math.min(8, W - 2), z1: Math.min(28, H - 2) }
+  const inCarLot = (x, z) => x >= carLot.x0 && x <= carLot.x1 && z >= carLot.z0 && z <= carLot.z1
+  const carSpots = []
+  {
+    const lotCells = reachableCells.filter((c) => inCarLot(c.x, c.z) && !inCorridorCell(c.x, c.z))
+      .sort(() => rng() - 0.5)
+    for (let i = 0; i < Math.min(10, lotCells.length); i++) {
+      const c = lotCells[i]
+      const wx = (c.x + 0.5) * CELL + (rng() - 0.5) * 1.7
+      const wz = (c.z + 0.5) * CELL + (rng() - 0.5) * 1.7
+      // keep an aisle: no two wrecks nose-to-tail closer than ~4.3 m
+      if (carSpots.some((s) => Math.hypot(s.x - wx, s.z - wz) < 4.3)) continue
+      carSpots.push({
+        x: wx, z: wz,
+        rot: rng() < 0.55 ? (rng() - 0.5) * 0.55 : Math.PI / 2 + (rng() - 0.5) * 0.55,
+        burnt: rng() < 0.28,
+        tilt: (rng() - 0.5) * 0.07,
+        sink: 0.02 + rng() * 0.09,
+        missingWheel: rng() < 0.4
+      })
+    }
+  }
+
   // ---------- pillars (warehouse grid; Gothic gets round ones) ----------
   const pillars = []
   for (const c of reachableCells) {
-    if (manhattan(c, spawn) <= 2 || inCorridorCell(c.x, c.z)) continue
+    if (manhattan(c, spawn) <= 2 || inCorridorCell(c.x, c.z) || inCarLot(c.x, c.z)) continue
     if (exit && c.x === exit.cell.x && c.z === exit.cell.z) continue
     if (rng() < 0.34) pillars.push({ x: c.x, z: c.z, jx: (rng() - 0.5) * 1.2, jz: (rng() - 0.5) * 1.2, round: sectorAt(c.x, c.z) === 'gothic' })
   }
 
   // ---------- arches: Gothic Sector's curved structure ----------
   const arches = []
-  const gothicCells = reachableCells.filter((c) => sectorAt(c.x, c.z) === 'gothic' && !inCorridorCell(c.x, c.z) && manhattan(c, spawn) > 10 &&
+  const gothicCells = reachableCells.filter((c) => sectorAt(c.x, c.z) === 'gothic' && !inCorridorCell(c.x, c.z) && !inCarLot(c.x, c.z) && manhattan(c, spawn) > 10 &&
     !(exit && c.x === exit.cell.x && c.z === exit.cell.z))
   for (let i = 0; i < 4 && gothicCells.length; i++) {
     const c = gothicCells.splice(ri(gothicCells.length), 1)[0]
@@ -235,7 +261,7 @@ export function generateLevel1(seed) {
   // ---------- crates: Gild hosts the most, never inside corridors ----------
   const crates = []
   const usedCells = []
-  const hallCells = reachableCells.filter((c) => !inCorridorCell(c.x, c.z) && manhattan(c, spawn) > 3 &&
+  const hallCells = reachableCells.filter((c) => !inCorridorCell(c.x, c.z) && !inCarLot(c.x, c.z) && manhattan(c, spawn) > 3 &&
     !(exit && c.x === exit.cell.x && c.z === exit.cell.z))
   function crateAt(minDist, sectorBias) {
     for (let t = 0; t < 60; t++) {
@@ -318,6 +344,7 @@ export function generateLevel1(seed) {
     W, H, CELL, WALL_H, rng, vWall, hWall, spawn, spawnWorld,
     sectors: SECTORS, sectorAt, corridors, inCorridorRect, corridorTagAt,
     pillars, arches, crates, shelfSpots, landmarks, exit, pipeRuns,
+    carLot, carSpots,
     dist, reachableCells, classifyV, classifyH,
     cellCenter: (x, z) => ({ x: (x + 0.5) * CELL, z: (z + 0.5) * CELL })
   }

@@ -204,6 +204,16 @@ If the pipes are calling you, follow them. That's the whole secret. That's how y
 
 — M.`
   },
+  'carlot': {
+    title: 'M.E.G. Field Memo — pinned under a wiper blade',
+    body: `The car dump again. Aquila keeps its parking-lot roots, I suppose — just minus the cars that still run.
+
+Do NOT sleep in these vehicles, no matter how much the doors tempt you. Metal sings when the Flickering comes, and things in the dark have learned what that singing means. We lost a wanderer that way in March. The hatch was still locked from the inside.
+
+Take the batteries from the wrecks if you need them. Leave the hood ornaments — the B.N.T.G. counts them for trade routes.
+
+— Team "Compass Point", M.E.G.`
+  },
   'flicker-warning': {
     title: '— shaky handwriting, pressed hard enough to tear —',
     body: `It came out of the dark with the lights gone. Slapping. Skin on concrete. I held the door and it breathed on the other side of it and scraped four claws down the metal, slow, like it had all the time there ever was.
