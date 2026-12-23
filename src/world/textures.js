@@ -92,6 +92,39 @@ function wallpaperCanvases(base, stripe, motif, stain) {
   return { map, bump }
 }
 
+// Level 2 sign atlas tiles, in atlas order (looked up by `id`)
+export const UTIL_SIGNS = [
+  { id: 'HIGH VOLTAGE', text: 'HIGH\nVOLTAGE', plate: '#c9a21c', ink: '#17130a' },
+  { id: 'NO ENTRY', text: 'NO ENTRY', plate: '#8e1f18', ink: '#ece3d2' },
+  { id: 'FLOOD RISK', text: 'FLOOD\nRISK', plate: '#27477c', ink: '#e8e6dc' },
+  { id: 'KEEP CLEAR', text: 'KEEP\nCLEAR', plate: '#d9d5c8', ink: '#1d1b17' },
+  { id: 'AUTHORISED\nSTAFF', text: 'AUTHORISED\nSTAFF', plate: '#d9d5c8', ink: '#6e1914' },
+  { id: 'VALVE 9-C', text: 'VALVE\n9-C', plate: '#2f5a3b', ink: '#e8e6dc' },
+  { id: 'HOT SURFACE', text: 'HOT\nSURFACE', plate: '#c9a21c', ink: '#17130a' },
+  { id: 'DO NOT\nOPERATE', text: 'DO NOT\nOPERATE', plate: '#8e1f18', ink: '#ece3d2' },
+  { id: 'el3a', text: 'EL3A\nOFFICE SPACE', plate: '#26324a', ink: '#e9d9a0' },
+  { id: 'A', text: 'CIRCUIT A', plate: '#d9d5c8', ink: '#1d1b17' },
+  { id: 'B', text: 'CIRCUIT B', plate: '#d9d5c8', ink: '#1d1b17' },
+  { id: 'C', text: 'CIRCUIT C', plate: '#d9d5c8', ink: '#1d1b17' },
+  { id: 'scratch3', text: '3', ink: '#e4e2da', scratch: true, size: 118 },
+  { id: 'scratch1', text: '1', ink: '#e4e2da', scratch: true, size: 118 },
+  { id: 'jerry', text: 'JERRY KNOWS\nTHE WAY', ink: '#3f7fd0' },
+  { id: 'wave', text: "DON'T WAVE\nBACK", ink: '#b8261c' },
+  { id: 'crouch', text: 'CROUCH.\nIT LISTENS', ink: '#c9c4b4' },
+  { id: 'eye', text: '( o )', ink: '#8a5fd0', size: 80 },
+  { id: 'count', text: '|||| |||| |||| ||', ink: '#c9c4b4', scratch: true, size: 50 },
+  { id: 'notdoor', text: 'NOT A ROOM', ink: '#b8261c' },
+  { id: 'macchina', text: 'LA MACCHINA\n1849', plate: '#6f5a32', ink: '#1a140a', font: 'Georgia, serif' },
+  { id: 'tram', text: 'B.N.T.G. TRAM\nEL3A >>>', plate: '#26324a', ink: '#e9d9a0' },
+  { id: 'steam', text: 'COUNT THE\nSTEAM', ink: '#d08a2c' },
+  { id: 'dark', text: 'IT SMILES\nBACK', ink: '#c9c4b4' },
+  { id: 'eta', text: 'HOLD ON.\nWE ARE\nSTILL HERE', ink: '#3f9a5c' }
+]
+export const FLOOR_MARKS = [
+  { label: 'A', color: '#e0a52a' }, { label: 'B', color: '#e0a52a' }, { label: 'C', color: '#e0a52a' },
+  { label: '3', color: '#e8e6de' }, { label: '1', color: '#4f86d8' }
+]
+
 export function makeTextures() {
   const wall = wallpaperCanvases('#c2a047', '#a5853a', '#8f6f1f', 'rgba(96,66,14,1)')
   const manila = wallpaperCanvases('#c3a06c', '#a8845a', '#93703f', 'rgba(110,80,34,1)')
@@ -326,8 +359,215 @@ export function makeTextures() {
     speckle(ctx, 128, 300, ['#8fa32a', '#6d6d4a'], 0.1, 0.3)
   })
 
+  // ================= Level 2 — Abandoned Utility Halls =================
+  // Withered tunnel concrete: "dirty", chalky, pipe-stained, with a rust
+  // tide-line where the blackout's burst pipes flooded the halls (Wikidot).
+  const streaks = (ctx, S, n, color, a, yMax = 0.5) => {
+    // each run is a bundle of hair-thin trickles, densest down the middle
+    for (let i = 0; i < n; i++) {
+      const x = Math.random() * S, y0 = Math.random() * S * yMax, len = 60 + Math.random() * 260, w = 3 + Math.random() * 9
+      for (let d = -w; d <= w; d++) {
+        const k = 1 - Math.abs(d) / (w + 1), l = len * (0.25 + 0.75 * k) * (0.6 + Math.random() * 0.4), y = y0 + Math.random() * 10
+        const g = ctx.createLinearGradient(0, y, 0, y + l)
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.12, color); g.addColorStop(1, color.replace(/,1\)$/, ',0)'))
+        ctx.globalAlpha = a * k * k * (0.35 + Math.random() * 0.65); ctx.fillStyle = g
+        ctx.fillRect(x + d, y, 1.2, l)
+      }
+    }
+    ctx.globalAlpha = 1
+  }
+  const cracks = (ctx, S, n, step) => { // hairlines that wander, and sometimes fork
+    const run = (x, y, dir, len, w) => {
+      for (let k = 0; k < len; k++) {
+        dir += (Math.random() - 0.5) * 0.9
+        const nx = x + Math.cos(dir) * step, ny = y + Math.sin(dir) * step
+        ctx.lineWidth = w * (1 - k / len) + 0.35
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke()
+        x = nx; y = ny
+        if (len > 12 && Math.random() < 0.08) run(x, y, dir + (Math.random() < 0.5 ? 0.9 : -0.9), len * 0.4 | 0, w * 0.6)
+      }
+    }
+    ctx.strokeStyle = 'rgba(14,12,10,0.6)'; ctx.lineCap = 'round'
+    for (let i = 0; i < n; i++) run(Math.random() * S, Math.random() * S, Math.random() * 6.28, 16 + Math.random() * 26 | 0, 1.1)
+  }
+  const tideLine = (ctx, S, y, color) => {
+    ctx.fillStyle = color
+    ctx.beginPath(); ctx.moveTo(0, S)
+    // whole periods across the canvas, so the line tiles
+    for (let x = 0; x <= S; x += 8) ctx.lineTo(x, y + Math.sin(x / S * Math.PI * 4) * 7 + Math.sin(x / S * Math.PI * 14) * 3)
+    ctx.lineTo(S, S); ctx.closePath(); ctx.fill()
+  }
+  const utilWall = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#7f7c74'; ctx.fillRect(0, 0, S, S)
+      dampBlotches(ctx, S, 16, 'rgba(52,46,38,1)', 0.42)
+      dampBlotches(ctx, S, 7, 'rgba(196,190,174,1)', 0.22) // chalky bloom
+      // shuttering boards
+      ctx.strokeStyle = 'rgba(20,18,14,0.30)'; ctx.lineWidth = 2
+      for (let y = 0; y < S; y += 73) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S, y); ctx.stroke() }
+      ctx.strokeStyle = 'rgba(20,18,14,0.5)'; ctx.lineWidth = 3
+      ctx.beginPath(); ctx.moveTo(S / 2, 0); ctx.lineTo(S / 2, S); ctx.stroke()
+      streaks(ctx, S, 16, 'rgba(24,20,15,1)', 0.75)
+      streaks(ctx, S, 9, 'rgba(116,62,24,1)', 0.7)
+      speckle(ctx, S, 5200, ['#3d3a34', '#b5b1a4', '#5b554a'], 0.05, 0.28, 2)
+      cracks(ctx, S, 7, 5)
+      tideLine(ctx, S, S * 0.80, 'rgba(58,38,20,0.30)')
+      tideLine(ctx, S, S * 0.88, 'rgba(22,17,12,0.45)')
+      tideLine(ctx, S, S * 0.965, 'rgba(8,7,5,0.6)')
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#828282'; ctx.fillRect(0, 0, S, S)
+      ctx.fillStyle = '#5a5a5a'
+      for (let y = 0; y < S; y += 73) ctx.fillRect(0, y - 1, S, 3)
+      ctx.fillRect(S / 2 - 3, 0, 6, S)
+      speckle(ctx, S, 6400, ['#5c5c5c', '#a4a4a4', '#404040'], 0.2, 0.6, 2.4)
+      for (let i = 0; i < 24; i++) { // spalled pits
+        ctx.fillStyle = 'rgba(40,40,40,0.6)'
+        ctx.beginPath(); ctx.ellipse(Math.random() * S, Math.random() * S, 3 + Math.random() * 12, 2 + Math.random() * 7, Math.random() * 3, 0, 7); ctx.fill()
+      }
+    }, { srgb: false, repeat: true })
+  }
+  // "muddy brown and black" brick
+  const brickRows = (ctx, S, mortar, paint) => {
+    ctx.fillStyle = mortar; ctx.fillRect(0, 0, S, S)
+    const bh = S / 24, bw = S / 8
+    for (let r = 0; r < 24; r++) for (let c = -1; c < 8; c++) {
+      const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * bh
+      // the half brick on the left edge must match the one on the right
+      const id = r * 8 + ((c + 8) % 8)
+      paint(x + 2, y + 2, bw - 4, bh - 4, id)
+    }
+  }
+  const brickTone = Array.from({ length: 200 }, () => Math.random())
+  const utilBrick = {
+    map: canvasTex(512, (ctx, S) => {
+      brickRows(ctx, S, '#3a352e', (x, y, w, h, id) => {
+        const t = brickTone[id]
+        ctx.fillStyle = t < 0.16 ? '#2b2622' : `rgb(${70 + t * 24 | 0},${55 + t * 19 | 0},${45 + t * 15 | 0})`
+        ctx.fillRect(x, y, w, h)
+        ctx.fillStyle = 'rgba(255,220,180,0.07)'; ctx.fillRect(x, y, w, 2)
+      })
+      dampBlotches(ctx, S, 12, 'rgba(14,11,8,1)', 0.5)
+      dampBlotches(ctx, S, 5, 'rgba(190,182,166,1)', 0.18)
+      streaks(ctx, S, 12, 'rgba(10,8,6,1)', 0.8)
+      speckle(ctx, S, 4200, ['#1d1916', '#9a8a76'], 0.05, 0.25, 2)
+      tideLine(ctx, S, S * 0.86, 'rgba(10,8,5,0.45)')
+      tideLine(ctx, S, S * 0.965, 'rgba(6,5,3,0.6)')
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      brickRows(ctx, S, '#3c3c3c', (x, y, w, h, id) => {
+        const v = 128 + brickTone[id] * 60 | 0
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, y, w, h)
+      })
+      speckle(ctx, S, 5200, ['#555', '#bbb'], 0.15, 0.45, 2)
+    }, { srgb: false, repeat: true })
+  }
+  // trodden floor: oil, chalk powder, grit
+  const utilFloor = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#6b6860'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 12000, ['#55524b', '#7f7b71', '#46433d', '#918c80'], 0.12, 0.45, 2.6)
+      dampBlotches(ctx, S, 14, 'rgba(18,15,11,1)', 0.5)
+      dampBlotches(ctx, S, 6, 'rgba(176,170,154,1)', 0.2)
+      dampBlotches(ctx, S, 4, 'rgba(96,52,22,1)', 0.25)
+      cracks(ctx, S, 9, 7)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 9000, ['#5e5e5e', '#a6a6a6', '#4a4a4a'], 0.25, 0.65, 2.6)
+    }, { srgb: false, repeat: true }),
+    rough: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#eeeeee'; ctx.fillRect(0, 0, S, S)
+      dampBlotches(ctx, S, 12, 'rgba(70,70,70,1)', 0.7)
+      speckle(ctx, S, 3000, ['#ffffff', '#a0a0a0'], 0.2, 0.5)
+    }, { srgb: false, repeat: true })
+  }
+  // neutral chipped paint: tinted per vertex on machines, doors, cabinets
+  const paintMetal = canvasTex(256, (ctx, S) => {
+    ctx.fillStyle = '#d2d0ca'; ctx.fillRect(0, 0, S, S)
+    dampBlotches(ctx, S, 9, 'rgba(60,54,44,1)', 0.35)
+    streaks(ctx, S, 4, 'rgba(110,62,28,1)', 0.42, 0.7)
+    for (let i = 0; i < 26; i++) { // chips down to rust
+      ctx.fillStyle = ['#5b3a22', '#3c3833', '#74492a'][(Math.random() * 3) | 0]
+      ctx.globalAlpha = 0.75
+      ctx.beginPath(); ctx.ellipse(Math.random() * S, Math.random() * S, 1 + Math.random() * 5, 1 + Math.random() * 4, Math.random() * 3, 0, 7); ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    speckle(ctx, S, 1500, ['#8c887e', '#ffffff', '#57534a'], 0.06, 0.25)
+  }, { repeat: true })
+  const glowSpot = canvasTex(64, (ctx, S) => { // soft round glow (fake light pools)
+    const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S)
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+  })
+
+  // 1024² sign & graffiti atlas: 4 columns x 8 rows of 256x128 tiles.
+  // Everything written on this level — order must match UTIL_SIGNS.
+  const signs = canvasTex(1024, (ctx) => {
+    ctx.clearRect(0, 0, 1024, 1024)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    UTIL_SIGNS.forEach((sg, i) => {
+      const x0 = (i % 4) * 256, y0 = ((i / 4) | 0) * 128
+      ctx.save()
+      ctx.beginPath(); ctx.rect(x0, y0, 256, 128); ctx.clip()
+      ctx.translate(x0 + 128, y0 + 64)
+      if (sg.plate) {
+        ctx.fillStyle = sg.plate; ctx.fillRect(-120, -56, 240, 112)
+        ctx.strokeStyle = sg.ink; ctx.lineWidth = 5; ctx.strokeRect(-112, -48, 224, 96)
+        ctx.fillStyle = sg.ink
+      } else {
+        ctx.fillStyle = sg.ink; ctx.strokeStyle = sg.ink
+        ctx.rotate((Math.random() - 0.5) * 0.08)
+      }
+      const lines = sg.text.split('\n')
+      let fs = sg.plate ? 44 : sg.size || 46
+      ctx.font = `bold ${fs}px ${sg.font || 'Arial, sans-serif'}`
+      while (fs > 14 && Math.max(...lines.map((l) => ctx.measureText(l).width)) > (sg.plate ? 206 : 238)) { fs -= 2; ctx.font = `bold ${fs}px ${sg.font || 'Arial, sans-serif'}` }
+      lines.forEach((l, k) => {
+        const y = (k - (lines.length - 1) / 2) * fs * 1.08
+        if (sg.scratch) {
+          ctx.lineWidth = 5; ctx.lineCap = 'round'
+          for (let p = 0; p < 3; p++) { ctx.globalAlpha = 0.6; ctx.strokeText(l, (Math.random() - 0.5) * 5, y + (Math.random() - 0.5) * 5) }
+        } else ctx.fillText(l, 0, y)
+        if (!sg.plate && !sg.scratch) { // spray drips
+          for (let d = 0; d < 5; d++) { ctx.globalAlpha = 0.5; ctx.fillRect((Math.random() - 0.5) * 190, y + fs * 0.25, 2, 10 + Math.random() * 26) }
+        }
+      })
+      ctx.globalAlpha = 1
+      ctx.restore()
+      if (sg.plate) { // grime + rust from the screws
+        ctx.save(); ctx.beginPath(); ctx.rect(x0 + 8, y0 + 8, 240, 112); ctx.clip()
+        for (let k = 0; k < 160; k++) { ctx.fillStyle = ['#2a251d', '#6b3d1c', '#d8d2c0'][k % 3]; ctx.globalAlpha = 0.22; ctx.fillRect(x0 + Math.random() * 256, y0 + Math.random() * 128, 2 + Math.random() * 4, 1 + Math.random() * 3) }
+        ctx.restore()
+      }
+    })
+  })
+  // sprayed floor arrows: 4x2 tiles of 128x256 in FLOOR_MARKS order
+  const floorMarks = canvasTex(512, (ctx) => {
+    ctx.clearRect(0, 0, 512, 512)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    FLOOR_MARKS.forEach((m, i) => {
+      ctx.save()
+      ctx.translate((i % 4) * 128 + 64, ((i / 4) | 0) * 256 + 128)
+      ctx.strokeStyle = ctx.fillStyle = m.color
+      ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+      ctx.globalAlpha = 0.85
+      ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, -100); ctx.moveTo(-34, -66); ctx.lineTo(0, -104); ctx.lineTo(34, -66); ctx.stroke()
+      ctx.font = `bold ${m.label.length > 1 ? 42 : 104}px Arial, sans-serif`
+      ctx.fillText(m.label, 0, 50)
+      // overspray, then boots and trolleys wearing it away
+      ctx.globalAlpha = 0.3
+      for (let k = 0; k < 130; k++) ctx.fillRect((Math.random() - 0.5) * 118, (Math.random() - 0.5) * 236, 2, 2)
+      ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 0.75
+      for (let k = 0; k < 100; k++) ctx.fillRect((Math.random() - 0.5) * 124, (Math.random() - 0.5) * 250, 1 + Math.random() * 7, 1 + Math.random() * 3)
+      ctx.restore()
+    })
+  })
+
   return {
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
-    concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth
+    concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
+    utilWall, utilBrick, utilFloor, paintMetal, glowSpot, signs, floorMarks
   }
 }

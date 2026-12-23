@@ -1,5 +1,5 @@
 // Item + lore registry: definitions, icons (inline SVG, zero asset files),
-// and the readable notes scattered through Level 0.
+// and the readable notes scattered through Levels 0-2.
 
 const svg = (inner) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`
 
@@ -51,6 +51,14 @@ export const ITEM_DEFS = {
       <rect x="18" y="24" width="12" height="8" fill="#e8c96a"/>
       <path d="M25 14l-3 6h6l-3 6" stroke="#ffe27a" stroke-width="1.6" fill="none"/>`),
     desc: 'Recharges the flashlight [F].'
+  },
+  silence: {
+    name: 'Liquid Silence', stackable: true, maxStack: 8,
+    icon: svg(`<rect x="20" y="8" width="8" height="6" rx="1" fill="#6f7276"/>
+      <path d="M19 14h10v5l5 8v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V27l5-8z" fill="#9aa4a6" opacity="0.55"/>
+      <path d="M15 29h18v10a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z" fill="#050506"/>
+      <path d="M18 33c3-2 6 2 9 0" stroke="#3b3b44" stroke-width="1.6" fill="none"/>`),
+    desc: 'Object 17. Pour it out [F]: nothing nearby can hear you. Neither can you.'
   }
 }
 
@@ -221,5 +229,109 @@ Take the batteries from the wrecks if you need them. Leave the hood ornaments �
 When the lights came back it was gone. Long sets of four marks. Foam on the handle.
 
 I don't care what the difficulty class says. Class 1. Safe. Secure. NOTHING in these halls is safe when the Flickering comes. Corridors. Green light. Go.`
+  },
+  // ================= Level 2 — Abandoned Utility Halls =================
+  'l2-arrival': {
+    title: '— laminated, zip-tied to a pipe —',
+    body: `LEVEL 2. The Abandoned Utility Halls. Survival Difficulty 3: unsafe, unsecure, low entity count. "Low" is not "none".
+
+The good news is that the geometry is honest here. Tunnels run straight, then turn 45 degrees, always 45, and the distances come out in fives. If you count your steps you can come back the way you went.
+
+The bad news is everything else.
+
+Most doors are locked. The unlocked ones go where they want to. There is ONE you care about: a steel one with a 3 scratched into it. Follow the painted arrows with the 3. It runs on mains power, and it has no power.
+
+Follow the old tram rails from here first. They end at EL3A, and EL3A is the only room on this level where I have slept.`
+  },
+  'l2-el3a': {
+    title: 'EL3A OFFICE SPACE — shift handover, B.N.T.G.',
+    body: `If you can read this, the lights in here are on, which is more than we could say for two years.
+
+The lamps are wired in SERIES. One fault takes out a whole block of tunnels, three junctions by three. Three blocks never came back after the blackout. You'll know them by the violet emergency lamps.
+
+Each dead block has a breaker panel in its machine room: A, B and C. Throw all three and the Level 3 door gets its power back. The arrows on the floor are ours, trust those. The map on this wall is ours too.
+
+Before you go:
+• The breakers are LOUD. Things come to look. Have your way out picked before you pull the lever.
+• The black jars on the shelf are Liquid Silence. Pour one out and nothing within a room's length can hear you. You won't enjoy it either.
+• No Clump has ever come through this door. We don't know why. We don't ask.`
+  },
+  'l2-circuits': {
+    title: '— maintenance card, coffee ring on it —',
+    body: `BROWNOUT PROCEDURE
+1. Confirm the block is dead. (Violet lamps ON = mains OFF.)
+2. Proceed to the machine room of that block.
+3. Lever UP. Wait for the tubes to strike.
+4. LEAVE.
+
+[added in pen]
+Step 4 is the one people forget. The bang carries down the pipes to every corner of the level.
+
+[added in a different pen]
+The violet lamps are worth more than they look. The grin won't cross the light under them. Walk lamp to lamp.`
+  },
+  'l2-clump': {
+    title: '— written on the back of a rota —',
+    body: `CLUMPS. A knot of arms and legs, about waist high, mouth in the middle. They fold themselves up just around a corner and wait. In a tunnel this narrow they don't have to wait well.
+
+What we know:
+• They hunt by SOUND. Walk near one and it wakes. Crouch and it might let you by.
+• Eight feet. That's how far the long arm reaches. It rears back before it grabs, and that's your half second.
+• It is faster than walking and slower than running. You can outrun it. You cannot outrun it for long.
+• Break away, round two corners, and be quiet. It loses you.
+
+Sasha says some of the eyes were crying.`
+  },
+  'l2-doors': {
+    title: '— DOORS: a list, much corrected —',
+    body: `White, grey, cream: ours. Locked, mostly. If the handle turns, it's a storeroom. Usually.
+
+Window in it, and nothing on the other side but black: NOT A ROOM. No walls in there, no floor you can see, no sound at all. The doorway is the only light. People who walked in came out of a different door, if they came out.
+
+Pink: don't.
+Blue: don't.
+The big one, floor to ceiling, painted like a rainbow: we have a volunteer who says it's lovely. We have not seen him since.
+
+And if there is a window at the end of a corridor, with a warm light on and someone waving:
+there is no outside down here. Do not wave back. Do not go and see.`
+  },
+  'l2-macchina': {
+    title: 'survey notes — machinery, east halls',
+    body: `None of it is connected to anything. I traced eleven pipes today and every one of them ends in a wall.
+
+The plates that are still legible are in Italian, the latest dated 1849. The old hands call the people who bolted these on "the Macchina". They stripped machines for parts and wore the parts. By 1850 there was nobody left to ask.
+
+Here is what bothers me. The machines they stripped have grown back. Same castings, same serial numbers, a wheel where a wheel should be, turning. Not driving anything. Just turning.`
+  },
+  'l2-stragglers': {
+    title: '— a page from a very old binder —',
+    body: `AIDING STRAGGLERS, est. 1995. If you're lost, sit down under a lit tube and wait. We walk this section every four hours.
+
+[the rest of the page is a tally of patrols, in a dozen hands. It stops in 2013.]
+
+[below it, newer ink]
+Hounds. The rescue team got as far as the third junction and something came up through the floor behind them.
+
+We're what's left. We still walk the section. If you see green paint, that's us.`
+  },
+  'l2-tramway': {
+    title: 'B.N.T.G. TRAMWAY — incident sheet 31',
+    body: `Units lost this quarter: 6. Cause: wall. Cause: wall. Cause: wall. Cause: wall. Cause: unknown, driver missing. Cause: wall.
+
+We tore out half the pipes on this level to lay narrow gauge, ran twenty battery trains on it, and then someone put a third battery on the charger in EL3A. You know the rest. Everyone knows the rest. Two years of the rest.
+
+The trains stay where they stopped. Take the cable off the wagons if you need cable.
+
+The rails still go home, though. Walk with them.`
+  },
+  'l2-smilers': {
+    title: '— burnt along one edge —',
+    body: `When the power went we thought we'd starve. We didn't get the chance to starve.
+
+First the pipes blocked. Then they burst, and the halls smelled like a butcher's drain. Then the violet lamps came on, all at once, and we cheered, because we could finally see each other.
+
+That's how we saw how many of the faces weren't ours.
+
+They like the dark blocks. They like your torch even more: it tells them where you are. Turn it off, keep a lamp over your head, and get that breaker up. They cannot stand it when the tubes strike.`
   }
 }

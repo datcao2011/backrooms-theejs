@@ -10,6 +10,7 @@ import { AudioEngine } from './audio/AudioEngine.js'
 import { Hotbar } from './inventory/HotbarUI.js'
 import { ITEM_DEFS, NOTE_TEXTS } from './inventory/ItemRegistry.js'
 import { InteractionSystem } from './inventory/InteractionSystem.js'
+import { silenceMesh } from './world/props/propBuilders.js'
 import { BeamShader } from './shaders/volumetricLight.js'
 import { createComposer } from './postprocessing/composer.js'
 
@@ -116,6 +117,12 @@ function applyLevelMood(name) {
     hemi.color.set(0x9fb4ac); hemi.groundColor.set(0x11150f); hemi.intensity = 0.06
     amb.color.set(0x2c3532); amb.intensity = 0.035
     overheadShadow.color.set(0xdfe8e2)
+  } else if (name === 'level2') {
+    scene.background.set(0x0d0c0a)
+    scene.fog.color.set(0x14120e); scene.fog.density = 0.052
+    hemi.color.set(0xa89f8c); hemi.groundColor.set(0x14110c); hemi.intensity = 0.06
+    amb.color.set(0x332f28); amb.intensity = 0.035
+    overheadShadow.color.set(0xe6e4d8)
   } else {
     scene.background.set(0x241d0e)
     scene.fog.color.set(0x3a2f14); scene.fog.density = 0.05
@@ -129,21 +136,27 @@ const LEVEL_COPY = {
   level0: {
     objective: 'Find the Manila Room — or a flickering wall. [E] picks things up',
     objectiveAlt: 'Find the Manila Room — or a flickering wall.',
-    toast: 'You are alone here. The Isolation makes sure of it.'
+    toast: 'You are alone here. The Isolation makes sure of it.',
+    collapse: 'You don\'t remember the walk back. Your throat tastes of carpet.'
   },
   level1: {
     objective: 'Find the others — or at least their supplies. Green EXIT lights mark safe corridors.',
     objectiveAlt: 'Green EXIT lights mark corridor doors — the only safe dark.',
-    toast: 'Level 1 — The Habitable Zone. The silence is yours now. The rest of it is not.'
+    toast: 'Level 1 — The Habitable Zone. The silence is yours now. The rest of it is not.',
+    collapse: 'You come to under a pipe that shouldn\'t be dripping. Your head is pounding.'
+  },
+  level2: {
+    objective: 'Follow the tram rails. They end at EL3A — the only room down here with good light.',
+    toast: 'Level 2 — Abandoned Utility Halls. Unsafe. Unsecure. Walk softly.',
+    collapse: 'You wake on concrete with someone else\'s handprints up both your arms.'
   }
 }
+// where each level's exit leads (null: nothing built past it yet)
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: null }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
-  if (world) {
-    scene.remove(world.group)
-    if (world.dispose) world.dispose()
-  }
+  if (world) scene.remove(world.group) // LevelManager disposes it
   levelName = name
   world = levelManager.useLevel(name)
   level = levelManager.data
@@ -162,13 +175,17 @@ function activateLevel(name) {
   controller.yaw = sp.yaw; controller.pitch = 0
   const roots = world.pickups.map((p) => p.mesh)
   if (world.exitPlane) roots.push(world.exitPlane)
+  if (world.uses) roots.push(...world.uses)
   interaction.roots = roots
+  interaction.canReach = world.canReach || null
   audio.setAmbience(name)
   game.levelRunTime = 0
   game.flickerSeen = false
   game.corridorFound = false
   game.smilerSeen = false
   game.clangTimer = 9
+  game.exitHinted = false
+  game.told = new Set()
   if (game.state !== 'title') setObjective(LEVEL_COPY[name].objective)
 }
 
@@ -244,7 +261,8 @@ function vmBattery() {
 }
 const VM_BUILDERS = {
   almond: () => vmThermos(), flashlight: () => vmFlashlight(), camcorder: () => vmCamcorder(),
-  note: () => vmNote(), energy: () => vmEnergy(), battery: () => vmBattery()
+  note: () => vmNote(), energy: () => vmEnergy(), battery: () => vmBattery(),
+  silence: () => { const m = silenceMesh(); m.scale.setScalar(0.62); return m }
 }
 const vmModels = {}
 for (const id of Object.keys(VM_BUILDERS)) {
@@ -293,7 +311,9 @@ const game = {
   runTime: 0, levelRunTime: 0, distance: 0, collapses: 0,
   manilaFound: false, exitHinted: false, hinted2min: false,
   cratesOpened: 0, flickerSeen: false, corridorFound: false, smilerSeen: false,
-  clangTimer: 9, arriveFade: 0,
+  clangTimer: 9, arriveFade: 0, blink: 0,
+  holdToast: 0, told: new Set(), // one-off Level 2 warnings already given
+  endTarget: null, endPush: null, // where the current exit leads, and which way
   notesRead: new Set(),
   afterimage: 0, glitchSpike: 0, glitchTimer: 8,
   endingT: 0, collapseT: -1, drinkT: -1,
@@ -367,8 +387,11 @@ function takePickup(rec) {
     if (want(0.55)) give('energy', 'Energy Bar')
     if (want(0.45)) give('battery', 'Battery')
     if (want(hotbar.has('flashlight') ? 0.06 : 0.55)) give('flashlight', 'Flashlight')
+    if (levelName === 'level2' && want(0.3)) give('silence', 'Liquid Silence')
     if (want(0.35)) {
-      const ids = ['meg-crate', 'corridor-camp', 'pipes-hint', 'flicker-warning']
+      const ids = levelName === 'level2'
+        ? ['l2-circuits', 'l2-clump', 'l2-doors', 'l2-smilers', 'l2-tramway']
+        : ['meg-crate', 'corridor-camp', 'pipes-hint', 'flicker-warning']
       const id = ids[(Math.random() * ids.length) | 0]
       hotbar.add('note', 1)
       grabbed.push('a note')
@@ -400,7 +423,7 @@ function takePickup(rec) {
   }
   if (!ok) { rec.taken = false; rec.mesh.visible = true; rec.ring.visible = true; toast('Hotbar full!'); return }
   audio.pickup()
-  const names = { almond: 'Almond Water — Object 1', energy: 'Energy Bar', battery: 'Battery', flashlight: 'Flashlight [F to toggle]', camcorder: 'VHS Camcorder [F to toggle]' }
+  const names = { almond: 'Almond Water — Object 1', energy: 'Energy Bar', battery: 'Battery', flashlight: 'Flashlight [F to toggle]', camcorder: 'VHS Camcorder [F to toggle]', silence: 'Liquid Silence — Object 17 [F to pour]' }
   toast(`Picked up ${names[rec.type] || rec.type}`)
   if (rec.type === 'flashlight') setTimeout(() => toast('F / CLICK — toggle the flashlight. Batteries die. So does sanity.', 3600), 2900)
   refreshVM()
@@ -410,6 +433,7 @@ function doInteract() {
   const t = interaction.targeted
   if (!t) return
   if (t.type === 'exit') startNoclip()
+  else if (t.type === 'use') world.interact(t.rec)
   else if (t.type === 'pickup') takePickup(t.rec)
 }
 
@@ -447,6 +471,12 @@ function useItem() {
     game.camcorderOn = !game.camcorderOn
     audio.click()
     toast(game.camcorderOn ? 'Camcorder rolling. If something happens, at least it\'s on tape.' : 'Camcorder off.')
+  } else if (id === 'silence') {
+    if (!world.pourSilence) { toast('Nothing on this level hunts by ear. Keep the lid on.'); return }
+    if (!hotbar.consume('silence')) return
+    world.pourSilence(controller.pos.x, controller.pos.z, 20)
+    audio.hush(20)
+    toast('Liquid Silence. The room goes deaf. So does whatever is in it.', 3600)
   } else if (id === 'note') {
     audio.paper()
     openNote('manila')
@@ -508,29 +538,38 @@ const TITLE_COPY = {
     sub: '“ T H R E S H O L D ”',
     quote: 'You awaken to the grating sound of buzzing fluorescent lights and the rancid stench of soggy carpet. A barren, sprawling maze stretches before you, insidiously yellow, frustratingly random.',
     obj: 'Find the <b>Manila Room</b>. Stay sane. Then find a wall that flickers — and throw yourself through it.',
-    diff: ['Safe.', 'Secure.', 'Unconfirmed Entities.']
+    diffNum: 1, diff: ['Safe.', 'Secure.', 'Unconfirmed Entities.']
   },
   level1: {
     h1: 'LEVEL&nbsp;1',
     sub: '“ H A B I T A B L E &nbsp; Z O N E ”',
     quote: 'An endless chimera between an underground parking lot and an abandoned warehouse. The hum is gone. The dark is not empty. Distances here lie to you.',
     obj: 'Follow the <b>colored cloth</b> to the others. Survive the <b>Flickering</b>. Then walk until the pipes appear.',
-    diff: ['Safe.', 'Secure.', 'Presence of Anomalous Resources.']
+    diffNum: 1, diff: ['Safe.', 'Secure.', 'Presence of Anomalous Resources.']
+  },
+  level2: {
+    h1: 'LEVEL&nbsp;2',
+    sub: '“ U T I L I T Y &nbsp; H A L L S ”',
+    quote: 'Miles of maintenance tunnel, pipes on every wall, machines that grew back after they were stripped. Most of the doors are locked. Some of the lights are violet. Nothing down here needs to see you to find you.',
+    obj: 'Follow the <b>tram rails</b> to EL3A. Throw breakers <b>A, B and C</b>. Then find the door marked <b>3</b> — quietly.',
+    diffNum: 3, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
   }
 }
 let pickedLevel = 'level0'
 function setTitleCard(name) {
   const c = TITLE_COPY[name]
   $('titleH1').innerHTML = c.h1
-  $('titleSub').textContent = c.sub
+  $('titleSub').innerHTML = c.sub
   $('titleQuote').textContent = c.quote
   $('titleObj').innerHTML = c.obj
   $('diffList').innerHTML = c.diff.map((li) => `<li>${li}</li>`).join('')
-  $('pickLvl0').classList.toggle('active', name === 'level0')
-  $('pickLvl1').classList.toggle('active', name === 'level1')
+  document.querySelector('.diffNum').textContent = c.diffNum
+  for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-$('pickLvl0').addEventListener('click', () => { pickedLevel = 'level0'; if (game.state === 'title') activateLevel('level0'); setTitleCard('level0') })
-$('pickLvl1').addEventListener('click', () => { pickedLevel = 'level1'; if (game.state === 'title') activateLevel('level1'); setTitleCard('level1') })
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2' }
+for (const [id, name] of Object.entries(PICKERS)) {
+  $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
+}
 setTitleCard('level0')
 
 $('enterBtn').addEventListener('click', () => {
@@ -553,36 +592,36 @@ $('menuBtn').addEventListener('click', () => { location.search = `?seed=${seed}`
 
 // controller callbacks
 controller.onFootstep = (intensity) => {
-  audio.footstep(intensity, controller.crouchAmount > 0.4, levelName === 'level1')
+  audio.footstep(intensity, controller.crouchAmount > 0.4, levelName !== 'level0')
 }
 controller.onJump = () => {
   stats.spendStamina(7, 1.2)
   audio.footstep(0.5, false)
 }
 
-// ============================ noclip ending ============================
-function startNoclip() {
+// ============================ level exits ============================
+// Levels 0 and 1 end in a noclip; Level 2's doors are only doors.
+function startNoclip(target = NEXT_LEVEL[levelName], push = world.exitPush) {
   if (game.state === 'ending' || game.state === 'soon') return
   game.state = 'ending'
   game.endingT = 0
-  audio.noclipFall()
+  game.endTarget = target
+  game.endPush = push
+  if (levelName === 'level2') audio.doorOpen(true)
+  else audio.noclipFall()
   if (document.pointerLockElement) document.exitPointerLock()
   $('interactPrompt').classList.add('hidden')
 }
+// end of the built levels (currently: past Level 2's powered door)
 function showComingSoon() {
   game.state = 'soon'
-  const isL1 = levelName === 'level1'
   const mm = String(Math.floor(game.levelRunTime / 60)).padStart(2, '0')
   const ss = String(Math.floor(game.levelRunTime % 60)).padStart(2, '0')
-  $('soonKicker').textContent = isL1 ? 'YOU WALKED OUT OF THE HABITABLE ZONE' : 'YOU NOCLIPPED THROUGH THE WALL'
-  $('soonSub').textContent = 'Level 2 — Abandoned Utility Halls is under construction'
   $('runStats').innerHTML = [
-    [`${mm}:${ss}`, `TIME IN LEVEL ${isL1 ? 1 : 0}`],
+    [`${mm}:${ss}`, 'TIME IN LEVEL 2'],
     [`${Math.round(game.distance)}m`, 'DISTANCE WALKED'],
     [`${Math.round(stats.sanity)}%`, 'SANITY REMAINING'],
-    isL1
-      ? [`${game.cratesOpened}`, 'CRATES OPENED']
-      : [game.manilaFound ? 'FOUND' : 'MISSED', 'THE MANILA ROOM'],
+    [`${game.cratesOpened}`, 'CRATES OPENED'],
     [`${game.notesRead.size}`, 'NOTES READ'],
     [`${game.collapses}`, 'SANITY COLLAPSES']
   ].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')
@@ -591,20 +630,123 @@ function showComingSoon() {
   mobileControls.hide()
 }
 
-function arriveLevel1() {
-  activateLevel('level1')
+function arriveLevel(name) {
+  activateLevel(name)
   game.state = 'playing'
   game.arriveFade = 1.15
-  setObjective(LEVEL_COPY.level1.objective)
-  toast(LEVEL_COPY.level1.toast, 5200)
+  setObjective(LEVEL_COPY[name].objective)
+  toast(LEVEL_COPY[name].toast, 5200)
   refreshVM()
   if (!isTouch) pcControls.lockPointer()
+}
+
+// ============================ Level 2 rules ============================
+// The level reports what happened (world.events, world.playerEffect); what it
+// costs you, says and sounds like is decided here.
+const once = (key, text, ms = 4200) => { if (!game.told.has(key)) { game.told.add(key); toast(text, ms); return true } return false }
+const hurtSanity = (n) => { stats.sanity = Math.max(0, stats.sanity - n) }
+function panTo(x, z) { // -1 left … 1 right of where the player is looking
+  const dx = x - controller.pos.x, dz = z - controller.pos.z, d = Math.hypot(dx, dz) || 1
+  return (dx * Math.cos(controller.yaw) - dz * Math.sin(controller.yaw)) / d
+}
+const LEVEL2_EVENTS = {
+  locked(ev) { audio.doorRattle(); toast(ev.text, 2600); if (ev.strange) hurtSanity(3) },
+  doorOpen(ev) {
+    audio.doorOpen(false)
+    if (ev.void) toast('The door opens on nothing. Not dark — nothing.', 3600)
+  },
+  back() { startNoclip('level1', { x: -level.back.nx, z: -level.back.nz }) },
+  exitDead(ev) {
+    audio.doorRattle()
+    toast(`No power. ${ev.missing.length > 1 ? 'Breakers' : 'Breaker'} ${ev.missing.join(', ')} still down.`, 3600)
+    game.told.add('exitSeen')
+  },
+  breaker(ev) {
+    audio.breaker()
+    game.glitchSpike = Math.max(game.glitchSpike, 0.35)
+    game.holdToast = elapsed + 5 // what it wakes shouldn't talk over this
+    toast(ev.left ? `Breaker ${ev.tag} is up. ${ev.left} to go. Everything heard that — LEAVE.` : 'All three circuits hold. Somewhere, something very heavy starts to lift.', 4600)
+  },
+  exitOpen(ev) { if (ev.dist < 40) audio.doorOpen(true) },
+  sag() { audio.powerDown(); once('sag', 'The mains sag. Breathe. They come back. They usually come back.') },
+  sagEnd() { audio.powerUp() },
+  steam(ev) { audio.steam(Math.max(0, 1 - ev.dist / 16) ** 1.6, panTo(ev.x, ev.z), ev.dur) },
+  skitter(ev) { audio.skitter(Math.max(0, 1 - ev.dist / 22) ** 1.4, panTo(ev.x, ev.z)) },
+  clumpWake(ev) {
+    if (ev.dist > 26) return
+    audio.clumpWake()
+    if (elapsed < game.holdToast) return
+    if (!once('clump', 'Hands. Too many hands. RUN — then get quiet.')) toast('It heard you.', 1800)
+  },
+  clumpWindup(ev) { audio.skitter(1, panTo(ev.x, ev.z)) },
+  clumpHit() {
+    hurtSanity(28)
+    stats.stamina = Math.max(stats.stamina, 45) // adrenaline: enough to break away
+    game.glitchSpike = 1.3
+    audio.sting()
+    toast('It has you by the arm. By both arms. You tear loose.', 3200)
+  },
+  clumpLost(ev) { toast(ev.safe ? 'It stops at the door of EL3A. It always stops there.' : 'The hands go quiet. It lost you.', 2800) },
+  windowGrab() {
+    hurtSanity(45)
+    game.glitchSpike = 1.5
+    audio.sting()
+    toast('It was never a window.', 3600)
+  },
+  void(ev) {
+    controller.pos.set(ev.to.x, 0, ev.to.z)
+    controller.yaw = ev.to.yaw; controller.pitch = 0
+    game.blink = 1.4
+    hurtSanity(8)
+    audio.whisper(); audio.doorOpen(false)
+    toast('No walls. No floor. You walk until there is a door. It is not the same door.', 4600)
+  },
+  smilerBurn() { toast('The tubes strike. The grin goes out like a match.', 3000) },
+  smilerCaught() {
+    hurtSanity(30)
+    game.glitchSpike = 1.2
+    audio.sting()
+    toast('It smiled the whole time.', 3200)
+  }
+}
+function updateLevel2(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL2_EVENTS[ev.type]) LEVEL2_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  hurtSanity(fx.sanity * dt)
+  if (fx.steam) { once('steam', 'Live steam. It breathes in and out — wait for the gap.'); game.glitchSpike = Math.max(game.glitchSpike, 0.22) }
+  if (fx.window > 0.12) once('window', 'Someone is waving, behind warm glass. There is no outside down here.')
+  if (fx.heat > 0.45) { // "up to 43 °C": no getting your breath back in here
+    stats.staminaDelay = Math.max(stats.staminaDelay, 0.4)
+    once('heat', 'The heat sits on your chest. You won\'t catch your breath in here.')
+  }
+  if (world.silenced) hurtSanity(1.4 * dt)
+  if (world.here && !world.here.powered) once('dark', 'Violet lamps: this block has no mains. Stay under them. Torch off.', 4600)
+  const sm = world.smiler
+  if (sm.active && sm.dist < 10) {
+    hurtSanity((10 - sm.dist) * 0.32 * dt)
+    if (once('smiler', 'Something is smiling in the dark block. It likes your torch.')) audio.whisper()
+  }
+  game.clangTimer -= dt
+  if (game.clangTimer <= 0) { game.clangTimer = 9 + Math.random() * 17; audio.clang() }
+
+  const up = world.exitState.powered
+  const board = world.circuits.map((c) => `${c.tag} ${c.powered ? '✓' : '✗'}`).join(' · ')
+  if (prox > 0.35) setObjective('Cold air, and a hum you can feel in your teeth. Level 3. Go.')
+  else if (up === 3) setObjective('The door scratched “3” has power. Follow the painted arrows.')
+  else if (up > 0 || game.told.has('exitSeen')) setObjective(`Breakers  ${board}  — look for violet light.`)
+  else if (game.corridorFound) setObjective('Read the wall map. Three dead blocks, three breakers: A, B, C. Violet lamps mark them.')
+  else setObjective(LEVEL_COPY.level2.objective)
 }
 
 // ============================ helpers ============================
 function pointBlocked(x, z, pad = 0.4) {
   for (const c of world.colliders) {
-    if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) return true
+    if (x < c.minX - pad || x > c.maxX + pad || z < c.minZ - pad || z > c.maxZ + pad) continue
+    if (!c.seg) return true
+    const { ax, az, bx, bz, r } = c.seg // capsule wall: min/max are only its bounds
+    const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez
+    const u = l2 ? THREE.MathUtils.clamp(((x - ax) * ex + (z - az) * ez) / l2, 0, 1) : 0
+    if (Math.hypot(x - ax - ex * u, z - az - ez * u) < r + pad) return true
   }
   return false
 }
@@ -612,6 +754,15 @@ function rayWallDist(origin, dir, maxDist = 40) {
   let best = maxDist
   for (const c of world.colliders) {
     if (c.crouchGate) continue
+    if (c.seg) { // ray against the capsule's spine is close enough for focus
+      const { ax, az, bx, bz } = c.seg, ex = bx - ax, ez = bz - az
+      const den = dir.x * ez - dir.z * ex
+      if (Math.abs(den) < 1e-8) continue
+      const d = ((ax - origin.x) * ez - (az - origin.z) * ex) / den
+      const u = ((ax - origin.x) * dir.z - (az - origin.z) * dir.x) / den
+      if (d > 0.01 && d < best && u >= 0 && u <= 1) best = d
+      continue
+    }
     let tmin = 0, tmax = maxDist
     if (Math.abs(dir.x) < 1e-8) { if (origin.x < c.minX || origin.x > c.maxX) continue }
     else {
@@ -714,7 +865,10 @@ function animate() {
   } else if (st === 'playing') {
     game.runTime += dt
     game.levelRunTime += dt
-    controller.update(dt, world.colliders, { staminaOk: stats.stamina > 1 })
+    controller.update(dt, world.colliders, {
+      staminaOk: stats.stamina > 1,
+      slowFactor: world.playerEffect ? world.playerEffect.slow : 1
+    })
     if (controller.moving) game.distance += controller.speedNow * dt
     camera.getWorldDirection(camDir)
     // ---- stamina & sanity (PlayerStats) ----
@@ -728,14 +882,17 @@ function animate() {
         audio.whisper() // this one is almost kind
       }
     } else if (safeNow && !game.corridorFound) {
-      game.corridorFound = true
-      setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
-      audio.whisper()
+      game.corridorFound = true // Level 1's corridors, or Level 2's EL3A
+      if (levelName === 'level2') toast('EL3A — OFFICE SPACE. Warm light, a kettle, a map. Nothing follows you in here.', 4600)
+      else {
+        setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
+        audio.whisper()
+      }
     }
     stats.update(dt, {
       sprinting: controller.sprinting, moving: controller.moving,
       crouching: controller.crouchAmount > 0.4, inManila: safeNow,
-      dark, figureActive: game.figure.active || (levelName === 'level1' && world.smiler.active && world.smiler.dist < 8)
+      dark, figureActive: game.figure.active || (levelName !== 'level0' && world.smiler.active && world.smiler.dist < 8)
     })
     // ---- collapse at zero sanity (soft fail — you wake at spawn) ----
     if (stats.sanity <= 0 && game.collapseT < 0) {
@@ -787,7 +944,8 @@ function animate() {
       } else if (!game.corridorFound && game.levelRunTime > 20) {
         setObjective('Look for a green EXIT light — corridor doors keep the dark honest.')
       }
-    } else {
+    } else if (levelName === 'level2') updateLevel2(dt, prox)
+    else {
       if (prox > 0.5 && !game.exitHinted) {
         game.exitHinted = true
         setObjective('That wall is flickering WRONG. Walk at it. Throw yourself through. [E]')
@@ -799,7 +957,7 @@ function animate() {
       }
     }
     // ---- noclip / threshold crossing ----
-    if (world.crossedExit(controller.pos.x, controller.pos.z)) startNoclip()
+    if (game.state === 'playing' && world.crossedExit(controller.pos.x, controller.pos.z)) startNoclip()
   } else if (st === 'reading') {
     controller.time += dt
     controller.applyCamera(dt)
@@ -807,17 +965,19 @@ function animate() {
     game.endingT += dt
     const et = game.endingT
     // push through the threshold, camera rolls and pitches as reality lets go
-    const push = world.exitPush
+    const push = game.endPush
     if (push) {
       controller.pos.x += push.x * dt * 2.2
       controller.pos.z += push.z * dt * 2.2
     }
     controller.time += dt
     controller.applyCamera(dt)
-    camera.rotation.z += et * dt * 0.9
-    camera.rotation.x -= et * dt * 0.35
+    if (levelName !== 'level2') {
+      camera.rotation.z += et * dt * 0.9
+      camera.rotation.x -= et * dt * 0.35
+    }
     if (et > 1.55) {
-      if (levelName === 'level0') arriveLevel1()
+      if (game.endTarget) arriveLevel(game.endTarget)
       else { showComingSoon(); filmU.uFadeWhite.value = 0 }
     }
   }
@@ -829,26 +989,31 @@ function animate() {
     filmU.uFadeBlack.value = ct < 1 ? ct : Math.max(0, 1 - (ct - 1) * 0.7)
     if (ct >= 1.05 && stats.sanity <= 0) {
       controller.pos.copy(spawnPos)
+      if (levelName === 'level2' && game.corridorFound) controller.pos.set(level.el3a.x, 0, level.el3a.z) // someone dragged you home
       controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
       stats.sanity = 30; game.collapses++
-      toast(levelName === 'level1'
-        ? 'You come to under a pipe that shouldn\'t be dripping. Your head is pounding.'
-        : 'You don\'t remember the walk back. Your throat tastes of carpet.', 4200)
+      toast(LEVEL_COPY[levelName].collapse, 4200)
       setObjective(defaultObjective())
     }
     if (ct > 2.6) { game.collapseT = -1; filmU.uFadeBlack.value = 0 }
+  } else if (game.blink > 0) { // through a void room
+    game.blink = Math.max(0, game.blink - dt * 1.3)
+    filmU.uFadeBlack.value = Math.min(1, game.blink)
   }
 
   // ----- world animation -----
   const playerX = controller.pos.x, playerZ = controller.pos.z
   const holdingFlashNow = hotbar.currentId() === 'flashlight'
   const lightOnNow = game.flashlightOn && holdingFlashNow
-  world.update(dt, t, playerX, playerZ, camera.position, levelName === 'level1' ? {
+  world.update(dt, t, playerX, playerZ, camera.position, levelName !== 'level0' ? {
     flashlightOn: lightOnNow,
     sprinting: controller.sprinting,
     camYaw: controller.yaw,
     camDir,
-    fwd: { x: -Math.sin(controller.yaw), z: -Math.cos(controller.yaw) }
+    fwd: { x: -Math.sin(controller.yaw), z: -Math.cos(controller.yaw) },
+    playing: st === 'playing' && game.collapseT < 0 && $('pauseOverlay').classList.contains('hidden'),
+    moving: controller.moving, crouching: controller.crouchAmount > 0.4,
+    viewH: innerHeight * renderer.getPixelRatio()
   } : undefined)
 
   // periodic info: nearest fixture (hum/sanity), flicker distance
@@ -858,7 +1023,7 @@ function animate() {
     game.nearestInfo = world.nearestOnFixture(playerX, playerZ)
     let best = 999
     for (const f of world.fixtures) {
-      if (f.state !== 'flicker') continue
+      if (f.state !== 'flicker' || (f.circuit && !f.circuit.powered)) continue
       const dx = f.x - playerX, dz = f.z - playerZ
       const d2 = dx * dx + dz * dz
       if (d2 < best * best) best = Math.sqrt(d2)
@@ -947,7 +1112,8 @@ function animate() {
       flickerDist: game.nearestFlickerDist,
       inManila: (world.inSafe || world.inManila)(playerX, playerZ),
       sanity: stats.sanity, time: t,
-      flickerActive: levelName === 'level1' && world.flicker.active
+      flickerActive: levelName !== 'level0' && world.flicker.active,
+      machinery: world.machinery || 0
     })
     // hallucination schedule
     game.whisperTimer -= dt
@@ -1009,12 +1175,12 @@ function animate() {
     filmU.uDistort.value = 0.055 + game.vhsAmt * 0.04
   }
   filmU.uGlitch.value = glitch
-  // arrival white-fade after noclip into Level 1
+  // arrival white-fade after an exit
   if (game.arriveFade > 0) {
     game.arriveFade = Math.max(0, game.arriveFade - dt * 0.7)
     filmU.uFadeWhite.value = Math.min(1, game.arriveFade)
   }
-  bloom.strength = 0.36 + game.afterimage * 0.45 + exitProx * 0.15
+  bloom.strength = (levelName === 'level2' ? 0.42 : 0.36) + game.afterimage * 0.45 + exitProx * 0.15
 
   // ----- DOF focus on the wall ahead -----
   if (bokeh && bokeh.uniforms && bokeh.uniforms.focus) {

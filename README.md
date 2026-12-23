@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%20%2B%201-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%20%2B%201%20%2B%202-8ea6ff)
 
 ---
 
@@ -60,11 +60,38 @@ that came from pipes you'd rather not drink from.
   cloth landmarks near the doors hold supplies and notes for newcomers.
 - **The way out:** no wall to break this time — a *smooth threshold*. Out
   past the far halls the pipes run thicker and dial panels bolt themselves
-  to the walls. Keep walking that way and you cross into Level 2, the
-  **Abandoned Utility Halls**… which is, for now, **COMING SOON**.
+  to the walls. Keep walking that way and you cross into Level 2.
 
-The title screen lets you enter either level directly; surviving Level 0's
-flickering wall carries you (and your inventory) into Level 1.
+### LEVEL 2 — “Abandoned Utility Halls” · Survival Difficulty 3
+
+- Unsafe. Unsecure. Low Entity Count.
+
+Miles of maintenance tunnel in withered concrete and black-brown brick,
+pipes on every wall. Unlike the levels above, the geometry is honest: halls
+run straight and turn exactly 45°. Machines stripped by the long-dead
+**Macchina** have grown back, disconnected, still turning.
+
+- **EL3A.** Follow the derailed B.N.T.G. tramway to the old Office Space:
+  warm light, supplies, and a wall map of *this* seed's tunnels. Nothing
+  follows you in.
+- **The brownout.** The lamps are wired in series, and three whole blocks
+  never came back after the blackout — violet emergency lamps mark them.
+  Throw breakers **A**, **B** and **C** (follow the painted arrows). They
+  are loud. Leave.
+- **Clumps** (Entity 5) wait folded up around corners and hunt by **sound**.
+  Crouch past them, or outrun them and go quiet out of sight. They rear back
+  before they grab.
+- **Smilers** keep to the dead blocks. They like your torch, won't cross the
+  light under a violet lamp, and can't stand it when the tubes strike.
+- **Doors** mostly refuse you. Some are storerooms. Some open onto nothing,
+  and you come out of a different one. And if someone waves from a warm
+  window at the end of a corridor, there is no outside down here.
+- **The way out:** the steel door with a **3** scratched into it, once all
+  three circuits are up. Level 3 is, for now, **COMING SOON**. A door
+  scratched **1** goes back the way you came.
+
+The title screen lets you enter any level directly; surviving an exit
+carries you (and your inventory) into the next one.
 
 ---
 
@@ -78,7 +105,7 @@ npm run build    # production build in dist/
 
 Every visit uses a seed (`?seed=…` in the URL): each level is regenerated,
 so the Manila Room, the Red Rooms, the blackout quadrant, the corridor
-complexes and every exit are never in the same place twice.
+complexes, the tunnels, the breakers and every exit are never in the same place twice.
 
 ## Controls
 
@@ -88,8 +115,8 @@ complexes and every exit are never in the same place twice.
 | Mouse (pointer lock) | Look |
 | `Space` | Jump |
 | `Shift` | Sprint (stamina) |
-| `Ctrl` / `C` | Crouch (fit under the fallen slab into the Manila Room) |
-| `E` | Interact / pick up / read / pry open crates |
+| `Ctrl` / `C` | Crouch (fit under fallen slabs and ducts; walk quietly on Level 2) |
+| `E` | Interact / pick up / read / open doors, crates / throw breakers |
 | `F` / left-click | Use held item (flashlight, drink, read…) |
 | `1–9` / wheel | Hotbar slot |
 
@@ -101,7 +128,8 @@ buttons for Jump / Crouch / Sprint / Interact / Use, tap the hotbar to switch.
 **Almond Water** (Object 1 — sanity & stamina), **Flashlight** (battery,
 volumetric beam — a liability during a Flickering), **VHS Camcorder**
 (scanlines + zoom), **Manila Notes** (lore scraps from wanderers and the
-M.E.G.), **Energy Bars**, **Batteries**, and Level 1 **supply crates** —
+M.E.G.), **Energy Bars**, **Batteries**, **Liquid Silence** (Object 17 — pour
+it out on Level 2 and nothing nearby can hear you), and **supply crates** —
 all through a 9-slot Minecraft-style hotbar.
 
 ## Presentation
@@ -113,12 +141,14 @@ signature **3-orb eye-afterimage** with persistence-of-vision linger when
 you stare into a light fixture. Volumetric cones, camera-wrapped dust
 motes, reflective puddles, PCF-soft shadows. Each level re-skins the mood:
 warm yellow fog and hum-buzz on Level 0; cold grey-green air, machinery
-rumble and distant pipe clangs on Level 1.
+rumble and distant pipe clangs on Level 1; near-black tunnels, live steam and
+white, orange and violet lamps on Level 2.
 
 Audio is 100 % procedural Web Audio: the 60 Hz mains hum (and its death
 during a Flickering), damp-carpet and concrete footsteps, machinery drone,
-metal pipe impacts, whispers and scratching from nowhere, and whatever
-breathes on the other side of a corridor door.
+metal pipe impacts, steam bursts, breakers, too many bare hands on concrete,
+whispers and scratching from nowhere, and whatever breathes on the other side
+of a corridor door.
 
 ## Architecture
 
@@ -129,19 +159,26 @@ src/
     dustShader.js             camera-wrapped dust motes
     volumetricLight.js        merged light cones + flashlight beam
     vhsGlitch.js              film/VHS/glitch composite + noclip wall
+    steam.js                  pressurised steam vents (Level 2)
     eyeAfterimage.js          3-orb afterimage GLSL (injected into film pass)
   postprocessing/
     composer.js               EffectComposer, bloom, bokeh, ACES output
   world/
     LevelManager.js           level registry: useLevel(name) disposes & boots levels
-    textures.js               procedural canvas PBR textures (wallpaper, carpet, concrete, rust…)
+    textures.js               procedural canvas PBR textures (wallpaper, carpet, concrete, brick, rust, signs…)
     levels/
       level0.js               Level 0 gen: Manila Room, Red Room, blackout quadrant, exit wall
       buildLevel0.js          Level 0 meshes, fixtures, light pool, hallucination figure
       level1.js               Level 1 gen: sectors, corridors, crates, landmarks, exit throat
       buildLevel1.js          Level 1 meshes, Flickering, the Smiler, crates, EXIT doors, pipes
+      level2.js               Level 2 gen: 45° tunnel graph, rooms, circuits, tramway, doors, navigation
+      buildLevel2.js          Level 2 meshes, doors, breakers, steam, light pool, Smiler, Windows
+    entities/
+      Clump.js                instanced limbs with two-bone IK, hunts by sound
     props/
-      propBuilders.js         thermos / flashlight / camcorder / bar / battery meshes
+      propBuilders.js         thermos / flashlight / camcorder / bar / battery / jar meshes
+      utilityKit.js           pipes, machines, doors, furniture merged into a few meshes per section
+      level2Decor.js          Level 2 shell, light fittings, the EL3A wall map
   player/
     PlayerController.js       movement, collision, head-bob, breathing sway
     PCControls.js             pointer-lock mouse + keyboard
@@ -149,18 +186,19 @@ src/
     PlayerStats.js            stamina / sanity / battery
   inventory/
     HotbarUI.js               9-slot hotbar
-    ItemRegistry.js           item defs, SVG icons, readable notes (both levels)
+    ItemRegistry.js           item defs, SVG icons, readable notes (all levels)
     InteractionSystem.js      crosshair raycast prompts + highlights
   audio/
     AudioEngine.js            procedural hum, machinery, footsteps, whispers, SFX
 ```
 
 See [AGENTS.md](AGENTS.md) for the conventions and the recipe for adding
-Level 2 and beyond.
+Level 3 and beyond.
 
 ## Credits
 
 Lore adapted from the [Backrooms Wikidot](https://backrooms-wiki.wikidot.com/)
-— “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “The Manila Room” and
-“Object 1 — Almond Water” (CC BY-SA 3.0), plus the original 4chan backrooms
+— “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned
+Utility Halls”, “The Manila Room”, “Entity 5 — Clumps”, “Object 1 — Almond
+Water” and “Object 17 — Liquid Silence” (CC BY-SA 3.0), plus the original 4chan backrooms
 photograph (Bob Mazza, CC0). Fan-made prototype; not affiliated with the wiki.

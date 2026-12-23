@@ -1,7 +1,9 @@
 // Fully procedural Web Audio: 60 Hz fluorescent hum (+harmonics) that
 // swells near flickering fixtures and in random buzz spikes, damp-carpet
 // footsteps, a low ambient drone, and hallucinated whispers/scratching
-// behind the walls (Level 0's "unconfirmed" auditory anomalies).
+// behind the walls (Level 0's "unconfirmed" auditory anomalies). Level 1
+// adds machinery and pipe clangs; Level 2 steam, doors, breakers and things
+// with too many hands.
 
 export class AudioEngine {
   constructor() {
@@ -18,18 +20,27 @@ export class AudioEngine {
     this.humBase = 0.028
     this.rumbleGain = null
     this.droneOsc = null
+    this.whirrGain = null
+    this.whirrBase = 0
+    this.hushT = 0 // seconds of Liquid Silence left
   }
 
   // Level moods: Level 0 is all fluorescent buzz; Level 1 trades it for
-  // distant machinery, deeper drones and the occasional pipe clang.
+  // distant machinery, deeper drones and the occasional pipe clang; Level 2
+  // is inside the machine: "quiet, distant, and sometimes faulty whirring".
   setAmbience(name) {
     this.ambience = name
     if (!this.enabled) return
     const t = this.ctx.currentTime
-    const l1 = name === 'level1'
-    this.humBase = l1 ? 0.014 : 0.028
-    if (this.droneOsc) this.droneOsc.frequency.setTargetAtTime(l1 ? 44 : 54, t, 0.6)
-    if (this.rumbleGain) this.rumbleGain.gain.setTargetAtTime(l1 ? 0.05 : 0.008, t, 0.8)
+    const mood = {
+      level1: { hum: 0.014, drone: 44, rumble: 0.05, whirr: 0 },
+      level2: { hum: 0.011, drone: 38, rumble: 0.085, whirr: 0.02 }
+    }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
+    this.humBase = mood.hum
+    this.whirrBase = mood.whirr
+    if (this.droneOsc) this.droneOsc.frequency.setTargetAtTime(mood.drone, t, 0.6)
+    if (this.rumbleGain) this.rumbleGain.gain.setTargetAtTime(mood.rumble, t, 0.8)
+    if (this.whirrGain) this.whirrGain.gain.setTargetAtTime(mood.whirr, t, 0.8)
     if (this.roomToneGain) this.roomToneGain.gain.setTargetAtTime(0.012, t, 0.5)
   }
 
@@ -42,7 +53,11 @@ export class AudioEngine {
     comp.threshold.value = -18; comp.ratio.value = 6
     comp.connect(ctx.destination)
     this.master = ctx.createGain(); this.master.gain.value = 0.9
-    this.master.connect(comp)
+    // everything passes one lowpass so Liquid Silence can close over it
+    this.hushFilter = ctx.createBiquadFilter(); this.hushFilter.type = 'lowpass'
+    this.hushFilter.frequency.value = 20000; this.hushFilter.Q.value = 0.3
+    this.hushGain = ctx.createGain()
+    this.master.connect(this.hushFilter); this.hushFilter.connect(this.hushGain); this.hushGain.connect(comp)
 
     // shared noise buffer (2s white)
     const len = ctx.sampleRate * 2
@@ -91,6 +106,23 @@ export class AudioEngine {
     rmLfo.connect(rmLfoG); rmLfoG.connect(rmF.frequency); rmLfo.start()
     rm.connect(rmF); rmF.connect(this.rumbleGain); this.rumbleGain.connect(this.master); rm.start()
 
+    // ---- machine whirr (Level 2): an uneven motor somewhere down the hall ----
+    this.whirrGain = ctx.createGain(); this.whirrGain.gain.value = 0
+    const whF = ctx.createBiquadFilter(); whF.type = 'bandpass'; whF.frequency.value = 310; whF.Q.value = 1.1
+    for (const [type, freq, g] of [['sawtooth', 97, 0.4], ['triangle', 146.5, 0.5], ['sine', 293, 0.25]]) {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq
+      const wob = ctx.createOscillator(); wob.frequency.value = 0.21 + freq * 0.0011
+      const wobG = ctx.createGain(); wobG.gain.value = freq * 0.018
+      wob.connect(wobG); wobG.connect(o.frequency); wob.start()
+      const og = ctx.createGain(); og.gain.value = g
+      o.connect(og); og.connect(whF); o.start()
+    }
+    const trem = ctx.createOscillator(); trem.frequency.value = 6.3
+    const tremG = ctx.createGain(); tremG.gain.value = 0.25
+    const whAm = ctx.createGain(); whAm.gain.value = 0.75
+    trem.connect(tremG); tremG.connect(whAm.gain); trem.start()
+    whF.connect(whAm); whAm.connect(this.whirrGain); this.whirrGain.connect(this.master)
+
     this.enabled = true
     this.setAmbience(this.ambience)
     if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -108,9 +140,18 @@ export class AudioEngine {
   // manila-room calm, random buzz spikes (wikidot: volume fluctuates
   // severely and randomly; spikes can damage hearing — keep moving).
   // On Level 1, `flickerActive` chokes the hum to almost nothing.
-  update(dt, { flickerDist = 999, inManila = false, sanity = 100, time = 0, flickerActive = false } = {}) {
+  // `machinery` (0..1) is how close running machines are (Level 2).
+  update(dt, { flickerDist = 999, inManila = false, sanity = 100, time = 0, flickerActive = false, machinery = 0 } = {}) {
     if (!this.enabled) return
     const ctx = this.ctx, t = ctx.currentTime
+    if (this.hushT > 0) {
+      this.hushT -= dt
+      if (this.hushT <= 0) {
+        this.hushFilter.frequency.setTargetAtTime(20000, t, 0.5)
+        this.hushGain.gain.setTargetAtTime(1, t, 0.5)
+      }
+    }
+    if (this.whirrBase) this.whirrGain.gain.setTargetAtTime(this.whirrBase * (0.5 + machinery * 2.6) * (flickerActive ? 0.3 : 1), t, 0.3)
     this.spikeTimer -= dt
     if (this.spikeTimer <= 0) {
       this.spike = 0.5 + Math.random() * 1.3
@@ -371,6 +412,101 @@ export class AudioEngine {
       else { s.connect(f); f.connect(g); g.connect(this.master) }
       s.stop(at + 0.2)
     }
+  }
+
+  // ===================== Level 2 one-shots =====================
+  // Shared helper: shaped noise through one filter, optionally panned/distant.
+  burst({ rate = 1, type = 'bandpass', f0 = 1000, f1 = f0, q = 1, v = 0.1, at = 0, dur = 0.2, attack = 0.01, pan = 0 }) {
+    const ctx = this.ctx, t = ctx.currentTime + at
+    const s = this.noiseSrc(rate)
+    s.loop = true
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + attack)
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur)
+    s.connect(f); f.connect(g)
+    if (pan && ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan))
+      g.connect(p); p.connect(this.master)
+    } else g.connect(this.master)
+    s.stop(t + dur + 0.05)
+  }
+
+  steam(v = 1, pan = 0, dur = 2.2) { // a joint letting go
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 1.5, type: 'highpass', f0: 1400, f1: 2600, q: 0.7, v: 0.12 * v, attack: 0.09, dur, pan })
+    this.burst({ rate: 0.8, f0: 520, f1: 380, q: 1.4, v: 0.07 * v, attack: 0.05, dur: dur * 0.8, pan })
+  }
+
+  doorRattle() { // locked: handle, handle, nothing
+    if (!this.enabled) return
+    for (const at of [0, 0.11, 0.29]) this.burst({ rate: 1.3, f0: 760, f1: 420, q: 5, v: 0.12, at, dur: 0.08, attack: 0.004 })
+    this.thump(0.22)
+  }
+
+  doorOpen(heavy = false) { // steel hinge groan
+    if (!this.enabled) return
+    const ctx = this.ctx, t = ctx.currentTime
+    this.burst({ rate: 1.4, f0: 1500, f1: 900, q: 4, v: 0.12, dur: 0.06, attack: 0.003 })
+    const o = ctx.createOscillator(); o.type = 'sawtooth'
+    const dur = heavy ? 2.6 : 0.9
+    o.frequency.setValueAtTime(heavy ? 54 : 210, t + 0.08)
+    o.frequency.linearRampToValueAtTime(heavy ? 71 : 330, t + dur * 0.6)
+    o.frequency.linearRampToValueAtTime(heavy ? 48 : 180, t + dur)
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = heavy ? 260 : 900; f.Q.value = 6
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t + 0.05); g.gain.exponentialRampToValueAtTime(heavy ? 0.16 : 0.045, t + 0.25)
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    o.connect(f); f.connect(g); g.connect(this.master); o.start(t + 0.05); o.stop(t + dur + 0.05)
+    if (heavy) this.burst({ rate: 0.6, type: 'lowpass', f0: 400, f1: 120, q: 0.7, v: 0.2, dur: 2.5, attack: 0.3 })
+  }
+
+  breaker() { // a lever the size of your arm, then every tube striking
+    if (!this.enabled) return
+    this.clang()
+    this.thump(1)
+    this.burst({ rate: 0.7, type: 'lowpass', f0: 2600, f1: 90, q: 0.7, v: 0.4, dur: 0.5, attack: 0.004 })
+    for (let i = 0; i < 9; i++) this.burst({ rate: 1.7, f0: 3200, f1: 2100, q: 7, v: 0.06, at: 0.25 + i * 0.16 + Math.random() * 0.08, dur: 0.05, attack: 0.003, pan: Math.random() * 1.6 - 0.8 })
+    const ctx = this.ctx, t = ctx.currentTime
+    const o = ctx.createOscillator(); o.type = 'sawtooth'
+    o.frequency.setValueAtTime(18, t); o.frequency.exponentialRampToValueAtTime(100, t + 1.8)
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + 2.6)
+    o.connect(f); f.connect(g); g.connect(this.master); o.start(t); o.stop(t + 2.7)
+  }
+
+  clumpWake() { // knuckles unfolding, then a mouth that isn't one
+    if (!this.enabled) return
+    for (let i = 0; i < 9; i++) this.burst({ rate: 1.1, f0: 1900 + Math.random() * 1400, f1: 700, q: 6, v: 0.10, at: i * 0.045 + Math.random() * 0.03, dur: 0.035, attack: 0.002, pan: Math.random() - 0.5 })
+    const ctx = this.ctx, t = ctx.currentTime
+    for (const [f0, d] of [[310, 0], [337, 0.03], [196, 0.01]]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'
+      o.frequency.setValueAtTime(f0, t + 0.25 + d)
+      o.frequency.exponentialRampToValueAtTime(f0 * 2.1, t + 0.5 + d)
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.7, t + 1.25 + d)
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 950; f.Q.value = 2.2
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.0001, t + 0.25); g.gain.exponentialRampToValueAtTime(0.10, t + 0.45); g.gain.exponentialRampToValueAtTime(0.001, t + 1.35)
+      o.connect(f); f.connect(g); g.connect(this.master); o.start(t + 0.25); o.stop(t + 1.4)
+    }
+  }
+
+  skitter(v = 1, pan = 0) { // bare palms on concrete, too many of them
+    if (!this.enabled || v < 0.02) return
+    const n = 4 + (Math.random() * 3 | 0)
+    for (let i = 0; i < n; i++) this.burst({ rate: 0.8, type: 'lowpass', f0: 1100 + Math.random() * 500, f1: 300, q: 1.2, v: 0.16 * v, at: i * 0.055 + Math.random() * 0.02, dur: 0.06, attack: 0.003, pan: pan + Math.random() * 0.3 - 0.15 })
+  }
+
+  hush(seconds) { // Liquid Silence: the world goes under
+    if (!this.enabled) return
+    this.burst({ rate: 0.5, type: 'lowpass', f0: 700, f1: 90, q: 2, v: 0.22, dur: 0.5, attack: 0.05 })
+    const t = this.ctx.currentTime
+    this.hushT = seconds
+    this.hushFilter.frequency.setTargetAtTime(130, t + 0.2, 0.25)
+    this.hushGain.gain.setTargetAtTime(0.4, t + 0.2, 0.25)
   }
 
   noclipFall() { // reality letting go

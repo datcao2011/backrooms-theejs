@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 
 // Unified FPS controller: Pointer-Lock mouse look (PC) + touch look/joystick
-// fed in from main. Circle-vs-AABB collision on the maze colliders, crouch
-// gates (low slabs you can only pass while crouching), jump/gravity,
-// sprint + crouch + walk head-bob, idle breathing sway.
+// fed in from main. Circle-vs-AABB collision on the maze colliders (plus
+// circle-vs-capsule for walls that aren't axis-aligned), crouch gates (low
+// slabs you can only pass while crouching), jump/gravity, sprint + crouch +
+// walk head-bob, idle breathing sway.
 
 const RADIUS = 0.34
 
@@ -55,6 +56,28 @@ export class PlayerController {
       let hit = false
       for (const c of colliders) {
         if (c.crouchGate && crouched) continue
+        if (c.seg) {
+          // capsule wall (Level 2's 45° tunnels); min/max are its broadphase
+          if (p.x < c.minX - RADIUS || p.x > c.maxX + RADIUS || p.z < c.minZ - RADIUS || p.z > c.maxZ + RADIUS) continue
+          const s = c.seg
+          const ex = s.bx - s.ax, ez = s.bz - s.az
+          const l2 = ex * ex + ez * ez
+          const u = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - s.ax) * ex + (p.z - s.az) * ez) / l2)) : 0
+          let qx = p.x - s.ax - ex * u, qz = p.z - s.az - ez * u
+          const reach = RADIUS + s.r
+          let q = Math.hypot(qx, qz)
+          if (q >= reach) continue
+          hit = true
+          if (q < 1e-6) { // dead centre on the spine: leave sideways
+            const el = Math.sqrt(l2)
+            p.x += (el ? -ez / el : 1) * reach
+            p.z += (el ? ex / el : 0) * reach
+            continue
+          }
+          p.x += qx / q * (reach - q)
+          p.z += qz / q * (reach - q)
+          continue
+        }
         const nx = Math.max(c.minX, Math.min(c.maxX, p.x))
         const nz = Math.max(c.minZ, Math.min(c.maxZ, p.z))
         const dx = p.x - nx, dz = p.z - nz

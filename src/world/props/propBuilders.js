@@ -79,3 +79,21 @@ export function camcorderPropMesh() {
   g.add(body, lens, glass, screen, handle, stripe)
   return g
 }
+// Object 17 "Liquid Silence": a glass jar of something that swallows light too
+export function silenceMesh() {
+  const g = new THREE.Group()
+  const goo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.054, 0.12, 16),
+    new THREE.MeshStandardMaterial({ color: 0x030304, roughness: 0.16, envMapIntensity: 0.12 }))
+  goo.position.y = 0.065; goo.castShadow = true
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.18, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xb9c6c8, metalness: 0.1, roughness: 0.12, transparent: true, opacity: 0.28 }))
+  glass.position.y = 0.092
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.03, 16),
+    new THREE.MeshStandardMaterial({ color: 0x74787c, metalness: 0.7, roughness: 0.45 }))
+  lid.position.y = 0.195
+  const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.0605, 0.0605, 0.045, 16, 1, true, 0, 2.2),
+    new THREE.MeshStandardMaterial({ color: 0xd8d2bd, roughness: 0.9 }))
+  tag.position.y = 0.12
+  g.add(goo, glass, lid, tag)
+  return g
+}
