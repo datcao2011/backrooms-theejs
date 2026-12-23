@@ -15,7 +15,7 @@ import { thermosMesh, energyBarMesh, batteryMesh, flashlightPropMesh } from '../
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
 
-function smilerTexture() {
+export function smilerTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 256
   const ctx = c.getContext('2d')
@@ -1123,7 +1123,7 @@ export function buildLevel1(level, tex) {
     update, nearestOnFixture, gazeIntensity, litNear,
     inSafe: inCorridorWorld, crossedExit,
     exitProximity: (px, pz) => group.userData.exitProximity || 0,
-    spawnCrateBehind,
+    spawnCrateBehind, dispose,
     tex
   }
 }
