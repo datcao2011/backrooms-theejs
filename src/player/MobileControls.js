@@ -68,7 +68,12 @@ export class MobileControls {
       document.addEventListener(type, (e) => { if (active()) e.preventDefault() }, { passive: false })
     }
     document.addEventListener('touchmove', (e) => {
-      if (active()) e.preventDefault()
+      if (!active()) return
+      // The note reader must stay scrollable on touch screens — the
+      // Manila note is long and its close button sits below the text.
+      // Blocking touchmove here (previous bug) trapped the player.
+      if (e.target && e.target.closest && e.target.closest('#notePaper')) return
+      e.preventDefault()
     }, { passive: false })
     let lastTouchEnd = 0
     document.addEventListener('touchend', (e) => {
