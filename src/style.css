@@ -35,7 +35,7 @@ button{font-family:inherit;cursor:pointer;}
   background:radial-gradient(ellipse at 50% 42%,rgba(20,14,0,.25),rgba(8,6,0,.78) 75%);
   animation:titleFlicker 7s infinite;}
 @keyframes titleFlicker{0%,96%,100%{opacity:1}97%{opacity:.93}98%{opacity:1}99%{opacity:.96}}
-.titleCard{max-width:640px;width:92vw;max-height:94vh;overflow-y:auto;text-align:center;
+.titleCard{max-width:640px;width:92vw;max-height:94vh;max-height:94dvh;overflow-y:auto;text-align:center;
   background:linear-gradient(180deg,rgba(28,21,3,.88),rgba(16,12,1,.92));
   border:1px solid rgba(255,225,150,.35);outline:4px double rgba(201,169,78,.25);outline-offset:-12px;
   padding:44px 40px 30px;box-shadow:0 30px 80px rgba(0,0,0,.8);backdrop-filter:blur(3px);}
@@ -62,12 +62,15 @@ button{font-family:inherit;cursor:pointer;}
 .pauseCard h2{letter-spacing:10px;margin:0 0 8px;color:#ffedbe;}
 .pauseCard p{color:#cbb877;font-size:13px;margin:0 0 22px;}
 .pauseCard .ghostBtn{display:block;margin:14px auto 0;}
-#comingSoon{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;
+#comingSoon{position:fixed;inset:0;z-index:70;display:flex;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+  padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);
   background:radial-gradient(ellipse at center,#0a0812 0%,#000 70%);}
-.soonInner{text-align:center;padding:20px;animation:soonIn 1.6s ease both;}
+.soonInner{margin:auto;width:100%;max-width:760px;box-sizing:border-box;text-align:center;padding:24px 16px;animation:soonIn 1.6s ease both;}
 @keyframes soonIn{from{opacity:0;filter:blur(14px);transform:scale(1.06)}to{opacity:1;filter:none;transform:none}}
-.soonKicker{letter-spacing:6px;font-size:12px;color:#8ea6ff;text-shadow:2px 0 #ff4d6d,-2px 0 #39d0ff;}
-#soonTitle{font-size:clamp(44px,9vw,96px);letter-spacing:18px;margin:16px 0 8px;color:#f4f6ff;
+.soonKicker{letter-spacing:clamp(1px,0.8vw,6px);font-size:clamp(9px,2.6vw,12px);color:#8ea6ff;text-shadow:2px 0 #ff4d6d,-2px 0 #39d0ff;}
+#soonTitle{font-size:clamp(30px,9.5vw,96px);letter-spacing:clamp(3px,1.8vw,18px);margin:16px 0 8px;color:#f4f6ff;
   text-shadow:3px 0 rgba(255,60,110,.55),-3px 0 rgba(60,200,255,.55),0 0 40px rgba(180,200,255,.35);
   font-family:Georgia,serif;animation:soonGlitch 3.2s infinite;}
 @keyframes soonGlitch{0%,93%,100%{transform:none}94%{transform:translateX(3px) skewX(2deg)}96%{transform:translateX(-3px)}98%{transform:none}}
@@ -124,7 +127,7 @@ button{font-family:inherit;cursor:pointer;}
 /* ---------- NOTE READER ---------- */
 #noteReader{position:fixed;inset:0;z-index:55;display:flex;align-items:center;justify-content:center;
   background:rgba(5,4,0,.55);}
-#notePaper{width:min(480px,90vw);max-height:84vh;display:flex;flex-direction:column;background:linear-gradient(175deg,#e9dcae,#d9c48c);
+#notePaper{width:min(480px,90vw);max-height:84vh;max-height:84dvh;display:flex;flex-direction:column;background:linear-gradient(175deg,#e9dcae,#d9c48c);
   color:#2c2108;padding:38px 40px 26px;transform:rotate(-.6deg);
   box-shadow:0 24px 60px rgba(0,0,0,.85),inset 0 0 60px rgba(140,100,20,.35);
   background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(120,90,30,.13) 27px 28px),linear-gradient(175deg,#e9dcae,#d9c48c);}
@@ -164,4 +167,16 @@ body.touch .controlsGrid{display:none;}
   .slot svg{width:29px;height:29px;}
   #objective{font-size:11px;top:52px;}
   #vhsOverlay .vhsBottom{bottom:150px;}
+  /* COMING SOON must fit iPhone widths/heights without cropping */
+  .soonInner{padding:18px 10px;}
+  .soonKicker{font-size:10px;letter-spacing:2px;}
+  #soonTitle{font-size:clamp(30px,9.5vw,44px);letter-spacing:5px;margin:10px 0 6px;}
+  .soonSub{font-size:13px;letter-spacing:1px;margin-bottom:16px;}
+  #runStats{gap:8px;margin-bottom:20px;}
+  #runStats .rs{min-width:calc(33.33% - 8px);padding:8px 4px;box-sizing:border-box;}
+  #runStats .rs b{font-size:16px;}
+  #runStats .rs span{font-size:8.5px;letter-spacing:1px;}
+  .soonBtns{gap:10px;}
+  #restartBtn{padding:12px 20px;font-size:14px;letter-spacing:2px;}
+  #comingSoon .citation{font-size:10px;}
 }
