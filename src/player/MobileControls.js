@@ -19,6 +19,7 @@ export class MobileControls {
     this.look = { id: null, lx: 0, ly: 0 }
     this._bindJoystick()
     this._bindLook()
+    this._installZoomGuards()
     this._bindHold('btnJump', () => this.controller.queueJump())
     this._bindHold('btnUse', () => this.onUse())
     this._bindHold('btnInteract', () => { if (this.getState() === 'playing') this.onInteract() })
@@ -48,6 +49,35 @@ export class MobileControls {
 
   setInteractGlow(active) {
     this.btnInteract.classList.toggle('glow', !!active)
+  }
+
+  // iOS Safari zoom guards. `user-scalable=no` is unreliable there, and
+  // two simultaneous touches (joystick + look, or finger + button tap)
+  // look like a pinch to Safari. While playing we therefore:
+  //  - swallow gesturestart/gesturechange (pinch zoom),
+  //  - preventDefault touchmove (scroll / rubber-band / zoom drift),
+  //  - preventDefault a second touchend within 350ms (double-tap zoom).
+  // All game actions run on pointerdown/pointermove, which are
+  // unaffected by touchend/touchmove default prevention.
+  _installZoomGuards() {
+    const active = () => {
+      const s = this.getState()
+      return s === 'playing' || s === 'reading' || s === 'ending'
+    }
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      document.addEventListener(type, (e) => { if (active()) e.preventDefault() }, { passive: false })
+    }
+    document.addEventListener('touchmove', (e) => {
+      if (active()) e.preventDefault()
+    }, { passive: false })
+    let lastTouchEnd = 0
+    document.addEventListener('touchend', (e) => {
+      if (!active()) return
+      const now = Date.now()
+      if (now - lastTouchEnd < 350) e.preventDefault()
+      lastTouchEnd = now
+    }, { passive: false })
+    document.addEventListener('dblclick', (e) => { if (active()) e.preventDefault() })
   }
 
   _bindJoystick() {
