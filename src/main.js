@@ -1,0 +1,825 @@
+import * as THREE from 'three'
+import './style.css'
+import { CELL, WALL_H } from './world/levels/level0.js'
+import { makeTextures } from './world/textures.js'
+import { LevelManager } from './world/LevelManager.js'
+import { PlayerController } from './player/PlayerController.js'
+import { PCControls } from './player/PCControls.js'
+import { MobileControls } from './player/MobileControls.js'
+import { PlayerStats } from './player/PlayerStats.js'
+import { AudioEngine } from './audio/AudioEngine.js'
+import { Hotbar } from './inventory/HotbarUI.js'
+import { ITEM_DEFS, NOTE_TEXTS } from './inventory/ItemRegistry.js'
+import { InteractionSystem } from './inventory/InteractionSystem.js'
+import { BeamShader } from './shaders/volumetricLight.js'
+import { createComposer } from './postprocessing/composer.js'
+
+// ============================ seed / state ============================
+const params = new URLSearchParams(location.search)
+let seed = parseInt(params.get('seed') || '', 10)
+if (!Number.isFinite(seed)) {
+  seed = (Math.random() * 1e9) | 0
+  history.replaceState(null, '', `${location.pathname}?seed=${seed}`)
+}
+document.getElementById('seedLabel').textContent = `SEED #${seed} — every run reshapes the maze`
+
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0
+if (isTouch) document.body.classList.add('touch')
+
+const $ = (id) => document.getElementById(id)
+const randSeed = () => (Math.random() * 1e9) | 0
+
+// ============================ renderer ============================
+const container = $('game')
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 1.75))
+renderer.setSize(innerWidth, innerHeight)
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.12
+renderer.outputColorSpace = THREE.SRGBColorSpace
+container.appendChild(renderer.domElement)
+const canvas = renderer.domElement
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x9a7f43)
+scene.fog = new THREE.FogExp2(0xa8894a, 0.032)
+
+const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 140)
+camera.rotation.order = 'YXZ'
+scene.add(camera)
+
+// image-based ambience: tiny custom PMREM room (warm ceiling glow strips)
+{
+  const envScene = new THREE.Scene()
+  const grad = []
+  const geo = new THREE.SphereGeometry(10, 24, 16)
+  const posA = geo.attributes.position
+  const cols = new Float32Array(posA.count * 3)
+  const top = new THREE.Color(0xffe6a8), mid = new THREE.Color(0x8a6f34), bot = new THREE.Color(0x2e2108)
+  const tc = new THREE.Color()
+  for (let i = 0; i < posA.count; i++) {
+    const y = posA.getY(i) / 10
+    if (y > 0) tc.lerpColors(mid, top, y * y); else tc.lerpColors(mid, bot, -y)
+    cols[i * 3] = tc.r; cols[i * 3 + 1] = tc.g; cols[i * 3 + 2] = tc.b
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+  envScene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })))
+  for (let i = 0; i < 3; i++) {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 3.8, 2.2) }))
+    strip.rotation.x = Math.PI / 2
+    strip.position.set(-4 + i * 4, 9.4, (i - 1) * 3)
+    envScene.add(strip)
+  }
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  scene.environment = pmrem.fromScene(envScene, 0.05).texture
+  pmrem.dispose()
+}
+
+// ============================ lights (global) ============================
+scene.add(new THREE.HemisphereLight(0xfff0c0, 0x6b5527, 0.5))
+scene.add(new THREE.AmbientLight(0x66552a, 0.14))
+// soft overhead shadow caster that follows the player (cheap fake of
+// many real shadow lights; flashlight below adds a second shadow map)
+const overheadShadow = new THREE.SpotLight(0xffe2ae, 20, 10, 0.95, 1.0, 1.5)
+overheadShadow.castShadow = true
+overheadShadow.shadow.mapSize.set(1024, 1024)
+overheadShadow.shadow.camera.near = 0.3
+overheadShadow.shadow.camera.far = 9
+overheadShadow.shadow.bias = -0.0005
+overheadShadow.shadow.normalBias = 0.03
+scene.add(overheadShadow); scene.add(overheadShadow.target)
+
+// ============================ world ============================
+const levelManager = new LevelManager(seed)
+const level = levelManager.level
+const tex = makeTextures()
+const world = levelManager.build(tex)
+scene.add(world.group)
+// tame IBL on standard materials (puddles keep strong reflections)
+world.group.traverse((o) => {
+  if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+    if (o.material.envMapIntensity === undefined || o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.22
+  }
+  if (o.isMesh && o.material && o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = 1.4
+})
+
+const spawnPos = new THREE.Vector3(level.spawnWorld.x, 0, level.spawnWorld.z)
+const controller = new PlayerController(camera, spawnPos, level.spawnWorld.yaw)
+const audio = new AudioEngine()
+const stats = new PlayerStats()
+
+// ============================ view models ============================
+const vmGroup = new THREE.Group()
+camera.add(vmGroup)
+function vmThermos() {
+  const g = new THREE.Group()
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.037, 0.16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xd8cfb8, metalness: 0.7, roughness: 0.35 }))
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.035, 0.035, 16), body.material)
+  band.position.y = 0.095
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.04, 16),
+    new THREE.MeshStandardMaterial({ color: 0x8a3324, metalness: 0.3, roughness: 0.5 }))
+  cap.position.y = 0.13
+  g.add(body, band, cap)
+  return g
+}
+function vmFlashlight() {
+  const g = new THREE.Group()
+  const dark = new THREE.MeshStandardMaterial({ color: 0x242428, metalness: 0.7, roughness: 0.4 })
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.021, 0.13, 14), dark)
+  body.rotation.x = Math.PI / 2
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.024, 0.045, 14), dark)
+  head.rotation.x = Math.PI / 2; head.position.z = -0.085
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffdf8a, emissiveIntensity: 0, roughness: 0.2 })
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.03, 14), lensMat)
+  lens.position.z = -0.109; lens.rotation.y = Math.PI
+  g.add(body, head, lens)
+  g.userData.lensMat = lensMat
+  return g
+}
+function vmCamcorder() {
+  const g = new THREE.Group()
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1d1d20, metalness: 0.4, roughness: 0.55 })
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.085, 0.07), dark)
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.031, 0.04, 16), dark)
+  lens.rotation.x = Math.PI / 2; lens.position.set(-0.045, 0.005, -0.05)
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.02, 16),
+    new THREE.MeshStandardMaterial({ color: 0x88bbff, emissive: 0x2a4a88, emissiveIntensity: 0.9, metalness: 0.9, roughness: 0.1 }))
+  glass.position.set(-0.045, 0.005, -0.071); glass.rotation.y = Math.PI
+  const screenMat = new THREE.MeshStandardMaterial({ color: 0x0a0f0a, emissive: 0x3d5c40, emissiveIntensity: 0.35, roughness: 0.3 })
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.045), screenMat)
+  screen.position.set(0.045, 0.008, -0.036); screen.rotation.y = Math.PI
+  const tallyMat = new THREE.MeshBasicMaterial({ color: 0x330000 })
+  const tally = new THREE.Mesh(new THREE.CircleGeometry(0.006, 8), tallyMat)
+  tally.position.set(-0.045, 0.042, -0.036); tally.rotation.y = Math.PI
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.022), dark)
+  handle.position.y = 0.055
+  g.add(body, lens, glass, screen, handle, tally)
+  g.userData.screenMat = screenMat; g.userData.tallyMat = tallyMat
+  return g
+}
+function vmNote() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.22),
+    new THREE.MeshStandardMaterial({ map: tex.paper, roughness: 0.95, side: THREE.DoubleSide }))
+  return m
+}
+function vmEnergy() {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.028, 0.045),
+    new THREE.MeshStandardMaterial({ color: 0xa8232a, roughness: 0.45, metalness: 0.25 }))
+  return m
+}
+function vmBattery() {
+  const g = new THREE.Group()
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 14),
+    new THREE.MeshStandardMaterial({ color: 0x2c2c30, metalness: 0.6, roughness: 0.4 }))
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.028, 14),
+    new THREE.MeshStandardMaterial({ color: 0xe8c96a, metalness: 0.4, roughness: 0.5 }))
+  band.position.y = 0.004
+  g.add(body, band)
+  return g
+}
+const VM_BUILDERS = {
+  almond: () => vmThermos(), flashlight: () => vmFlashlight(), camcorder: () => vmCamcorder(),
+  note: () => vmNote(), energy: () => vmEnergy(), battery: () => vmBattery()
+}
+const vmModels = {}
+for (const id of Object.keys(VM_BUILDERS)) {
+  const m = VM_BUILDERS[id]()
+  m.position.set(0.27, -0.27, -0.48)
+  m.rotation.set(-0.35, 0.25, 0.12)
+  if (id === 'note') { m.position.set(0.2, -0.2, -0.45); m.rotation.set(-0.5, 0.15, 0.1) }
+  if (id === 'energy') m.rotation.set(-0.4, 0.5, 0.2)
+  m.visible = false
+  vmGroup.add(m)
+  vmModels[id] = m
+}
+vmGroup.traverse((o) => { if (o.isMesh) o.castShadow = false })
+
+// flashlight beam light (child of camera) + fake volumetric cone
+const flashlight = new THREE.SpotLight(0xffeec4, 0, 30, 0.46, 0.5, 1.6)
+flashlight.position.set(0.24, -0.18, 0.05)
+flashlight.castShadow = true
+flashlight.shadow.mapSize.set(1024, 1024)
+flashlight.shadow.camera.near = 0.2; flashlight.shadow.camera.far = 30
+flashlight.shadow.bias = -0.0004; flashlight.shadow.normalBias = 0.02
+camera.add(flashlight)
+flashlight.target.position.set(0.1, -0.1, -6)
+camera.add(flashlight.target)
+const beamMat = new THREE.ShaderMaterial({
+  ...BeamShader,
+  uniforms: THREE.UniformsUtils.clone(BeamShader.uniforms),
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+})
+const beamGeo = new THREE.ConeGeometry(1.7, 8, 24, 1, true)
+beamGeo.rotateX(-Math.PI / 2); beamGeo.translate(0, 0, -4)
+const beam = new THREE.Mesh(beamGeo, beamMat)
+beam.position.set(0.27, -0.26, -0.55)
+beam.renderOrder = 8
+beam.visible = false
+camera.add(beam)
+
+// ============================ post ============================
+const { composer, bloom, bokeh, filmPass } = createComposer(renderer, scene, camera, { mobile: isTouch })
+const filmU = filmPass.uniforms
+
+// ============================ inventory / HUD ============================
+const game = {
+  state: 'title', // title | playing | reading | ending | soon
+  flashlightOn: false, camcorderOn: false, vhsAmt: 0,
+  runTime: 0, distance: 0, collapses: 0,
+  manilaFound: false, exitHinted: false, hinted2min: false,
+  notesRead: new Set(),
+  afterimage: 0, glitchSpike: 0, glitchTimer: 8,
+  endingT: 0, collapseT: -1, drinkT: -1,
+  whisperTimer: 25, scratchTimer: 35, figureTimer: 40,
+  figure: { active: false, gazeTime: 0, life: 0 },
+  nearestFlickerDist: 999, nearestInfo: null, infoTimer: 0,
+  qualityStep: 0, fpsTimer: 0, fpsAcc: 0, fpsFrames: 0
+}
+
+const hotbar = new Hotbar($('hotbar'), (i, cur) => {
+  if (cur) showItemName(ITEM_DEFS[cur.id].name)
+  refreshVM()
+})
+hotbar.batteryGetter = () => stats.battery
+function refreshVM() {
+  const id = hotbar.currentId()
+  for (const k of Object.keys(vmModels)) vmModels[k].visible = (k === id && game.state === 'playing')
+  vmGroup.visible = game.state !== 'reading'
+  $('batteryRow').classList.toggle('hidden', !hotbar.has('flashlight'))
+}
+let itemNameTimer = null
+function showItemName(text) {
+  const el = $('itemName')
+  el.textContent = text
+  el.classList.remove('hidden')
+  el.style.opacity = 1
+  clearTimeout(itemNameTimer)
+  itemNameTimer = setTimeout(() => {
+    el.style.transition = 'opacity .5s'
+    el.style.opacity = 0
+    setTimeout(() => el.classList.add('hidden'), 550)
+  }, 1300)
+}
+let toastTimer = null
+function toast(text, ms = 2800) {
+  const el = $('toast')
+  el.textContent = text
+  el.classList.remove('hidden')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms)
+}
+function setObjective(text) {
+  const el = $('objective')
+  if (el.textContent !== text) el.textContent = text
+}
+
+// ============================ interaction ============================
+const interactRoots = world.pickups.map((p) => p.mesh)
+if (world.exitPlane) interactRoots.push(world.exitPlane)
+const interaction = new InteractionSystem({
+  roots: interactRoots, camera,
+  promptEl: $('interactPrompt'), glowEl: $('btnInteract'), isTouch
+})
+
+function takePickup(rec) {
+  rec.taken = true
+  rec.mesh.visible = false
+  rec.ring.visible = false
+  if (rec.type === 'note') {
+    audio.paper()
+    hotbar.add('note', 1)
+    openNote(rec.noteId || 'scrap1')
+    return
+  }
+  let ok = true
+  if (rec.type === 'flashlight' && hotbar.has('flashlight')) {
+    stats.battery = Math.min(1, stats.battery + 0.5)
+    toast('Spare flashlight → battery +50%')
+  } else {
+    ok = hotbar.add(rec.type, 1)
+    if (ok && (rec.type === 'flashlight' || rec.type === 'camcorder')) {
+      const slotIdx = hotbar.slots.findIndex((s) => s && s.id === rec.type)
+      if (slotIdx >= 0) hotbar.select(slotIdx)
+    }
+  }
+  if (!ok) { rec.taken = false; rec.mesh.visible = true; rec.ring.visible = true; toast('Hotbar full!'); return }
+  audio.pickup()
+  const names = { almond: 'Almond Water — Object 1', energy: 'Energy Bar', battery: 'Battery', flashlight: 'Flashlight [F to toggle]', camcorder: 'VHS Camcorder [F to toggle]' }
+  toast(`Picked up ${names[rec.type] || rec.type}`)
+  if (rec.type === 'flashlight') setTimeout(() => toast('F / CLICK — toggle the flashlight. Batteries die. So does sanity.', 3600), 2900)
+  refreshVM()
+}
+
+function doInteract() {
+  const t = interaction.targeted
+  if (!t) return
+  if (t.type === 'exit') startNoclip()
+  else if (t.type === 'pickup') takePickup(t.rec)
+}
+
+// ============================ item use ============================
+function useItem() {
+  if (game.state !== 'playing') return
+  const id = hotbar.currentId()
+  if (!id) return
+  if (id === 'almond') {
+    if (!hotbar.consume('almond')) return
+    stats.sanity = Math.min(100, stats.sanity + 38)
+    stats.stamina = 100
+    audio.drink()
+    game.drinkT = 0
+    toast('Almond Water. Tastes like almonds and static. +Sanity')
+  } else if (id === 'energy') {
+    if (!hotbar.consume('energy')) return
+    stats.stamina = Math.min(100, stats.stamina + 65)
+    stats.sanity = Math.min(100, stats.sanity + 8)
+    audio.eatBar()
+    toast('Energy Bar. Cardboard, mostly. +Stamina')
+  } else if (id === 'battery') {
+    if (stats.battery >= 0.99) { toast('Flashlight battery already full'); return }
+    if (!hotbar.consume('battery')) return
+    stats.battery = Math.min(1, stats.battery + 0.55)
+    audio.click()
+    toast('Battery swapped. +Flashlight charge')
+    hotbar.refresh()
+  } else if (id === 'flashlight') {
+    if (!game.flashlightOn && stats.battery <= 0.01) { toast('The flashlight is dead. It needs a battery.'); audio.click(); return }
+    game.flashlightOn = !game.flashlightOn
+    audio.click()
+    toast(game.flashlightOn ? 'Flashlight on — the dark gets smaller.' : 'Flashlight off.')
+  } else if (id === 'camcorder') {
+    game.camcorderOn = !game.camcorderOn
+    audio.click()
+    toast(game.camcorderOn ? 'Camcorder rolling. If something happens, at least it\'s on tape.' : 'Camcorder off.')
+  } else if (id === 'note') {
+    audio.paper()
+    openNote('manila')
+  }
+  refreshVM()
+}
+
+// ============================ notes ============================
+function openNote(id) {
+  const n = NOTE_TEXTS[id] || NOTE_TEXTS.intro
+  $('noteTitle').textContent = n.title
+  $('noteBody').textContent = n.body
+  $('noteReader').classList.remove('hidden')
+  game.notesRead.add(id)
+  const wasPlaying = game.state === 'playing'
+  game.state = 'reading'
+  if (!isTouch && document.pointerLockElement) document.exitPointerLock()
+  if (wasPlaying) refreshVM()
+}
+function closeNote() {
+  $('noteReader').classList.add('hidden')
+  if (game.state === 'reading') game.state = 'playing'
+  refreshVM()
+  if (!isTouch) pcControls.lockPointer()
+}
+$('noteClose').addEventListener('pointerdown', (e) => { e.preventDefault(); closeNote() })
+
+// ============================ input (PC + touch) ============================
+const pcControls = new PCControls({
+  canvas, controller, isTouch,
+  getState: () => game.state,
+  onUse: () => useItem(),
+  onInteract: () => doInteract(),
+  onCloseNote: () => closeNote(),
+  onSelectDigit: (n) => hotbar.select(n - 1),
+  onCycle: (dir) => hotbar.cycle(dir)
+})
+const mobileControls = new MobileControls(controller, {
+  onUse: () => useItem(),
+  onInteract: () => doInteract(),
+  getState: () => game.state
+})
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas
+  if (locked) { $('pauseOverlay').classList.add('hidden'); return }
+  if (game.state === 'playing' && !isTouch) $('pauseOverlay').classList.remove('hidden')
+})
+
+// ============================ game flow ============================
+$('enterBtn').addEventListener('click', () => {
+  audio.init()
+  $('titleScreen').classList.add('hidden')
+  $('hud').classList.remove('hidden')
+  if (isTouch) mobileControls.show()
+  game.state = 'playing'
+  setObjective('Find the Manila Room — or a flickering wall. [E] picks things up')
+  toast('You are alone here. The Isolation makes sure of it.', 4200)
+  refreshVM()
+  if (!isTouch) pcControls.lockPointer()
+})
+$('resumeBtn').addEventListener('click', () => pcControls.lockPointer())
+$('newSeedBtn').addEventListener('click', () => { location.search = `?seed=${randSeed()}` })
+$('restartBtn').addEventListener('click', () => { location.search = `?seed=${randSeed()}` })
+$('restartBtnPause').addEventListener('click', () => { location.search = `?seed=${randSeed()}` })
+$('menuBtn').addEventListener('click', () => { location.search = `?seed=${seed}` })
+
+// controller callbacks
+controller.onFootstep = (intensity) => {
+  audio.footstep(intensity, controller.crouchAmount > 0.4)
+}
+controller.onJump = () => {
+  stats.spendStamina(7, 1.2)
+  audio.footstep(0.5, false)
+}
+
+// ============================ noclip ending ============================
+function startNoclip() {
+  if (game.state === 'ending' || game.state === 'soon') return
+  game.state = 'ending'
+  game.endingT = 0
+  audio.noclipFall()
+  if (document.pointerLockElement) document.exitPointerLock()
+  $('interactPrompt').classList.add('hidden')
+}
+function showComingSoon() {
+  game.state = 'soon'
+  const mm = String(Math.floor(game.runTime / 60)).padStart(2, '0')
+  const ss = String(Math.floor(game.runTime % 60)).padStart(2, '0')
+  $('runStats').innerHTML = [
+    [`${mm}:${ss}`, 'TIME IN LEVEL 0'],
+    [`${Math.round(game.distance)}m`, 'DISTANCE WALKED'],
+    [`${Math.round(stats.sanity)}%`, 'SANITY REMAINING'],
+    [game.manilaFound ? 'FOUND' : 'MISSED', 'THE MANILA ROOM'],
+    [`${game.notesRead.size}`, 'NOTES READ'],
+    [`${game.collapses}`, 'SANITY COLLAPSES']
+  ].map(([v, l]) => `<div class="rs"><b>${v}</b><span>${l}</span></div>`).join('')
+  $('comingSoon').classList.remove('hidden')
+  $('hud').classList.add('hidden')
+  mobileControls.hide()
+}
+
+// ============================ helpers ============================
+function pointBlocked(x, z, pad = 0.4) {
+  for (const c of world.colliders) {
+    if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) return true
+  }
+  return false
+}
+function rayWallDist(origin, dir, maxDist = 40) {
+  let best = maxDist
+  for (const c of world.colliders) {
+    if (c.crouchGate) continue
+    let tmin = 0, tmax = maxDist
+    if (Math.abs(dir.x) < 1e-8) { if (origin.x < c.minX || origin.x > c.maxX) continue }
+    else {
+      let t1 = (c.minX - origin.x) / dir.x, t2 = (c.maxX - origin.x) / dir.x
+      if (t1 > t2) { const tt = t1; t1 = t2; t2 = tt }
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2)
+      if (tmin > tmax) continue
+    }
+    if (Math.abs(dir.z) < 1e-8) { if (origin.z < c.minZ || origin.z > c.maxZ) continue }
+    else {
+      let t1 = (c.minZ - origin.z) / dir.z, t2 = (c.maxZ - origin.z) / dir.z
+      if (t1 > t2) { const tt = t1; t1 = t2; t2 = tt }
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2)
+      if (tmin > tmax) continue
+    }
+    if (tmin < best && tmin > 0.01) best = tmin
+  }
+  return best
+}
+const fmtVHS = (t) => {
+  const h = Math.floor(t / 3600), m = String(Math.floor(t / 60) % 60).padStart(2, '0'), s = String(Math.floor(t) % 60).padStart(2, '0')
+  return `SP ${h}:${m}:${s}`
+}
+
+// ============================ hallucinatory figure ============================
+function updateFigure(dt) {
+  const fig = world.figure
+  const fwd = controller.forward()
+  if (!game.figure.active) {
+    game.figureTimer -= dt
+    if (game.figureTimer <= 0 && stats.sanity < 78 && !world.inManila(controller.pos.x, controller.pos.z)) {
+      game.figureTimer = 30 + Math.random() * 45
+      // try to place it down a corridor ahead of the player
+      for (let tries = 0; tries < 8; tries++) {
+        const ang = Math.atan2(fwd.z, fwd.x) + (Math.random() - 0.5) * 0.7
+        const d = 13 + Math.random() * 7
+        const x = controller.pos.x + Math.cos(ang) * d
+        const z = controller.pos.z + Math.sin(ang) * d
+        if (x < 1 || z < 1 || x > level.W * CELL - 1 || z > level.H * CELL - 1) continue
+        if (pointBlocked(x, z, 0.5)) continue
+        fig.position.set(x, 0, z)
+        fig.rotation.y = Math.atan2(controller.pos.x - x, controller.pos.z - z)
+        fig.visible = true
+        game.figure.active = true
+        game.figure.life = 0; game.figure.gazeTime = 0
+        audio.whisper()
+        break
+      }
+    }
+    return
+  }
+  game.figure.life += dt
+  const toFig = new THREE.Vector3().subVectors(fig.position, camera.position)
+  const dist = toFig.length()
+  toFig.normalize()
+  const looking = toFig.dot(fwd) > 0.92
+  if (looking) game.figure.gazeTime += dt; else game.figure.gazeTime = 0
+  // it is never there when you get close, and never there when stared at
+  if (dist < 7 || game.figure.gazeTime > 0.7 || game.figure.life > 9) {
+    fig.visible = false
+    game.figure.active = false
+    if (dist < 7) { audio.whisper(); stats.sanity = Math.max(0, stats.sanity - 3) }
+  }
+}
+
+// ============================ resize ============================
+function onResize() {
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(innerWidth, innerHeight)
+  composer.setSize(innerWidth, innerHeight)
+  const s = renderer.getDrawingBufferSize(new THREE.Vector2())
+  filmU.uRes.value.set(s.x, s.y)
+}
+addEventListener('resize', onResize)
+
+// ============================ main loop ============================
+const clock = new THREE.Clock()
+const camDir = new THREE.Vector3()
+let elapsed = 0
+let focusSmooth = 9
+let batteryUiTimer = 0
+
+function animate() {
+  requestAnimationFrame(animate)
+  const dt = Math.min(clock.getDelta(), 0.05)
+  elapsed += dt
+  const t = elapsed
+  const st = game.state
+
+  // ----- camera / player by state -----
+  if (st === 'title') {
+    const sp = level.spawnWorld
+    const yaw = sp.yaw + Math.sin(t * 0.07) * 0.55
+    camera.position.set(sp.x, 1.62 + Math.sin(t * 0.8) * 0.015, sp.z)
+    camera.rotation.set(-0.06 + Math.sin(t * 0.11) * 0.05 + Math.sin(t * 0.9) * 0.004, yaw, 0)
+    controller.yaw = sp.yaw; controller.pitch = 0
+    controller.pos.set(sp.x, 0, sp.z)
+  } else if (st === 'playing') {
+    game.runTime += dt
+    controller.update(dt, world.colliders, { staminaOk: stats.stamina > 1 })
+    if (controller.moving) game.distance += controller.speedNow * dt
+    // ---- stamina & sanity (PlayerStats) ----
+    const nearInfo = game.nearestInfo
+    const dark = !nearInfo || nearInfo.dist > 11 || nearInfo.fixture.value < 0.3
+    const inManilaNow = world.inManila(controller.pos.x, controller.pos.z)
+    if (inManilaNow && !game.manilaFound) {
+      game.manilaFound = true
+      setObjective('THE MANILA ROOM — the hum softens here. You can breathe. You can be seen.')
+      audio.whisper() // this one is almost kind
+    }
+    stats.update(dt, {
+      sprinting: controller.sprinting, moving: controller.moving,
+      crouching: controller.crouchAmount > 0.4, inManila: inManilaNow,
+      dark, figureActive: game.figure.active
+    })
+    // ---- collapse at zero sanity (soft fail — you wake at spawn) ----
+    if (stats.sanity <= 0 && game.collapseT < 0) {
+      game.collapseT = 0
+      audio.whisper(); setTimeout(() => audio.scratch(), 500)
+    }
+    // ---- objectives / hints ----
+    const prox = world.exitProximity(controller.pos.x, controller.pos.z)
+    if (prox > 0.5 && !game.exitHinted) {
+      game.exitHinted = true
+      setObjective('That wall is flickering WRONG. Walk at it. Throw yourself through. [E]')
+    } else if (game.runTime > 150 && !game.exitHinted && !game.hinted2min) {
+      game.hinted2min = true
+      setObjective('Listen for a wall that buzzes a half-step off the mains hum…')
+    } else if (stats.sanity < 25 && !game.manilaFound) {
+      setObjective('Your hands won\'t stop shaking. Almond Water. The Manila Room. Anything.')
+    }
+    // ---- noclip crossing ----
+    if (world.crossedExit(controller.pos.x, controller.pos.z)) startNoclip()
+  } else if (st === 'reading') {
+    controller.time += dt
+    controller.applyCamera(dt)
+  } else if (st === 'ending') {
+    game.endingT += dt
+    const et = game.endingT
+    // push through the wall, camera rolls and pitches as reality lets go
+    const ex = world.exit
+    if (ex) {
+      const out = -ex.cellSide
+      if (ex.kind === 'v') controller.pos.x += out * dt * 2.2
+      else controller.pos.z += out * dt * 2.2
+    }
+    controller.time += dt
+    controller.applyCamera(dt)
+    camera.rotation.z += et * dt * 0.9
+    camera.rotation.x -= et * dt * 0.35
+    if (et > 1.55) { showComingSoon(); filmU.uFadeWhite.value = 0 }
+  }
+
+  // collapse fade handling
+  if (game.collapseT >= 0) {
+    game.collapseT += dt
+    const ct = game.collapseT
+    filmU.uFadeBlack.value = ct < 1 ? ct : Math.max(0, 1 - (ct - 1) * 0.7)
+    if (ct >= 1.05 && stats.sanity <= 0) {
+      controller.pos.copy(spawnPos)
+      controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
+      stats.sanity = 30; game.collapses++
+      toast('You don\'t remember the walk back. Your throat tastes of carpet.', 4200)
+      setObjective('Find the Manila Room — or a flickering wall.')
+    }
+    if (ct > 2.6) { game.collapseT = -1; filmU.uFadeBlack.value = 0 }
+  }
+
+  // ----- world animation -----
+  const playerX = controller.pos.x, playerZ = controller.pos.z
+  world.update(dt, t, playerX, playerZ, camera.position)
+
+  // periodic info: nearest fixture (hum/sanity), flicker distance
+  game.infoTimer -= dt
+  if (game.infoTimer <= 0) {
+    game.infoTimer = 0.15
+    game.nearestInfo = world.nearestOnFixture(playerX, playerZ)
+    let best = 999
+    for (const f of world.fixtures) {
+      if (f.state !== 'flicker') continue
+      const dx = f.x - playerX, dz = f.z - playerZ
+      const d2 = dx * dx + dz * dz
+      if (d2 < best * best) best = Math.sqrt(d2)
+    }
+    game.nearestFlickerDist = best
+  }
+
+  // ----- overhead shadow light follows (snapped to reduce shimmer) -----
+  const snapX = Math.round(playerX * 2) / 2, snapZ = Math.round(playerZ * 2) / 2
+  overheadShadow.position.set(snapX, WALL_H - 0.04, snapZ)
+  overheadShadow.target.position.set(snapX + Math.sin(controller.yaw) * -0.4, 0, snapZ + Math.cos(controller.yaw) * -0.4)
+  overheadShadow.target.updateMatrixWorld()
+
+  // ----- flashlight / battery -----
+  const holdingFlash = hotbar.currentId() === 'flashlight'
+  const lightOn = game.flashlightOn && holdingFlash
+  if (game.flashlightOn && holdingFlash) {
+    if (stats.drainBattery(dt)) {
+      game.flashlightOn = false
+      toast('The flashlight dies. Somewhere behind a wall, something scratches.')
+      audio.click()
+      refreshVM(); hotbar.refresh()
+    }
+    batteryUiTimer -= dt
+    if (batteryUiTimer <= 0) { batteryUiTimer = 0.6; hotbar.refresh() }
+  }
+  if (lightOn) {
+    let flick = 1
+    if (stats.battery < 0.18) {
+      const h = Math.abs(Math.sin(Math.floor(t * 9) * 12.9) * 43758) % 1
+      flick = h > 0.45 ? 1 : 0.25
+    }
+    flashlight.intensity = 95 * flick
+    beamMat.uniforms.uIntensity.value = 0.16 * flick
+    beam.visible = true
+  } else {
+    flashlight.intensity = 0
+    beam.visible = false
+  }
+  const flashVM = vmModels.flashlight
+  if (flashVM) flashVM.userData.lensMat.emissiveIntensity = lightOn ? 2.2 : 0
+  const camVM = vmModels.camcorder
+  if (camVM) {
+    camVM.userData.tallyMat.color.setHex(game.camcorderOn ? 0xff2222 : 0x330000)
+    camVM.userData.screenMat.emissiveIntensity = game.camcorderOn ? 1.2 : 0.35
+  }
+
+  // ----- camcorder VHS amount + FOV -----
+  const wantVhs = (game.camcorderOn && hotbar.currentId() === 'camcorder' && (st === 'playing' || st === 'reading')) ? 1 : 0
+  game.vhsAmt += (wantVhs - game.vhsAmt) * Math.min(1, dt * 5)
+  $('vhsOverlay').classList.toggle('hidden', game.vhsAmt < 0.4)
+  if (game.vhsAmt >= 0.4) $('vhsTime').textContent = fmtVHS(game.runTime)
+  let targetFov = 74
+  if (controller.sprinting && controller.moving) targetFov += 6
+  if (wantVhs) targetFov *= 0.82
+  if (Math.abs(camera.fov - targetFov) > 0.1) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7)
+    camera.updateProjectionMatrix()
+  }
+
+  // ----- viewmodel visibility / bob / drink anim -----
+  if (st === 'playing') refreshVM()
+  if (st === 'title' || st === 'ending' || st === 'soon') {
+    for (const k of Object.keys(vmModels)) vmModels[k].visible = false
+  }
+  {
+    const bobY = Math.sin(controller.bobPhase * 2) * 0.012 * controller.bobAmount
+    const bobX = Math.cos(controller.bobPhase) * 0.008 * controller.bobAmount
+    vmGroup.position.set(bobX, bobY + Math.sin(t * 1.35) * 0.002, 0)
+    if (game.drinkT >= 0) {
+      game.drinkT += dt
+      const k = Math.min(1, game.drinkT / 0.9)
+      vmGroup.position.y += Math.sin(k * Math.PI) * 0.13
+      vmGroup.rotation.x = -Math.sin(k * Math.PI) * 0.45
+      if (k >= 1) { game.drinkT = -1; vmGroup.rotation.x = 0 }
+    }
+  }
+
+  // ----- audio -----
+  if (st === 'playing') {
+    audio.update(dt, {
+      flickerDist: game.nearestFlickerDist,
+      inManila: world.inManila(playerX, playerZ),
+      sanity: stats.sanity, time: t
+    })
+    // hallucination schedule
+    game.whisperTimer -= dt
+    if (game.whisperTimer <= 0) {
+      game.whisperTimer = (stats.sanity < 60 ? 12 : 24) + Math.random() * 26
+      audio.whisper()
+    }
+    game.scratchTimer -= dt
+    if (game.scratchTimer <= 0) {
+      game.scratchTimer = 20 + Math.random() * 40
+      audio.scratch()
+    }
+    updateFigure(dt)
+    interaction.update(true)
+  } else {
+    interaction.update(false)
+  }
+
+  // ----- HUD -----
+  if (st === 'playing' || st === 'reading') {
+    $('staminaBar').style.width = `${stats.stamina}%`
+    $('sanityBar').style.width = `${stats.sanity}%`
+    $('staminaBar').classList.toggle('low', stats.stamina < 20)
+    $('sanityBar').classList.toggle('low', stats.sanity < 25)
+    $('batteryBar').style.width = `${stats.battery * 100}%`
+    $('batteryBar').classList.toggle('low', stats.battery < 0.18)
+  }
+
+  // ----- afterimage gaze + persistence -----
+  camera.getWorldDirection(camDir)
+  const gaze = (st === 'playing' || st === 'title') ? world.gazeIntensity(camera.position, camDir) : 0
+  if (gaze > game.afterimage) game.afterimage = Math.min(1, game.afterimage + dt * 5 * gaze + dt * 0.6)
+  else game.afterimage = Math.max(0, game.afterimage - dt * 0.32) // lingers: persistence of vision
+  if (gaze > 0.9) game.afterimage = Math.min(1.15, game.afterimage + dt * 2)
+
+  // ----- film uniforms -----
+  const sanity01 = stats.sanity / 100
+  game.glitchTimer -= dt
+  if (game.glitchTimer <= 0) {
+    game.glitchTimer = 5 + Math.random() * 11
+    if (stats.sanity < 55) game.glitchSpike = Math.min(0.8, game.glitchSpike + 0.35 + (55 - stats.sanity) * 0.008)
+  }
+  game.glitchSpike = Math.max(0, game.glitchSpike - dt * 0.5)
+  const exitProx = world.exitProximity(playerX, playerZ)
+  filmU.uTime.value = t
+  filmU.uGrain.value = 0.045 + (1 - sanity01) * 0.11 + (world.figure.visible ? 0.04 : 0)
+  filmU.uChroma.value = 0.0016 + (1 - sanity01) * 0.005
+  filmU.uVignette.value = 0.55 + controller.crouchAmount * 0.08
+  filmU.uVigPulse.value = stats.sanity < 38 ? (38 - stats.sanity) / 38 : 0
+  filmU.uVhs.value = game.vhsAmt
+  filmU.uSat.value = 1 - (1 - sanity01) * 0.28 - game.vhsAmt * 0.18
+  filmU.uAfter.value = Math.min(1, game.afterimage)
+  let glitch = exitProx * 0.8 + game.glitchSpike + (world.figure.visible ? 0.22 : 0) + game.vhsAmt * 0.08
+  if (st === 'ending') {
+    glitch = Math.min(1.6, game.endingT * 1.15)
+    filmU.uFadeWhite.value = THREE.MathUtils.smoothstep(game.endingT, 0.85, 1.5)
+    filmU.uDistort.value = 0.055 + game.endingT * 0.3
+  } else if (st !== 'soon') {
+    filmU.uDistort.value = 0.055 + game.vhsAmt * 0.04
+  }
+  filmU.uGlitch.value = glitch
+  bloom.strength = 0.52 + game.afterimage * 0.45 + exitProx * 0.15
+
+  // ----- DOF focus on the wall ahead -----
+  if (bokeh && bokeh.uniforms && bokeh.uniforms.focus) {
+    const hit = rayWallDist(camera.position, camDir, 42)
+    const targetFocus = THREE.MathUtils.clamp(hit * 0.92, 2.2, 34)
+    focusSmooth += (targetFocus - focusSmooth) * Math.min(1, dt * 3)
+    bokeh.uniforms.focus.value = focusSmooth
+  }
+
+  // ----- adaptive quality -----
+  game.fpsAcc += dt; game.fpsFrames++
+  game.fpsTimer += dt
+  if (game.fpsTimer > 2.5) {
+    const fps = game.fpsFrames / Math.max(game.fpsAcc, 0.001)
+    game.fpsTimer = 0; game.fpsAcc = 0; game.fpsFrames = 0
+    if (fps < 40 && game.qualityStep < 3 && st === 'playing') {
+      game.qualityStep++
+      if (game.qualityStep === 1 && bokeh) bokeh.enabled = false
+      else if (game.qualityStep === 2) { renderer.setPixelRatio(1.2); onResize() }
+      else if (game.qualityStep === 3) {
+        renderer.setPixelRatio(1.0); onResize()
+        world.group.traverse((o) => { if (o.isMesh && o.renderOrder === 6) o.visible = false })
+      }
+    }
+  }
+
+  composer.render()
+}
+animate()
