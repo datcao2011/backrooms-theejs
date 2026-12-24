@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%20%2B%201%20%2B%202-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%20%2B%201%20%2B%202%20%2B%203-8ea6ff)
 
 ---
 
@@ -87,8 +87,56 @@ run straight and turn exactly 45°. Machines stripped by the long-dead
   and you come out of a different one. And if someone waves from a warm
   window at the end of a corridor, there is no outside down here.
 - **The way out:** the steel door with a **3** scratched into it, once all
-  three circuits are up. Level 3 is, for now, **COMING SOON**. A door
+  three circuits are up — it drops you into Level 3. A door
   scratched **1** goes back the way you came.
+
+### LEVEL 3 — “Electrical Station” · Survival Difficulty 5
+
+- Extreme Danger. Unsecure. High Entity Count.
+
+An old electrical facility that never got the memo about being abandoned:
+inconsistent brick halls, pipes full of something black and scalding, and
+autonomous antique machinery that fails lethally — fallen wires, sparking
+outlets, exploding generators. The hyper-intelligent entities here plan,
+lure, and coordinate. The supplies are endless. So is the attention.
+
+- **The power chain.** The only way down is the elevator in the south
+  lobby, and it runs on main power. Open the **sludge valve** in the Boiler
+  Room (mind the steam bursts and the black pool beneath it), give the
+  lines a minute to build pressure, then throw the **MAIN BREAKER** inside
+  the Generator Hall. Throw it too early and it clunks back down in a
+  shower of sparks. When the power holds, every lamp in the south halls
+  strikes at once — and so does everything that was listening.
+- **Base Gamma.** The largest human structure in the Backrooms sits in the
+  south-east: warm light, free food and beds, a finger-prick checkpoint
+  between you and the elevator lobby, and a copy of **Object 56 — The
+  Ultimate Backrooms Cookbook** under glass. It is a safe room: nothing
+  down here follows you in, and if you collapse out there, Gamma collects
+  its strays.
+- **Hounds** (Entity 8) hunt by **ear** and by plan. They ambush from
+  junctions, bark to coordinate the pack — faster near your wrong turns —
+  and maim rather than kill: a wrenching bite, then they hand you back to
+  the walls. Sprinting carries 13 m; crouching, 1.5 m; standing still,
+  nothing at all. **Liquid Silence** pours you out of their hearing, and a
+  pinch of **Firesalt** [F] burned makes them reconsider their evening.
+  The low crawl ducts are too small for them — duck under the fallen
+  pipework and the pack loses your line.
+- **The station itself.** Black sludge pools burn through boot leather;
+  the Boiler Room's steam vents breathe on a rhythm you can time; the heat
+  won't let you catch your breath. In the dark **scopophobia hotspots**
+  something says your name from behind the wall.
+- **Behind the bars.** Indestructible gates seal most of the level off.
+  Behind them: a headless Greek statue (with something tall crossing
+  behind it now and then), pools of sludge, and **purpur** — brick
+  noclipped purple and glowing, with half a Hound still coming through
+  the wall.
+- **The four rooms.** Generator Halls, Boiler Rooms, Assembly Lines (the
+  belt never stops) and Sanctums give this level its infamous
+  **abundance**: Almond Water, batteries and Firesalt restock themselves
+  by unknown means. Crates here are generous — take everything.
+- **The way out:** the powered elevator, down. Level 4 is **COMING SOON**
+  for now. The steel door scratched **2** on the west wall goes back to
+  Level 2; the way to the elevator lobby leads through Base Gamma.
 
 The title screen lets you enter any level directly; surviving an exit
 carries you (and your inventory) into the next one.
@@ -105,7 +153,8 @@ npm run build    # production build in dist/
 
 Every visit uses a seed (`?seed=…` in the URL): each level is regenerated,
 so the Manila Room, the Red Rooms, the blackout quadrant, the corridor
-complexes, the tunnels, the breakers and every exit are never in the same place twice.
+complexes, the tunnels, the breakers — and Level 3's brick maze, valve,
+breaker, barred vistas and elevator — are never in the same place twice.
 
 ## Controls
 
@@ -116,7 +165,7 @@ complexes, the tunnels, the breakers and every exit are never in the same place 
 | `Space` | Jump |
 | `Shift` | Sprint (stamina) |
 | `Ctrl` / `C` | Crouch (fit under fallen slabs and ducts; walk quietly on Level 2) |
-| `E` | Interact / pick up / read / open doors, crates / throw breakers |
+| `E` | Interact / pick up / read / open doors, crates / throw breakers, turn the sludge valve |
 | `F` / left-click | Use held item (flashlight, drink, read…) |
 | `1–9` / wheel | Hotbar slot |
 
@@ -129,7 +178,10 @@ buttons for Jump / Crouch / Sprint / Interact / Use, tap the hotbar to switch.
 volumetric beam — a liability during a Flickering), **VHS Camcorder**
 (scanlines + zoom), **Manila Notes** (lore scraps from wanderers and the
 M.E.G.), **Energy Bars**, **Batteries**, **Liquid Silence** (Object 17 — pour
-it out on Level 2 and nothing nearby can hear you), and **supply crates** —
+it out and nothing nearby can hear you; on Level 3 the Hounds hunt by ear,
+so it buys you exactly that), **Firesalt** (burn [F] — a pinch of cold
+orange fire that breaks off a Hound attack; the station's own fuel), and
+**supply crates** —
 all through a 9-slot Minecraft-style hotbar.
 
 ## Presentation
@@ -142,13 +194,14 @@ you stare into a light fixture. Volumetric cones, camera-wrapped dust
 motes, reflective puddles, PCF-soft shadows. Each level re-skins the mood:
 warm yellow fog and hum-buzz on Level 0; cold grey-green air, machinery
 rumble and distant pipe clangs on Level 1; near-black tunnels, live steam and
-white, orange and violet lamps on Level 2.
+white, orange and violet lamps on Level 2;
+dusty brick halls and purple Sanctum glow on Level 3.
 
 Audio is 100 % procedural Web Audio: the 60 Hz mains hum (and its death
 during a Flickering), damp-carpet and concrete footsteps, machinery drone,
 metal pipe impacts, steam bursts, breakers, too many bare hands on concrete,
-whispers and scratching from nowhere, and whatever breathes on the other side
-of a corridor door.
+whispers and scratching from nowhere, Hound barks coordinating across the halls, a valve wheel grinding
+against sludge, one clear elevator bell — and whatever breathes on the other side of a corridor door.
 
 ## Architecture
 
@@ -173,6 +226,8 @@ src/
       buildLevel1.js          Level 1 meshes, Flickering, the Smiler, crates, EXIT doors, pipes
       level2.js               Level 2 gen: 45° tunnel graph, rooms, circuits, tramway, doors, navigation
       buildLevel2.js          Level 2 meshes, doors, breakers, steam, light pool, Smiler, Windows
+      level3.js               Level 3 gen: brick maze, rooms, crawls, vistas, sludge/steam anchors, power chain
+      buildLevel3.js          Level 3 meshes: valve/breaker/elevator, Hounds (BFS, gait hearing), Base Gamma, purpur
     entities/
       Clump.js                instanced limbs with two-bone IK, hunts by sound
     props/
@@ -193,12 +248,14 @@ src/
 ```
 
 See [AGENTS.md](AGENTS.md) for the conventions and the recipe for adding
-Level 3 and beyond.
+new levels and features — every new level or feature is documented here, in
+the README, in the same change (see “README Parity” in AGENTS.md).
 
 ## Credits
 
 Lore adapted from the [Backrooms Wikidot](https://backrooms-wiki.wikidot.com/)
 — “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned
 Utility Halls”, “The Manila Room”, “Entity 5 — Clumps”, “Object 1 — Almond
-Water” and “Object 17 — Liquid Silence” (CC BY-SA 3.0), plus the original 4chan backrooms
+Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Entity 8 —
+Hounds” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
 photograph (Bob Mazza, CC0). Fan-made prototype; not affiliated with the wiki.

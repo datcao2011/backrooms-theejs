@@ -34,7 +34,9 @@ src/
 │   │   ├── level1.js            # Level 1 ("Habitable Zone") halls + sectors + corridor complexes + exit throat
 │   │   ├── buildLevel1.js       # Level 1 meshes: concrete, pipes, Flickering blackouts, Smiler, crates, EXIT doors
 │   │   ├── level2.js            # Level 2 ("Abandoned Utility Halls") 45° tunnel graph, circuits, tramway, doors, navigation
-│   │   └── buildLevel2.js       # Level 2 meshes: doors, breakers, steam, voltage sags, Smiler, Windows, Clump hosting
+│   │   ├── buildLevel2.js       # Level 2 meshes: doors, breakers, steam, voltage sags, Smiler, Windows, Clump hosting
+│   │   ├── level3.js            # Level 3 ("Electrical Station") brick maze, rooms, crawls, vistas, sludge/steam, valve→breaker→elevator
+│   │   └── buildLevel3.js       # Level 3 meshes: Hounds (BFS + gait hearing), Base Gamma, purpur, elevator, fixtures
 │   ├── entities/
 │   │   └── Clump.js             # Entity 5: instanced limbs, IK gait, hunts by sound
 │   └── props/                   # Procedural 3D props (item meshes in propBuilders.js)
@@ -61,10 +63,10 @@ src/
  * Hotbar & Items: src/inventory/HotbarUI.js & src/inventory/ItemRegistry.js.
  * Procedural Textures (No external assets needed): src/world/textures.js.
  * Level Switching & Exit Triggers: src/world/LevelManager.js.
-   * Current flow: exiting/noclipping out of Level 0 arrives on Level 1 (white-fade + toast); exiting Level 1's pipe throat arrives on Level 2; Level 2's powered "3" door triggers the "COMING SOON" overlay for Level 3. Level 2's "1" door goes back to Level 1.
+   * Current flow: exiting/noclipping out of Level 0 arrives on Level 1 (white-fade + toast); exiting Level 1's pipe throat arrives on Level 2; Level 2's powered "3" door arrives on Level 3; Level 3's powered elevator triggers the "COMING SOON" overlay for Level 4. Back doors: Level 2's "1" door → Level 1, Level 3's "2" door → Level 2 (world events + `startNoclip(target, push)`).
    * Exits are one table in main.js: `NEXT_LEVEL` (null = COMING SOON) + `arriveLevel(name)`.
-   * The title screen has a LEVEL 0 / 1 / 2 picker (activateLevel + title-card copy swap in main.js).
-4. How to Add a New Level (e.g., Level 3)
+   * The title screen has a LEVEL 0 / 1 / 2 / 3 picker (activateLevel + title-card copy swap in main.js).
+4. How to Add a New Level (e.g., Level 4)
 When asked to build a new level:
  * Fetch Lore First: Check https://backrooms-wiki.wikidot.com/level-X for architecture, lighting, entities, items, and exits.
  * Create src/world/levels/levelX.js (data) + src/world/levels/buildLevelX.js (meshes) — copy the split used by level1.js/buildLevel1.js (axis-aligned halls) or level2.js/buildLevel2.js (angled tunnels):
@@ -78,6 +80,9 @@ When asked to build a new level:
    * Return colliders / walkable bounds so PlayerController.js handles physics automatically: AABBs {minX,maxX,minZ,maxZ}, plus seg {ax,az,bx,bz,r} for walls that aren't axis-aligned; crouchGate for low obstacles.
  * Register in src/world/LevelManager.js:
    * Add the new level to REGISTRY (generate + build + seed offset) and update the previous level's exit (set its `NEXT_LEVEL` entry in main.js, add LEVEL_COPY / TITLE_COPY / applyLevelMood, and move the COMING SOON copy in index.html on by one).
+ * Document the new level in README.md — in the same change, not a follow-up:
+   * Add a `### LEVEL X — “Name” · Survival Difficulty N` section under "## The Levels", in level order: the Wikidot difficulty line, a short flavour intro, bullets for every feature/mechanic the player must know, and a **"The way out"** bullet spelling out exactly how to solve/traverse the level (objective chain + exit trigger) — a player must be able to finish the level from the README alone.
+   * Update whatever the new level invalidates: the previous level's COMING SOON/exit wording, the levels badge at the top of the README, the seed-regeneration sentence, Items/Controls/Presentation mentions for anything new, the Architecture file tree, and the Credits/lore line.
  * Add Level-Specific Assets:
    * Add new procedural PBR materials to src/world/textures.js.
    * Add new Wikidot lore items to src/inventory/ItemRegistry.js (never hardcode inventory logic inside a level file).
@@ -89,3 +94,4 @@ When asked to build a new level:
  * Performance vs. Visuals: Keep AAA cinematic lighting/shaders intact; optimize via instancing (InstancedMesh), chunking, and proper dispose() calls rather than deleting post-processing.
  * No Unnecessary External Assets: Prefer procedural canvas textures and Web Audio API synthesis so the game stays lightweight and works cleanly on GitHub Pages / static hosts.
  * Mobile First Parity: Every new interaction (doors, notes, switches, items) must work through InteractionSystem.js so both E (PC) and the on-screen Interact button (Mobile) trigger it automatically.
+ * README Parity (no undocumented features): ANY new feature — item, entity, mechanic, puzzle/quest step, hazard, enemy behaviour, UI change — and any new level MUST be documented in README.md in the same commit/PR: what it is, how the player uses/solves it, and how it connects to the exit. If a new player could not finish the content using only the README, the documentation is incomplete. Likewise, new systems/files go into AGENTS.md's directory map + quick reference. Documentation is part of the feature, not optional polish.
