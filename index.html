@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#141002" />
+    <meta name="theme-color" content="#0d0c08" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23c9a94e'/%3E%3Crect x='4' y='4' width='24' height='5' fill='%23fff3c4'/%3E%3Crect x='4' y='14' width='24' height='18' fill='%238a7550'/%3E%3C/svg%3E" />
     <title>BACKROOMS — Levels 0, 1, 2, 3 &amp; 4</title>
   </head>
@@ -67,38 +67,116 @@
       </div>
     </div>
 
-    <!-- ======================= TITLE ======================= -->
+    <!-- ======================= MAIN MENU (Liminal / VHS) ======================= -->
     <div id="titleScreen">
-      <div class="titleCard">
+      <!-- atmospheric layers: vignette + scanlines + faint grain over the live 3D scene -->
+      <div class="menuFx" aria-hidden="true"></div>
+
+      <header class="brand">
+        <h1 class="brandTitle">Backrooms ThreeJS</h1>
+        <div class="brandSub">Backrooms wikidot playable in webGL</div>
+      </header>
+
+      <nav class="mainNav" id="mainNav" aria-label="Main menu">
+        <button class="navBtn" id="navStart" type="button">
+          <span class="navIdx">01</span><span class="navLabel">START</span><span class="navBar"></span>
+        </button>
+        <button class="navBtn" id="navSettings" type="button">
+          <span class="navIdx">02</span><span class="navLabel">SETTINGS</span><span class="navBar"></span>
+        </button>
+        <a class="navBtn" id="navWikidot" href="https://backrooms-wiki.wikidot.com/" target="_blank" rel="noopener noreferrer">
+          <span class="navIdx">03</span><span class="navLabel">WIKIDOT</span><span class="navBar"></span>
+        </a>
+        <button class="navBtn" id="navAbout" type="button">
+          <span class="navIdx">04</span><span class="navLabel">ABOUT</span><span class="navBar"></span>
+        </button>
+      </nav>
+
+      <!-- START panel: level dossier + seed bar -->
+      <div id="startPanel" class="sidePanel hidden" aria-hidden="true">
+        <div class="panelHead">
+          <span class="panelKicker">ENTRY POINT // SELECT LEVEL</span>
+          <button id="startClose" class="panelClose" type="button" aria-label="Close">✕</button>
+        </div>
         <div class="diffCard">
           <div class="diffHead">SURVIVAL DIFFICULTY</div>
           <div class="diffNum">1</div>
-          <ul id="diffList">
-            <li>Safe.</li><li>Secure.</li><li>Unconfirmed Entities.</li>
-          </ul>
+          <ul id="diffList"></ul>
         </div>
-        <h1 id="titleH1">LEVEL&nbsp;0</h1>
+        <h2 class="lvlTitle" id="titleH1">LEVEL&nbsp;0</h2>
         <div class="titleSub" id="titleSub">“ T H R E S H O L D ”</div>
         <p class="quote" id="titleQuote">You awaken to the grating sound of buzzing fluorescent lights and the rancid stench of soggy carpet. A barren, sprawling maze stretches before you, insidiously yellow, frustratingly random.</p>
         <p class="objectiveLine" id="titleObj">Find the <b>Manila Room</b>. Stay sane. Then find a wall that flickers — and throw yourself through it.</p>
-        <div class="levelPick">
-          <button id="pickLvl0" class="lvlBtn active">LEVEL 0</button>
-          <button id="pickLvl1" class="lvlBtn">LEVEL 1</button>
-          <button id="pickLvl2" class="lvlBtn">LEVEL 2</button>
-          <button id="pickLvl3" class="lvlBtn">LEVEL 3</button>
-          <button id="pickLvl4" class="lvlBtn">LEVEL 4</button>
+        <div class="levelPick" id="levelPick">
+          <button id="pickLvl0" class="lvlBtn active" type="button">LEVEL 0</button>
+          <button id="pickLvl1" class="lvlBtn" type="button">LEVEL 1</button>
+          <button id="pickLvl2" class="lvlBtn" type="button">LEVEL 2</button>
+          <button id="pickLvl3" class="lvlBtn" type="button">LEVEL 3</button>
+          <button id="pickLvl4" class="lvlBtn" type="button">LEVEL 4</button>
         </div>
-        <button id="enterBtn">▶ &nbsp;ENTER</button>
         <div class="titleMeta">
           <span id="seedLabel">SEED —</span>
-          <button id="newSeedBtn" class="miniBtn">↻ new seed</button>
+          <button id="newSeedBtn" class="miniBtn" type="button">↻ new seed</button>
         </div>
-        <div class="controlsGrid" id="controlsGrid">
-          <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>SPACE</b> jump</span>
-          <span><b>SHIFT</b> sprint</span><span><b>C / CTRL</b> crouch</span><span><b>E</b> interact</span>
-          <span><b>F / CLICK</b> use item</span><span><b>1–9 / WHEEL</b> hotbar</span>
+        <button id="enterBtn" class="enterBtn" type="button">▶ &nbsp;ENTER</button>
+      </div>
+    </div>
+
+    <!-- ======================= SETTINGS MODAL ======================= -->
+    <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Settings">
+      <div class="modalCard">
+        <div class="modalHead">
+          <span class="modalKicker">CONFIGURATION // M.E.G. TERMINAL</span>
+          <button class="modalClose" data-close="settings" type="button" aria-label="Close">✕</button>
         </div>
-        <div class="citation">Lore adapted from “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned Utility Halls”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Entity 5 — Clumps”, “Entity 8 — Hounds”, “Object 1 — Almond Water”, “Object 17 — Liquid Silence” &amp; “Object 56 — The Ultimate Backrooms Cookbook”, Backrooms Wikidot (CC BY-SA 3.0). Fan-made prototype — not affiliated.</div>
+        <div class="settingsGrid">
+          <div class="settingRow">
+            <label class="settingLabel">GRAPHICS QUALITY</label>
+            <div class="seg" id="qualitySeg" role="group" aria-label="Graphics quality">
+              <button type="button" data-q="low">LOW</button>
+              <button type="button" data-q="med" class="active">MED</button>
+              <button type="button" data-q="high">HIGH</button>
+            </div>
+          </div>
+          <div class="settingRow">
+            <label class="settingLabel" for="volSlider">MASTER VOLUME</label>
+            <input type="range" id="volSlider" min="0" max="100" step="1" value="90">
+            <span class="settingVal" id="volVal">90%</span>
+          </div>
+          <div class="settingRow">
+            <label class="settingLabel" for="resSlider">RESOLUTION SCALE</label>
+            <input type="range" id="resSlider" min="50" max="100" step="1" value="100">
+            <span class="settingVal" id="resVal">100%</span>
+          </div>
+          <div class="settingRow">
+            <label class="settingLabel" for="sensSlider">LOOK SENSITIVITY</label>
+            <input type="range" id="sensSlider" min="40" max="200" step="5" value="100">
+            <span class="settingVal" id="sensVal">1.0×</span>
+          </div>
+        </div>
+        <button id="settingsReset" class="resetBtn" type="button">RESET DEFAULTS</button>
+      </div>
+    </div>
+
+    <!-- ======================= ABOUT MODAL ======================= -->
+    <div id="aboutModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="About">
+      <div class="modalCard">
+        <div class="modalHead">
+          <span class="modalKicker">DOSSIER // FIELD NOTES</span>
+          <button class="modalClose" data-close="about" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="aboutBody">
+          <p class="aboutLead">A fan-made, playable browser adaptation of the <b>Backrooms Wikidot</b>: procedurally generated levels you can actually walk through — mono-yellow halls, humming fluorescents, non-Euclidean warehouses, and things that come out when the lights die.</p>
+          <p class="aboutMuted">No scripts, no assets to download. Every texture is drawn on canvas and every sound is synthesised live in Web Audio. Built with three.js / WebGL.</p>
+          <div class="aboutSection">CONTROLS</div>
+          <div class="controlsGrid" id="controlsGrid">
+            <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>SPACE</b> jump</span>
+            <span><b>SHIFT</b> sprint</span><span><b>C / CTRL</b> crouch</span><span><b>E</b> interact</span>
+            <span><b>F / CLICK</b> use item</span><span><b>1–9 / WHEEL</b> hotbar</span>
+          </div>
+          <div class="aboutSection">LORE</div>
+          <div class="citation">Lore adapted from “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned Utility Halls”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Entity 5 — Clumps”, “Entity 8 — Hounds”, “Object 1 — Almond Water”, “Object 17 — Liquid Silence” &amp; “Object 56 — The Ultimate Backrooms Cookbook”, Backrooms Wikidot (CC BY-SA 3.0). Fan-made prototype — not affiliated.</div>
+        </div>
       </div>
     </div>
 

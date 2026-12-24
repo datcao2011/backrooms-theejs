@@ -23,6 +23,16 @@ export class AudioEngine {
     this.whirrGain = null
     this.whirrBase = 0
     this.hushT = 0 // seconds of Liquid Silence left
+    this.userVolume = 0.9 // master volume set from the SETTINGS modal
+  }
+
+  // Master volume (0..1) — wired to the SETTINGS slider. The graph already
+  // funnels everything through `this.master`, so this one gain rules it all.
+  setMasterVolume(v) {
+    this.userVolume = Math.max(0, Math.min(1, Number(v) || 0))
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.userVolume, this.ctx.currentTime, 0.05)
+    }
   }
 
   // Level moods: Level 0 is all fluorescent buzz; Level 1 trades it for
@@ -54,7 +64,7 @@ export class AudioEngine {
     const comp = ctx.createDynamicsCompressor()
     comp.threshold.value = -18; comp.ratio.value = 6
     comp.connect(ctx.destination)
-    this.master = ctx.createGain(); this.master.gain.value = 0.9
+    this.master = ctx.createGain(); this.master.gain.value = this.userVolume
     // everything passes one lowpass so Liquid Silence can close over it
     this.hushFilter = ctx.createBiquadFilter(); this.hushFilter.type = 'lowpass'
     this.hushFilter.frequency.value = 20000; this.hushFilter.Q.value = 0.3
