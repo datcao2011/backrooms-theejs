@@ -65,6 +65,7 @@ src/
    * Buttons required: Jump (Space), Crouch/Crawl (Ctrl), Sprint (Shift), Interact (E), Use Item (F).
  * PC Controls & Pointer Lock: src/player/PCControls.js.
  * Main Menu & Settings: src/ui/Settings.js (persisted store) + the `#titleScreen` / `.modal` markup in index.html and their styles in src/style.css. The menu is a thin Liminal/VHS overlay over the live Level 0 scene; START opens the level dossier, SETTINGS/ABOUT open translucent modals. Settings (quality/volume/resolution scale/sensitivity) are applied in main.js via `applyRenderSettings()` / `audio.setMasterVolume()` and read live by the controls (`sens` callback).
+   * Menu song: `src/audio/menu.mp3` (imported as a Vite asset in main.js). A plain `HTMLAudioElement` loops it behind the menu, starts on the first user gesture (autoplay policy), and `fadeOutMenuSong()` crossfades it out over ~1.6 s when ENTER is pressed. Its level tracks the Master Volume setting (`MENU_MUSIC_VOL`).
  * Hotbar & Items: src/inventory/HotbarUI.js & src/inventory/ItemRegistry.js.
  * Procedural Textures (No external assets needed): src/world/textures.js.
  * Level Switching & Exit Triggers: src/world/LevelManager.js.

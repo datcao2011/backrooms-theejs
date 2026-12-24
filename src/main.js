@@ -14,6 +14,7 @@ import { silenceMesh } from './world/props/propBuilders.js'
 import { BeamShader } from './shaders/volumetricLight.js'
 import { createComposer } from './postprocessing/composer.js'
 import { getSettings, setSetting, resetSettings, onSettingsChange } from './ui/Settings.js'
+import menuSongUrl from './audio/menu.mp3'
 
 // ============================ seed / state ============================
 const params = new URLSearchParams(location.search)
@@ -653,6 +654,7 @@ setTitleCard('level0')
 
 $('enterBtn').addEventListener('click', () => {
   audio.init()
+  fadeOutMenuSong() // the menu song gives way to the level's own ambience
   $('titleScreen').classList.add('hidden')
   $('hud').classList.remove('hidden')
   if (isTouch) mobileControls.show()
@@ -733,8 +735,66 @@ resSlider.addEventListener('input', () => setSetting('resolutionScale', Number(r
 sensSlider.addEventListener('input', () => setSetting('sensitivity', Number(sensSlider.value) / 100))
 $('settingsReset').addEventListener('click', () => resetSettings())
 
+// ---- menu song (title screen) ----
+// Loops behind the menu, starting on the first user gesture (browsers block
+// autoplay until then) and fading out smoothly when the game begins.
+const MENU_MUSIC_VOL = 0.65 // music sits under the master volume
+const menuSong = new Audio(menuSongUrl)
+menuSong.loop = true
+menuSong.volume = 0
+let menuSongStarted = false
+let menuSongGone = false
+let menuSongFade = null
+
+const menuSongTargetVol = () => getSettings().volume * MENU_MUSIC_VOL
+
+function fadeMenuSong(to, dur) {
+  if (menuSongFade) cancelAnimationFrame(menuSongFade)
+  const from = menuSong.volume, start = performance.now()
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / (dur * 1000))
+    menuSong.volume = Math.max(0, Math.min(1, from + (to - from) * k))
+    if (k < 1) menuSongFade = requestAnimationFrame(step)
+    else menuSongFade = null
+  }
+  menuSongFade = requestAnimationFrame(step)
+}
+
+function startMenuSong() {
+  if (menuSongStarted || menuSongGone) return
+  const p = menuSong.play()
+  if (p && p.then) {
+    p.then(() => { menuSongStarted = true; fadeMenuSong(menuSongTargetVol(), 2.2) })
+     .catch(() => { /* autoplay blocked — retry on the next gesture */ })
+  } else {
+    menuSongStarted = true
+    fadeMenuSong(menuSongTargetVol(), 2.2)
+  }
+}
+
+function fadeOutMenuSong() {
+  menuSongGone = true
+  if (menuSongFade) cancelAnimationFrame(menuSongFade)
+  const from = menuSong.volume, start = performance.now(), dur = 1.6
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / (dur * 1000))
+    menuSong.volume = Math.max(0, from * (1 - k))
+    if (k < 1) menuSongFade = requestAnimationFrame(step)
+    else { menuSongFade = null; menuSong.pause() }
+  }
+  menuSongFade = requestAnimationFrame(step)
+}
+
+// start on the first interaction anywhere (satisfies the autoplay policy)
+const firstGesture = () => { if (game.state === 'title') startMenuSong() }
+addEventListener('pointerdown', firstGesture)
+addEventListener('keydown', firstGesture)
+
 onSettingsChange((s, keys) => {
-  if (keys.includes('volume')) audio.setMasterVolume(s.volume)
+  if (keys.includes('volume')) {
+    audio.setMasterVolume(s.volume)
+    if (menuSongStarted && !menuSongGone && game.state === 'title') fadeMenuSong(menuSongTargetVol(), 0.25)
+  }
   if (keys.includes('quality') || keys.includes('resolutionScale')) applyRenderSettings()
   syncSettingsUI() // sensitivity is read live by the controls; keep the sliders in sync
 })
