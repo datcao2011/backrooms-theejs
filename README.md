@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%894%20%2B%20154-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%20154-8ea6ff)
 
 ---
 
@@ -187,12 +187,56 @@ before the standing figures notice you.
   Nine memos are scattered around; the Base Omega house rules are worth
   the read.
 - **The way out:** keycard from Security, swipe at the **STAIRWELL** door
-  (south wall, centre), and descend the cold steps. The elevator you
-  arrived on still stands in Base Omega's west wall — ride it back up to
-  Level 3 any time.
+  (south wall, centre), and descend the cold steps — into **Level 5**. The
+  elevator you arrived on still stands in Base Omega's west wall — ride it
+  back up to Level 3 any time.
 
 The title screen lets you enter any level directly; surviving an exit
 carries you (and your inventory) into the next one.
+
+### LEVEL 5 — “Terror Hotel” · Survival Difficulty 2
+
+- Unsafe. Unsecure. Low Entity Count.
+
+An endless hotel, built in the 1930s and furnished with 1920s antiques.
+Mahogany-red halls lined with gold-ornate wallpaper, numbered guest doors
+whose numbers follow no pattern, and **smooth jazz that plays by itself**
+from vintage turntables nobody wound. It is almost clean — too clean — and
+something is always just behind you: a whisper, a tap on the shoulder, the
+watching eyes in the aged paintings. There are three areas, and the way
+down is hot.
+
+- **The Main Hall.** The corridor maze: mahogany walls, dark walnut and
+  white-marble and red-and-gold carpet floors, buzzing electric lamps and
+  candle sconces, and **guest doors with gold placards** (most locked, some
+  that open and close on their own). The jazz drifts from the **turntables**
+  and swells as you pass one. This is where you arrive, by the stairway
+  from Level 4.
+- **The Beverly Room — “The Eternal Ballroom.”** A chandelier-lit hub with
+  a small fanciful table in the centre: cold glasses and an **unfinished
+  game of Mahjong**. The jazz is warmest here, and it is the one calm room
+  on the floor — your sanity recovers under the chandelier. Nothing
+  follows you in.
+- **The Boiler Room.** Hot, steamy, and choked with vintage machinery and
+  intertwined pipes; **Almond Water** weeps from the joints. Two corner
+  **furnaces** radiate heat that sits on your chest (your stamina will not
+  recover), and **pressurised steam vents** hiss on and off — stand in one
+  and it scalds. Cross the open middle to the far wall.
+- **Deathmoths.** Pale, dust-winged moths nest in the dark corners and
+  swarm when you get close, fraying your sanity the longer you linger.
+  **Keep your flashlight on them** (look at the nest with the light on) and
+  they scatter. There are nests all through the halls — and in the Boiler
+  Room.
+- **The elevator.** A copper-cage elevator stands by the stairway, its
+  buttons running 1–382. Floors 1–12 just move you around the same level;
+  **13 and up are death**. It is not a way out. Do not press 13.
+- **The way out:** cross the hotel to the **Boiler Room** and take the
+  **deep door on the far (east) wall** — the way down to **Level 6**. Mind
+  the heat and the steam on the way. The **stairway** by the elevator
+  climbs back up to **Level 4** any time.
+
+Level 5 is reached from **Level 4** (descend the staff stairwell) and is
+also selectable from the title screen for a direct run.
 
 ### LEVEL 154 — “The Laser Game” · Survival Difficulty 5
 
@@ -347,6 +391,8 @@ src/
       buildLevel3.js          Level 3 meshes: valve/breaker/elevator, Hounds (BFS, gait hearing), Base Gamma, purpur
       level4.js               Level 4 gen: office grid, room blocks, cubicle partitions, dark wing, windows
       buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
+      level5.js               Level 5 gen: hotel corridor maze + Beverly Room + Boiler Room, guest doors, speakers, moth nests
+      buildLevel5.js          Level 5 meshes: mahogany halls, ballroom chandelier + Mahjong, boiler machinery, steam, deathmoths, jazz
       level154.js             Level 154 gen: black corridor maze + five symbol-doored laser rooms
       buildLevel154.js        Level 154 meshes: stone halls, colored bulbs, laser rooms + the Laser Game logic
     entities/
@@ -380,6 +426,6 @@ the README, in the same change (see “README Parity” in AGENTS.md).
 Lore adapted from the [Backrooms Wikidot](https://backrooms-wiki.wikidot.com/)
 — “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned
 Utility Halls”, “The Manila Room”, “Entity 5 — Clumps”, “Object 1 — Almond
-Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Entity 8 —
-Hounds”, “Level 154 — The Laser Game” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
+Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Level 5 — Terror Hotel”, “Entity 8 —
+Hounds”, “Entity 4 — Deathmoths”, “Level 154 — The Laser Game” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
 photograph (Bob Mazza, CC0). Fan-made prototype; not affiliated with the wiki.
