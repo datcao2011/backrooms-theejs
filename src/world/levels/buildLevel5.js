@@ -852,13 +852,8 @@ export function buildLevel5(level, tex) {
         fixtures.push({ x: s.x, z: s.z, state: 'on', seed })
       }
     }
-    if (s.light) {
-      const L = new THREE.PointLight(0xffcf90, 0.95, 8.5, 1.9)
-      L.position.set(s.x + s.nx * 0.25, s.y + 0.1, s.z + s.nz * 0.25)
-      group.add(L)
-      const f = fixtures[fixtures.length - 1]
-      f.light = L; f.baseI = 0.95
-    }
+    // Sconces are dressing only now: the ceiling lamps below carry the corridor
+    // light, and the four roaming lights keep the real-light budget flat.
   })
 
   pendants.forEach((p, i) => {
@@ -876,6 +871,141 @@ export function buildLevel5(level, tex) {
       f.light = L; f.baseI = 0.9
     }
   })
+
+  // ============================ ceiling lamps ============================
+  // One lamp per corridor cell and per guest room; the Boiler Room hangs bare
+  // bulbs. The fixtures are instanced (650 lamps → two draw calls) and the light
+  // itself comes from three cheap pieces: an additive glow sprite on the ceiling
+  // plus a pool on the floor (also instanced, faded by distance), four roaming
+  // PointLights that hop to the nearest lamps as you walk, and `litNear`, which
+  // lets main.js's overhead shadow light follow the lamps instead of guessing.
+  const lamps = level.ceilingLamps || []
+  let lampGlow = null, lampBowl = null, lampCollar = null
+  const lampPool = []
+  const lampBuckets = new Map()
+  let updateLampPool = () => {}, paintLamps = () => {}, litNearLamps = () => Infinity
+  {
+    const LAMP_BUCKET = CELL * 2
+    const live = [], bare = []
+    for (const L of lamps) {
+      const k = Math.floor(L.x / LAMP_BUCKET) + ',' + Math.floor(L.z / LAMP_BUCKET)
+      let arr = lampBuckets.get(k)
+      if (!arr) lampBuckets.set(k, arr = [])
+      arr.push(L)
+      ;(L.boiler ? bare : live).push(L)
+    }
+    function lampsNear(px, pz, r, fn) {
+      const x0 = Math.floor((px - r) / LAMP_BUCKET), x1 = Math.floor((px + r) / LAMP_BUCKET)
+      const z0 = Math.floor((pz - r) / LAMP_BUCKET), z1 = Math.floor((pz + r) / LAMP_BUCKET)
+      for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
+        const arr = lampBuckets.get(gx + ',' + gz)
+        if (arr) for (const L of arr) fn(L)
+      }
+    }
+
+    // ---- the fixture: a brass collar and a milk-glass bowl ----
+    const n = Math.max(1, live.length)
+    const bowlGeo = track(new THREE.SphereGeometry(0.23, 10, 6), 'geo')
+    bowlGeo.scale(1, 0.56, 1)
+    lampBowl = new THREE.InstancedMesh(bowlGeo, track(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'mat'), n)
+    lampCollar = new THREE.InstancedMesh(track(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 10), 'geo'), M.brass, n)
+    const im4 = new THREE.Matrix4(), iq = new THREE.Quaternion(), ip = new THREE.Vector3(), isc = new THREE.Vector3(1, 1, 1)
+    live.forEach((L, i) => {
+      L.bowl = i
+      ip.set(L.x, WALL_H - 0.16, L.z); im4.compose(ip, iq, isc); lampBowl.setMatrixAt(i, im4)
+      ip.set(L.x, WALL_H - 0.028, L.z); im4.compose(ip, iq, isc); lampCollar.setMatrixAt(i, im4)
+    })
+    lampBowl.instanceMatrix.needsUpdate = true
+    lampCollar.instanceMatrix.needsUpdate = true
+    lampBowl.frustumCulled = false; lampCollar.frustumCulled = false
+    group.add(lampBowl, lampCollar)
+
+    // ---- bare bulbs on a flex, strung through the Boiler Room ----
+    for (const L of bare) {
+      addCyl(B.matteDark, 0.012, 0.012, 0.4, L.x, WALL_H - 0.2, L.z, 0, 0, 4)
+      addCyl(B.brass, 0.11, 0.05, 0.09, L.x, WALL_H - 0.44, L.z, 0, 0, 10)
+      addSphere(B.bulb, 0.055, L.x, WALL_H - 0.5, L.z, 8)
+    }
+
+    // ---- fake pool of light: a halo on the ceiling, a pool on the floor ----
+    const glowGeo = track(new THREE.PlaneGeometry(1, 1), 'geo')
+    glowGeo.rotateX(-Math.PI / 2)
+    lampGlow = new THREE.InstancedMesh(glowGeo,
+      track(new THREE.MeshBasicMaterial({
+        map: tex.glowSpot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+      }), 'mat'), Math.max(1, lamps.length * 2))
+    lamps.forEach((L, i) => {
+      L.glow = i
+      const r = L.boiler ? 1.1 : 1.35
+      ip.set(L.x, WALL_H - 0.012, L.z); isc.set(r, 1, r); im4.compose(ip, iq, isc); lampGlow.setMatrixAt(i * 2, im4)
+      ip.set(L.x, 0.03, L.z); isc.set(r * 1.45, 1, r * 1.45); im4.compose(ip, iq, isc); lampGlow.setMatrixAt(i * 2 + 1, im4)
+      fixtures.push({ x: L.x, z: L.z, state: L.dead ? 'off' : (L.flicker ? 'flicker' : 'on'), seed: i * 0.77, value: L.dead ? 0.04 : 0.9 })
+    })
+    lampGlow.instanceMatrix.needsUpdate = true
+    lampGlow.frustumCulled = false
+    lampGlow.renderOrder = 4
+    group.add(lampGlow)
+
+    // ---- four real lights, hopping to the nearest lamps ----
+    for (let i = 0; i < 4; i++) {
+      const light = new THREE.PointLight(0xffd9a0, 0, 11, 1.8)
+      light.position.set(-60, -10, -60)
+      group.add(light)
+      lampPool.push({ light, lamp: null })
+    }
+    updateLampPool = (px, pz) => {
+      const near = []
+      lampsNear(px, pz, 14, (L) => {
+        if (L.dead) return
+        const d2 = (L.x - px) ** 2 + (L.z - pz) ** 2
+        if (d2 < 196) near.push([d2, L])
+      })
+      near.sort((a, b) => a[0] - b[0])
+      lampPool.forEach((p, i) => {
+        const e = near[i]
+        p.lamp = e ? e[1] : null
+        if (!e) { p.light.intensity = 0; return }
+        p.light.position.set(e[1].x, WALL_H - 0.3, e[1].z)
+        p.light.intensity = (e[1].boiler ? 1.4 : 2.2) * (1 - Math.min(1, Math.sqrt(e[0]) / 14) * 0.5)
+      })
+    }
+
+    const _lc = new THREE.Color()
+    paintLamps = (px, pz, t) => {
+      for (const L of lamps) {
+        const d = Math.hypot(L.x - px, L.z - pz)
+        const fade = Math.exp(-((d * 0.042) ** 2))
+        let k = L.dead ? 0.06 : 1
+        if (L.flicker) k *= Math.sin(t * 19 + L.glow * 2.3) > -0.6 ? 1 : 0.22
+        k *= fade * (L.boiler ? 0.6 : 1)
+        _lc.setRGB(1.0, 0.84, 0.62).multiplyScalar(k * 0.19)
+        lampGlow.setColorAt(L.glow * 2, _lc)
+        _lc.multiplyScalar(0.8)
+        lampGlow.setColorAt(L.glow * 2 + 1, _lc)
+        if (L.bowl !== undefined) {
+          const b = L.dead ? 0.26 : (L.flicker ? (k > 0.6 ? 1 : 0.4) : 1)
+          _lc.setRGB(1, 0.9, 0.74).multiplyScalar(b)
+          lampBowl.setColorAt(L.bowl, _lc)
+        }
+      }
+      if (lampGlow.instanceColor) lampGlow.instanceColor.needsUpdate = true
+      if (lampBowl.instanceColor) lampBowl.instanceColor.needsUpdate = true
+      lampCollar.instanceColor && (lampCollar.instanceColor.needsUpdate = true)
+    }
+    updateLampPool(level.spawnWorld.x, level.spawnWorld.z)
+    paintLamps(level.spawnWorld.x, level.spawnWorld.z, 0)
+    // `litNear` uses the same buckets
+    litNearLamps = (px, pz) => {
+      let best = Infinity
+      lampsNear(px, pz, 16, (L) => {
+        if (L.dead) return
+        const d2 = (L.x - px) ** 2 + (L.z - pz) ** 2
+        if (d2 < best) best = d2
+      })
+      return Math.sqrt(best)
+    }
+  }
 
   // ============================ Boiler Room ============================
   const bk = createKit((x, z) => Math.floor(x / 20) + Math.floor(z / 20) * 100)
@@ -1149,8 +1279,11 @@ export function buildLevel5(level, tex) {
     return best ? { fixture: { value: 0.85 }, dist: bd } : null
   }
   function litNear(px, pz) {
-    let v = 0.6
-    for (const f of fixtures) if (Math.hypot(f.x - px, f.z - pz) < 5.5) { v = 1; break }
+    // how much house-light reaches this spot: driven by the ceiling lamps, so
+    // the overhead shadow light in main.js is bright under a lamp and dims
+    // between them instead of snapping on near any fixture
+    const d = litNearLamps(px, pz)
+    let v = THREE.MathUtils.clamp(1.02 - d / 9, 0.16, 1)
     if (Math.hypot(bevC.x - px, bevC.z - pz) < 12) v = 1
     if (reception && Math.hypot(reception.x - px, reception.z - pz) < 7) v = 1
     return v
@@ -1178,6 +1311,7 @@ export function buildLevel5(level, tex) {
   let lastRoom = null
   const seenRooms = new Set()
   let mothNear = false
+  let lampTick = 0
   function update(dt, t, px, pz, camPos, opts = {}) {
     playerEffect.sanity = 0; playerEffect.slow = 1; playerEffect.heat = 0; playerEffect.steam = false
     eyeP.x = px; eyeP.z = pz
@@ -1247,6 +1381,14 @@ export function buildLevel5(level, tex) {
         if (f.light) f.light.intensity = on ? (f.baseI || 0.95) : 0.05
       }
     }
+    // ceiling lamps: the glow follows the player, the four real lights hop to
+    // the nearest lamps (throttled — nothing here needs 60 Hz)
+    lampTick -= dt
+    if (lampTick <= 0) {
+      lampTick = 0.06
+      updateLampPool(px, pz)
+      paintLamps(px, pz, t)
+    }
     // the chandelier sways a hair; the burning furnace light breathes
     if (chandelierLight) chandelierLight.intensity = 2.5 + Math.sin(t * 1.7) * 0.12
 
@@ -1285,6 +1427,9 @@ export function buildLevel5(level, tex) {
     for (const m of disposables.mat) m.dispose()
     for (const tx of disposables.tex) tx.dispose()
     if (mothInst.dispose) mothInst.dispose()
+    if (lampBowl && lampBowl.dispose) lampBowl.dispose()
+    if (lampCollar && lampCollar.dispose) lampCollar.dispose()
+    if (lampGlow && lampGlow.dispose) lampGlow.dispose()
   }
 
   const world = {
