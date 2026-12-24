@@ -13,7 +13,7 @@ const PROMPTS = {
   battery: 'Pick up <b>Battery</b>', flashlight: 'Pick up <b>Flashlight</b>',
   camcorder: 'Pick up <b>VHS Camcorder</b>', note: 'Read the <b>note</b>',
   crate: 'Pry open the <b>supply crate</b>', silence: 'Pick up <b>Liquid Silence</b>',
-  firesalt: 'Pick up <b>Firesalt</b>'
+  firesalt: 'Pick up <b>Firesalt</b>', keycard: 'Take the <b>staff keycard</b>'
 }
 
 export class InteractionSystem {

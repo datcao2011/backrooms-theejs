@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%20%2B%201%20%2B%202%20%2B%203-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%20%2B%201%20%2B%202%20%2B%203%20%2B%204-8ea6ff)
 
 ---
 
@@ -134,9 +134,55 @@ lure, and coordinate. The supplies are endless. So is the attention.
   belt never stops) and Sanctums give this level its infamous
   **abundance**: Almond Water, batteries and Firesalt restock themselves
   by unknown means. Crates here are generous — take everything.
-- **The way out:** the powered elevator, down. Level 4 is **COMING SOON**
-  for now. The steel door scratched **2** on the west wall goes back to
+- **The way out:** the powered elevator, down — to Level 4. The steel door scratched **2** on the west wall goes back to
   Level 2; the way to the elevator lobby leads through Base Gamma.
+
+### LEVEL 4 — “Abandoned Office” · Survival Difficulty 1
+
+- Safe. Secure. Minimal Entities.
+
+An empty office building, frozen at 4:47 PM: pale drywall halls, cubicle
+fields nobody sits in, monitors still glowing with the last afternoon's
+work. Most of the windows are blacked out from the inside — and the few
+that aren't are traps. This is classified the safest floor in the
+building, and it is also the best-stocked: wander, gather, and leave
+before the standing figures notice you.
+
+- **Base Omega.** The second M.E.G. base occupies the south-west corner:
+  guarded elevator lobby, bunks, lanterns, a directory board, and more
+  Almond Water than anywhere else in the Backrooms. It is a safe room —
+  nothing here follows you in. Take the flashlight on the table; the
+  floors below are darker.
+- **The staffing problem.** The way down is the **staff stairwell** in the
+  south wall, dead centre — and its electronic lock wants the yellow
+  **staff keycard**. The card lives on the desk of the **Security Office**
+  in the far **north-east** corner, under four camera screens. Swipe it at
+  the reader beside the door; until you do, the reader just blinks red.
+  The phone on that desk rings sometimes. Nobody has ever answered it in
+  time.
+- **Windows that should have stayed blacked.** Sixteen perimeter windows
+  are boarded black. Three still glow warm — a lit room that is not a
+  room, a figure raising one arm in greeting. Do not use them to look.
+  Looking through one [E] steps you into it for a moment, and your sanity
+  pays the toll on the way back.
+- **Dullers.** Tall, grey, featureless figures stand motionless between
+  the far cubicles. They never move, and they never need to: staring at
+  one frays your sanity the longer your gaze stays on it. Acknowledge,
+  walk on.
+- **The dark wing.** The south-east server rows never slept and never
+  lit: racks blinking in the black, ceiling lights dead. There is a memo,
+  batteries and a bottle of Almond Water down there, if you want them
+  badly enough. It is the only genuinely dark corner on the floor —
+  bring a light.
+- **Supplies.** Break-room vending machines marked FREE, coolers in the
+  halls, a counter of bottles: Level 4 is where wanderers stock up before
+  Levels 5 and 6. There is no rationing here — take everything that fits.
+  Nine memos are scattered around; the Base Omega house rules are worth
+  the read.
+- **The way out:** keycard from Security, swipe at the **STAIRWELL** door
+  (south wall, centre), and descend the cold steps. The elevator you
+  arrived on still stands in Base Omega's west wall — ride it back up to
+  Level 3 any time.
 
 The title screen lets you enter any level directly; surviving an exit
 carries you (and your inventory) into the next one.
@@ -180,7 +226,7 @@ volumetric beam — a liability during a Flickering), **VHS Camcorder**
 M.E.G.), **Energy Bars**, **Batteries**, **Liquid Silence** (Object 17 — pour
 it out and nothing nearby can hear you; on Level 3 the Hounds hunt by ear,
 so it buys you exactly that), **Firesalt** (burn [F] — a pinch of cold
-orange fire that breaks off a Hound attack; the station's own fuel), and
+orange fire that breaks off a Hound attack; the station's own fuel), **Staff Keycard** (Level 4's yellow staff card — presented to the stairwell reader), and
 **supply crates** —
 all through a 9-slot Minecraft-style hotbar.
 
@@ -228,6 +274,8 @@ src/
       buildLevel2.js          Level 2 meshes, doors, breakers, steam, light pool, Smiler, Windows
       level3.js               Level 3 gen: brick maze, rooms, crawls, vistas, sludge/steam anchors, power chain
       buildLevel3.js          Level 3 meshes: valve/breaker/elevator, Hounds (BFS, gait hearing), Base Gamma, purpur
+      level4.js               Level 4 gen: office grid, room blocks, cubicle partitions, dark wing, windows
+      buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
     entities/
       Clump.js                instanced limbs with two-bone IK, hunts by sound
     props/
@@ -256,6 +304,6 @@ the README, in the same change (see “README Parity” in AGENTS.md).
 Lore adapted from the [Backrooms Wikidot](https://backrooms-wiki.wikidot.com/)
 — “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned
 Utility Halls”, “The Manila Room”, “Entity 5 — Clumps”, “Object 1 — Almond
-Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Entity 8 —
+Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Entity 8 —
 Hounds” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
 photograph (Bob Mazza, CC0). Fan-made prototype; not affiliated with the wiki.

@@ -60,6 +60,14 @@ export const ITEM_DEFS = {
       <path d="M31 9l2 4-3 1 2 3-4-1-1-3z" fill="#ffb35c"/>`),
     desc: 'Object 15. Burn it [F]: warmth, steady hands — and things back off the light.'
   },
+  keycard: {
+    name: 'Staff Keycard', stackable: false,
+    icon: svg(`<rect x="7" y="15" width="34" height="19" rx="3" fill="#c9a21c"/>
+      <rect x="7" y="20" width="34" height="5" fill="#2c2c30"/>
+      <rect x="13" y="29" width="9" height="3" fill="#f2ead2"/>
+      <rect x="13" y="24" width="4" height="4" fill="#d8b62c"/>`),
+    desc: 'Opens the Level 4 stairwell. Swipe it [E] at the reader.'
+  },
   silence: {
     name: 'Liquid Silence', stackable: true, maxStack: 8,
     icon: svg(`<rect x="20" y="8" width="8" height="6" rx="1" fill="#6f7276"/>
@@ -472,5 +480,96 @@ One page is intact enough to read whole:
 "Whatever you are cooking down here, cook it for someone. A meal eaten alone in the Backrooms is just fuel. A meal shared is a rumour that you are human, and rumours keep people alive."
 
 — underlined twice, in someone else's hand`
+  },
+  'l4-arrival': {
+    title: '— a typed memo, coffee-ringed, left on a bunk —',
+    body: `If you came down in the elevator: welcome to Level 4. Officially the safest floor in the building. Class 1. Safe, secure, minimal entities. The most Almond Water per square metre anywhere in the Backrooms, and nobody here will try to sell it to you.
+
+Stock up before you leave. Level 5 is not kind to the thirsty.
+
+The way down is the staff stairwell in the south wall, centre of the building. It is locked, and the electronic lock wants the yellow staff keycard that lives in the Security Office, far north-east corner. Security keep the duty flashlight in the same desk. Take both.
+
+Base Omega rules, briefly: do not approach a window that still has light in it (read the other memo — the window one). If you see a tall grey figure standing between the cubicles, do not stare at it. Keep walking.
+
+There is a phone on the security desk that rings sometimes. Nobody has ever answered it in time. Nobody has ever answered it at all.`
+  },
+  'l4-omega': {
+    title: 'BASE OMEGA — house notes (M.E.G.)',
+    body: `Omega is the second M.E.G. base and the nearest thing this level has to a town square. Bunks, hot water when the boiler behaves, a noticeboard, and guards at the elevator lobby who will absolutely ask how you got in.
+
+Rules that exist because somebody learned them:
+• Blacked-out windows are boarded windows. Leave them boarded. A window with warm light and a person-shape behind it is not in the building plan. Do not wave back. Do not go and look. It knows.
+• Dullers. Tall, grey, standing very still among the cubicles, facing nothing in particular. Being near one makes the world go flat and quiet inside your head. Walk past without staring. They have never chased anyone. That is not the same as safe.
+• The stairwell exits here are fickle. The south stairwell was there yesterday. If your exit is not where it was, walk the south perimeter and keep it in sight once you find it again.
+• Take the Almond Water. Take two.`
+  },
+  'l4-keycard': {
+    title: 'SECURITY LOG — last page',
+    body: `Day shift: stairwell reader replaced. Still takes the yellow card only. Card stays on the security desk hook — do not lend it to Meeting B againyou know who you are.
+
+Night shift: the phone rang at 03:14, 03:19, 03:22. I stopped writing down the times. Screen three shows this office. I checked screen three against the room. We match. I wish we didn't.
+
+If you are reading this because night security is gone: the card is on the desk. The SE wing lights are dead; take the duty torch from the drawer. The stairwell is south, middle of the building. Swipe, wait for green, push.
+
+Do not answer the phone.`
+  },
+  'l4-windows': {
+    title: 'Entity 2 — WINDOWS (do not approach lit glass)',
+    body: `Most windows on Level 4 were blacked out by wanderers who learned why. Paint them black, board them, forget them.
+
+A window that still shows a warm lit room is NOT a window into anything. It is Entity 2 wearing a window. Inside it: furniture that almost matches this building, and sometimes a figure — a colleague, a friend, you — waving you closer. The glass is not glass. Pressing a hand to it has cost people an arm, a name, or both.
+
+Signs it is real glass: your reflection arrives at the same time you do. Signs it is not: the figure in the room is already looking at you when you round the corner. It was looking at the corner before you got there.
+
+Blacked out = safe. Lit = walk away, and keep it out of the corner of your eye until the corridor turns.`
+  },
+  'l4-duller': {
+    title: '— a witness statement, taken at Base Omega —',
+    body: `"I saw it between the cubicle rows, about ten metres off, standing where the aisle bends. Grey suit, grey face, arms hanging too long. It wasn't doing anything. That's the part I keep coming back to. It was just standing there being grey at me.
+
+My head went quiet. Not peaceful quiet — emptied. Like someone turned the volume down on me. I realised I'd been staring for a while and I couldn't remember deciding to.
+
+When I looked away it was closer. I don't think it moved — I think the distance was part of it, and looking was the price.
+
+Walk past Dullers with your eyes on the carpet tiles. Count the tiles if you have to. Do not stop to be sure about what you saw. Sureness is the whole trap."`
+  },
+  'l4-vending': {
+    title: 'BREAK ROOM — sticky note on the machine',
+    body: `Machines are FULL and they are FREE. Almond Water in every slot, cans restocked nightly by a process nobody has ever witnessed and everybody has agreed not to investigate.
+
+Take what you need. Leave the change in the tray. (There is no change. There never is. Handwritten sign inside the glass says THANK YOU in an office font.)
+
+The hum from the drinks fridge matches the lights. When both stop at the same time, finish your drink, get up, and go somewhere with people in it. It has only happened twice. The second time we waited by the vending machine and something tall used the corridor like a road, going somewhere with its whole body.
+
+Eat seated. Watch the door like a normal break room.`
+  },
+  'l4-stairwell': {
+    title: 'MAINTENANCE MEMO — south stairwell',
+    body: `The south stairwell door (centre of the south wall) is the staff exit to Level 5. Card reader, push bar, red lamp until the card goes green. Do not prop it open. Do not hold it for people you cannot see on camera.
+
+Exits on this level are known to relocate when unobserved for long stretches. Facilities has checked three times. Facilities has stopped checking. If the door is not where the memo says, walk the perimeter. Keep the door in direct sight once found; look away down a side corridor and you may be walking to a blank wall with a water stain shaped like an apology.
+
+Stairs go down. Level 5 is a hotel that thinks it is a hotel. Mind the staff. Mind the guests. Mind whichever is whichever.`
+  },
+  'l4-meeting': {
+    title: 'MEETING B — whiteboard, transcribed',
+    body: `AGENDA:
+1. Q3 targets — missed quarters 1 through whenever.
+2. The coffee budget. (Motion carried: yes.)
+3. THE GREY MAN IN CUBICLE ROW 9. He is not on the rota. He is not on the cameras. He is, as of this meeting, also not to be scheduled.
+4. Whoever keeps booking Meeting B for 4:47 PM daily: the room is booked. You have checked. Stop booking it.
+5. Welcome to our new starter. He arrived by elevator on Tuesday, is doing great, and has not aged since. Please stop asking him about Tuesday.
+
+Action points: none. The meeting adjourned itself at 4:47, as usual, when the room emptied of everyone who had been sitting in it.`
+  },
+  'l4-late': {
+    title: '— plant label, security office —',
+    body: `The screens in here loop four cameras: the lobby, the corridor, the south doors, and this office.
+
+Screen three is this office. Only it isn't — the desk is empty when you look at the screen and at the room in the same moment, and full when you look at either one alone.
+
+Do not wave at screen three. The person at the desk waves back half a second BEFORE you raise your hand, and the half second is the whole problem.
+
+If the phone rings while you are in here: the card is on the desk hook, torch in the drawer, door behind you. Keep it that way.`
   }
 }

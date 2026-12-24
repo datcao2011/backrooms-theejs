@@ -35,7 +35,8 @@ export class AudioEngine {
     const mood = {
       level1: { hum: 0.014, drone: 44, rumble: 0.05, whirr: 0 },
       level2: { hum: 0.011, drone: 38, rumble: 0.085, whirr: 0.02 },
-      level3: { hum: 0.009, drone: 36, rumble: 0.065, whirr: 0.034 }
+      level3: { hum: 0.009, drone: 36, rumble: 0.065, whirr: 0.034 },
+      level4: { hum: 0.016, drone: 50, rumble: 0.02, whirr: 0.012 }
     }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
     this.humBase = mood.hum
     this.whirrBase = mood.whirr
@@ -577,6 +578,44 @@ export class AudioEngine {
     for (let i = 0; i < 10; i++) this.burst({ rate: 1.9, type: 'highpass', f0: 2400, f1: 3600, q: 1, v: 0.05 + Math.random() * 0.05, at: Math.random() * 0.7, dur: 0.05, attack: 0.004 })
     this.burst({ rate: 0.7, type: 'lowpass', f0: 900, f1: 160, q: 0.8, v: 0.20, dur: 0.6, attack: 0.06 })
     this.thump(0.3)
+  }
+
+  phoneRing(v = 1, pan = 0) { // a desk phone, two rooms away, in an empty office
+    if (!this.enabled) return
+    const ctx = this.ctx, t = ctx.currentTime
+    const panNode = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+    if (panNode) { panNode.pan.value = pan; panNode.connect(this.master) }
+    const out = panNode || this.master
+    const env = ctx.createGain(); env.gain.value = 0
+    env.connect(out)
+    const car = ctx.createGain(); car.gain.value = 0.5; car.connect(env)
+    const osc = ctx.createOscillator(); osc.type = 'square'; osc.frequency.value = 1046
+    osc.connect(car)
+    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 20
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.5
+    lfo.connect(lfoG); lfoG.connect(car.gain)
+    const ring = (at, dur) => {
+      env.gain.setValueAtTime(0, at)
+      env.gain.linearRampToValueAtTime(0.11 * v, at + 0.04)
+      env.gain.setValueAtTime(0.11 * v, at + dur - 0.06)
+      env.gain.linearRampToValueAtTime(0, at + dur)
+    }
+    ring(t, 0.9); ring(t + 1.25, 0.9)
+    osc.start(t); lfo.start(t)
+    osc.stop(t + 2.4); lfo.stop(t + 2.4)
+  }
+
+  keycardBeep(ok = true) { // reader chirp — or the buzz that means no
+    if (!this.enabled) return
+    const ctx = this.ctx, t = ctx.currentTime
+    const blip = (freq, at, dur, type = 'sine', vol = 0.15) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + dur)
+      o.connect(g); g.connect(this.master); o.start(at); o.stop(at + dur + 0.03)
+    }
+    if (ok) { blip(880, t, 0.12); blip(1318, t + 0.11, 0.22) }
+    else blip(165, t, 0.34, 'sawtooth', 0.13)
   }
 
   spark(v = 1, pan = 0) { // machinery failing, politely

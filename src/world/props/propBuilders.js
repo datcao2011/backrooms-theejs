@@ -98,6 +98,24 @@ export function firesaltMesh() {
   }
   return g
 }
+// Level 4 staff keycard: a worn plastic card with a lanyard loop
+export function keycardMesh() {
+  const g = new THREE.Group()
+  const card = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.012, 0.105),
+    new THREE.MeshStandardMaterial({ color: 0xc9a21c, roughness: 0.45, metalness: 0.1, emissive: 0x20140a, emissiveIntensity: 0.4 }))
+  card.castShadow = true
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.014, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.6 }))
+  stripe.position.set(0, 0.001, -0.028)
+  const chip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.015, 0.035),
+    new THREE.MeshStandardMaterial({ color: 0xd8b62c, roughness: 0.35, metalness: 0.6 }))
+  chip.position.set(-0.045, 0.001, 0.018)
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.005, 6, 14),
+    new THREE.MeshStandardMaterial({ color: 0x7a2f22, roughness: 0.9 }))
+  loop.rotation.x = Math.PI / 2; loop.position.set(0.095, 0.01, 0)
+  g.add(card, stripe, chip, loop)
+  return g
+}
 // Object 17 "Liquid Silence": a glass jar of something that swallows light too
 export function silenceMesh() {
   const g = new THREE.Group()
