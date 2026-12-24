@@ -815,10 +815,94 @@ export function makeTextures() {
     }, { srgb: false, repeat: true })
   }
 
+  // Level 69: an interstate nobody has swept in years. Coarse aggregate with
+  // tar snakes, oil shadow down the wheel paths, and the particular brown-grey
+  // of concrete that has been rained on and frozen for decades.
+  const highwayAsphalt = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#232326'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 46000, ['#2e2e31', '#191a1c', '#3a3a3c', '#111113', '#4a4a4c'], 0.55, 1.7, 1.8)
+      // tar snakes: crooked black seams running with the road
+      for (let i = 0; i < 7; i++) {
+        ctx.strokeStyle = `rgba(8,8,10,${0.5 + Math.random() * 0.35})`
+        ctx.lineWidth = 2 + Math.random() * 4
+        let x = Math.random() * S
+        ctx.beginPath(); ctx.moveTo(x, -10)
+        for (let y = 0; y < S + 20; y += 26) { x += (Math.random() - 0.5) * 22; ctx.lineTo(x, y) }
+        ctx.stroke()
+      }
+      // oil shadow and polish down the wheel paths
+      for (const cx of [S * 0.26, S * 0.74]) {
+        const g = ctx.createLinearGradient(cx - 74, 0, cx + 74, 0)
+        g.addColorStop(0, 'rgba(4,4,6,0)'); g.addColorStop(0.5, 'rgba(4,4,6,0.42)'); g.addColorStop(1, 'rgba(4,4,6,0)')
+        ctx.fillStyle = g; ctx.fillRect(cx - 74, 0, 148, S)
+      }
+      dampBlotches(ctx, S, 12, 'rgba(6,6,9,1)', 0.34)
+      dampBlotches(ctx, S, 6, 'rgba(74,72,66,1)', 0.14)
+      // grit that the wind pushed against the wall
+      speckle(ctx, S, 2600, ['#55524c', '#2a2a2c'], 0.3, 1.1, 2.4)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#7c7c7c'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 40000, ['#3d3d3d', '#b6b6b6'], 0.35, 1.4, 1.9)
+      for (let i = 0; i < 7; i++) {
+        ctx.strokeStyle = 'rgba(40,40,40,0.9)'; ctx.lineWidth = 2 + Math.random() * 4
+        let x = Math.random() * S
+        ctx.beginPath(); ctx.moveTo(x, -10)
+        for (let y = 0; y < S + 20; y += 26) { x += (Math.random() - 0.5) * 22; ctx.lineTo(x, y) }
+        ctx.stroke()
+      }
+    }, { srgb: false, repeat: true })
+  }
+  const highwayWall = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#6d6a61'; ctx.fillRect(0, 0, S, S)
+      // form-board pours: horizontal bands with a joint between them
+      for (let y = 0, i = 0; y < S; y += 86, i++) {
+        const t = 0.9 + Math.random() * 0.2
+        ctx.fillStyle = `rgb(${106 * t | 0},${103 * t | 0},${94 * t | 0})`
+        ctx.fillRect(0, y, S, 86)
+        ctx.fillStyle = 'rgba(18,16,12,0.5)'; ctx.fillRect(0, y, S, 3)
+        ctx.fillStyle = 'rgba(220,214,198,0.06)'; ctx.fillRect(0, y + 3, S, 2)
+      }
+      // tie-rod holes, one pair per pour, with rust weeping out of each
+      for (let y = 40; y < S; y += 86) for (let x = 62; x < S; x += 128) {
+        ctx.fillStyle = 'rgba(14,12,10,0.9)'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill()
+        const g = ctx.createLinearGradient(0, y, 0, y + 70)
+        g.addColorStop(0, 'rgba(112,62,26,0.55)'); g.addColorStop(1, 'rgba(112,62,26,0)')
+        ctx.fillStyle = g; ctx.fillRect(x - 5, y + 3, 10, 70)
+      }
+      // rain: vertical water streaks from the cap, soot, splash-back at the base
+      streaks(ctx, S, 26, 'rgba(24,22,17,1)', 0.62)
+      streaks(ctx, S, 10, 'rgba(126,74,34,1)', 0.4)
+      const g2 = ctx.createLinearGradient(0, 0, 0, S)
+      g2.addColorStop(0, 'rgba(10,9,7,0.45)')
+      g2.addColorStop(0.25, 'rgba(10,9,7,0)')
+      g2.addColorStop(0.78, 'rgba(10,9,7,0)')
+      g2.addColorStop(1, 'rgba(8,7,6,0.5)')
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, S, S)
+      dampBlotches(ctx, S, 14, 'rgba(20,18,14,1)', 0.4)
+      speckle(ctx, S, 5200, ['#4a4740', '#9a968a', '#2c2a25'], 0.06, 0.3, 2)
+      // the ghost of a stencilled notice, sanded off but not forgotten
+      ctx.save(); ctx.globalAlpha = 0.1; ctx.fillStyle = '#e8e2cc'
+      ctx.font = 'bold 46px Arial, sans-serif'
+      ctx.fillText('NO STOPPING', 40, 300); ctx.restore()
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      for (let y = 0; y < S; y += 86) { ctx.fillStyle = '#4a4a4a'; ctx.fillRect(0, y, S, 3) }
+      for (let y = 40; y < S; y += 86) for (let x = 62; x < S; x += 128) {
+        ctx.fillStyle = '#3a3a3a'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill()
+      }
+      speckle(ctx, S, 9000, ['#6a6a6a', '#9c9c9c'], 0.1, 0.4, 2)
+    }, { srgb: false, repeat: true })
+  }
+
   return {
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
     utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,
-    hotelWall, hotelWallGreen, hotelWallBlue, hotelWood, hotelMarble, hotelCarpet, boilerWall
+    hotelWall, hotelWallGreen, hotelWallBlue, hotelWood, hotelMarble, hotelCarpet, boilerWall,
+    highwayAsphalt, highwayWall
   }
 }

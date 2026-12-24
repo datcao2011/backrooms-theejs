@@ -12,6 +12,8 @@ import { generateLevel154 } from './levels/level154.js'
 import { buildLevel154 } from './levels/buildLevel154.js'
 import { generateLevel5 } from './levels/level5.js'
 import { buildLevel5 } from './levels/buildLevel5.js'
+import { generateLevel69 } from './levels/level69.js'
+import { buildLevel69 } from './levels/buildLevel69.js'
 
 // Owns level data + built worlds. Levels plug in here:
 //   levelN: { generate, build, offset }
@@ -24,6 +26,7 @@ const REGISTRY = {
   level3: { generate: generateLevel3, build: buildLevel3, offset: 23757 },
   level4: { generate: generateLevel4, build: buildLevel4, offset: 31676 },
   level5: { generate: generateLevel5, build: buildLevel5, offset: 39595 },
+  level69: { generate: generateLevel69, build: buildLevel69, offset: 69069 },
   level154: { generate: generateLevel154, build: buildLevel154, offset: 154154 }
 }
 
