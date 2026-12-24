@@ -190,7 +190,7 @@ export function buildLevel5(level, tex) {
   function bin(mat, { cast = true, receive = true, order = 0, name } = {}) {
     const key = name || mat.uuid
     let b = bins.get(key)
-    if (!b) { b = { mat, geos: [], cast, receive, order }; bins.set(key, b) }
+    if (!b) { b = { mat, name: key, geos: [], cast, receive, order }; bins.set(key, b) }
     return b
   }
   const push = (arr, geo, x, y, z, ry = 0, rx = 0) => {
@@ -312,6 +312,7 @@ export function buildLevel5(level, tex) {
       b.geos.length = 0
       if (!geo) continue
       const mesh = new THREE.Mesh(track(geo, 'geo'), b.mat)
+      if (b.name) mesh.name = b.name
       mesh.castShadow = b.cast
       mesh.receiveShadow = b.receive
       if (b.order) mesh.renderOrder = b.order
@@ -433,9 +434,9 @@ export function buildLevel5(level, tex) {
     }
     // ---------- lobby: round medallion + gold ring ----------
     const lx = (spawn.x + 0.5) * CELL, lz = (spawn.z + 0.5) * CELL
-    const med = scaleUV(new THREE.CircleGeometry(1.65, 40), 2, 2)
+    const med = scaleUV(new THREE.CircleGeometry(1.05, 40), 2, 2)
     med.rotateX(-Math.PI / 2); med.translate(lx, 0.006, lz); B.carpet.geos.push(med)
-    const ring = new THREE.RingGeometry(1.65, 1.8, 48)
+    const ring = new THREE.RingGeometry(1.05, 1.18, 48)
     ring.rotateX(-Math.PI / 2); ring.translate(lx, 0.007, lz); B.brass.geos.push(ring)
   }
   // ceiling
@@ -995,14 +996,22 @@ export function buildLevel5(level, tex) {
   })
   mothInst.instanceMatrix.needsUpdate = true
 
-  // ============================ the copper cage elevator (spawn cell) ============================
+  // ============================ the copper cage elevator (arrival lobby) ============================
+  // It stands on the SOUTH wall of the lobby, facing the reception desk across
+  // the carpet medallion. Every piece is measured off the wall's inner face and
+  // built into the room — nothing may poke through the wall.
   {
-    const ex = level.spawn.x * CELL, ez = level.spawn.z * CELL + 0.85 // north of the stairway
-    addBox(B.copper, 0.15, 2.4, 1.6, ex + 0.1, 1.2, ez)
-    for (let i = 0; i < 5; i++) addCyl(B.copper, 0.02, 0.02, 2.3, ex + 0.6, 1.15, ez - 0.7 + i * 0.35, 0, 0, 6)
-    addBox(B.copper, 1.5, 0.12, 1.5, ex + 0.2, 2.35, ez)
-    addBox(B.copper, 0.05, 0.05, 1.5, ex + 0.65, 1.62, ez)
-    const sign = new THREE.Mesh(track(new THREE.PlaneGeometry(0.7, 0.35), 'geo'),
+    const cx = (spawn.x + 0.5) * CELL             // centred on the lobby
+    const faceZ = (spawn.z + 1) * CELL - 0.14     // inner face of the south wall
+    const back = faceZ - 0.12                     // panel sits clear of the molding
+    addBox(B.copper, 1.9, 2.45, 0.10, cx, 1.225, back)              // back panel
+    addBox(B.copper, 1.9, 0.14, 1.0, cx, 2.42, faceZ - 0.5)         // roof
+    addBox(B.copper, 1.9, 0.10, 1.0, cx, 0.05, faceZ - 0.5)         // brass floor plate
+    for (const sg of [-1, 1]) addBox(B.copper, 0.10, 2.42, 1.0, cx + sg * 0.9, 1.21, faceZ - 0.5) // side frames
+    for (let i = 0; i < 7; i++) addCyl(B.copper, 0.02, 0.02, 2.28, cx - 0.75 + i * 0.25, 1.2, faceZ - 1.0, 0, 0, 6)
+    addBox(B.copper, 1.9, 0.05, 0.05, cx, 1.62, faceZ - 1.0)        // front hand rail
+    addBox(B.copper, 1.9, 0.12, 0.08, cx, 2.30, faceZ - 1.0)        // front lintel
+    const sign = new THREE.Mesh(track(new THREE.PlaneGeometry(0.8, 0.4), 'geo'),
       basic({
         map: track(canvasTex(256, 128, (g, w, h) => {
           g.fillStyle = '#1a1206'; g.fillRect(0, 0, w, h)
@@ -1010,18 +1019,26 @@ export function buildLevel5(level, tex) {
           g.fillText('1 – 12', w / 2, h / 2 - 18); g.font = 'bold 22px Georgia, serif'; g.fillStyle = '#c0392b'; g.fillText('13+  ☠', w / 2, h / 2 + 22)
         }), 'tex')
       }))
-    sign.position.set(ex + 0.62, 1.9, ez - 0.5); sign.rotation.y = Math.PI / 2; group.add(sign)
-    colliders.push({ minX: ex - 0.05, maxX: ex + 0.75, minZ: ez - 0.8, maxZ: ez + 0.8 })
+    sign.position.set(cx, 2.78, faceZ - 0.02); sign.rotation.y = Math.PI; group.add(sign)
+    colliders.push({ minX: cx - 0.95, maxX: cx + 0.95, minZ: faceZ - 1.05, maxZ: faceZ })
   }
 
   // ============================ stairway up (back to Level 4) ============================
+  // A dark opening in the lobby's WEST wall with five steps climbing into it.
+  // The black panel sits in front of the wainscot so the molding cannot cross
+  // the opening; the steps then walk out into the room.
   {
     const s = stairUp
-    for (let i = 0; i < 6; i++) {
-      addBox(B.doorWood, 0.4, 0.18, 1.4 - i * 0.05, s.x + 0.2 + i * 0.02, 0.09 + i * 0.18, s.z)
+    const faceX = spawn.x * CELL + 0.14            // inner face of the west wall
+    const zc = s.z
+    addBox(B.matteDark, 0.06, 2.28, 1.5, faceX + 0.08, 1.14, zc)        // the dark stairwell
+    for (const sg of [-1, 1]) addBox(B.doorWood, 0.10, 2.42, 0.11, faceX + 0.10, 1.21, zc + sg * 0.78) // jambs
+    addBox(B.doorWood, 0.10, 0.16, 1.67, faceX + 0.10, 2.42, zc)        // head
+    for (let i = 0; i < 4; i++) {                                       // steps: lowest furthest out
+      const h = 0.16 * (i + 1)
+      addBox(B.doorWood, 0.22, h, 1.34 - i * 0.04, faceX + 0.10 + (3.5 - i) * 0.22, h / 2, zc)
     }
-    const dark = new THREE.Mesh(track(new THREE.PlaneGeometry(1.4, 2.3), 'geo'), basic({ color: 0x050505 }))
-    dark.position.set(s.x + 0.05, 1.15, s.z); dark.rotation.y = Math.PI / 2; group.add(dark)
+    addBox(B.doorWood, 0.05, 0.09, 1.5, faceX + 0.99, 0.045, zc)        // bottom nosing
     const sign = new THREE.Mesh(track(new THREE.PlaneGeometry(0.9, 0.3), 'geo'),
       basic({
         map: track(canvasTex(256, 96, (g, w, h) => {
@@ -1030,9 +1047,10 @@ export function buildLevel5(level, tex) {
           g.fillText('▲ LEVEL 4', w / 2, h / 2)
         }), 'tex')
       }))
-    sign.position.set(s.x + 0.1, 2.2, s.z); sign.rotation.y = Math.PI / 2; group.add(sign)
-    const useBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.8, 2.0, 1.6), 'geo'), basic({}))
-    useBox.visible = false; useBox.position.set(s.x + 0.4, 1.1, s.z)
+    sign.position.set(faceX + 0.06, 2.72, zc); sign.rotation.y = Math.PI / 2; group.add(sign)
+    colliders.push({ minX: faceX - 0.02, maxX: faceX + 1.0, minZ: zc - 0.7, maxZ: zc + 0.7 })
+    const useBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 2.0, 1.6), 'geo'), basic({}))
+    useBox.visible = false; useBox.position.set(faceX + 0.55, 1.1, zc)
     useBox.userData.use = { kind: 'stairUp', prompt: 'Climb the stairs to <b>Level 4</b>', range: 2.6 }
     group.add(useBox); uses.push(useBox)
   }
