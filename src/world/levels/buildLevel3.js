@@ -290,18 +290,16 @@ export function buildLevel3(level, tex) {
       colliders.push(vertical
         ? { minX: d.x - 0.13, maxX: d.x + 0.13, minZ: d.z + s * stubOff - stubLen / 2, maxZ: d.z + s * stubOff + stubLen / 2 }
         : { minX: d.x + s * stubOff - stubLen / 2, maxX: d.x + s * stubOff + stubLen / 2, minZ: d.z - 0.13, maxZ: d.z + 0.13 })
-      for (const js of [-1, 1]) { // door jambs
-        const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.42 : 0.2, DOOR_H + 0.04, vertical ? 0.2 : 0.42), 'geo'),
-          track(new THREE.MeshStandardMaterial({ color: 0x5c564c, roughness: 0.6, metalness: 0.5 }), 'mat'))
-        const px = vertical ? d.x : d.x + js * (DOOR_W / 2 + 0.03)
-        const pz = vertical ? d.z + js * (DOOR_W / 2 + 0.03) : d.z
-        jamb.position.set(px, (DOOR_H + 0.04) / 2, pz)
-        jamb.castShadow = true
-        group.add(jamb)
-        colliders.push({ minX: px - (vertical ? 0.21 : 0.1), maxX: px + (vertical ? 0.21 : 0.1), minZ: pz - (vertical ? 0.1 : 0.21), maxZ: pz + (vertical ? 0.1 : 0.21) })
-      }
-      void s
-      break
+    }
+    for (const js of [-1, 1]) { // door jambs
+      const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.42 : 0.2, DOOR_H + 0.04, vertical ? 0.2 : 0.42), 'geo'),
+        track(new THREE.MeshStandardMaterial({ color: 0x5c564c, roughness: 0.6, metalness: 0.5 }), 'mat'))
+      const px = vertical ? d.x : d.x + js * (DOOR_W / 2 + 0.03)
+      const pz = vertical ? d.z + js * (DOOR_W / 2 + 0.03) : d.z
+      jamb.position.set(px, (DOOR_H + 0.04) / 2, pz)
+      jamb.castShadow = true
+      group.add(jamb)
+      colliders.push({ minX: px - (vertical ? 0.21 : 0.1), maxX: px + (vertical ? 0.21 : 0.1), minZ: pz - (vertical ? 0.1 : 0.21), maxZ: pz + (vertical ? 0.1 : 0.21) })
     }
     // header over the opening
     const header = new THREE.Mesh(track(new THREE.BoxGeometry(vertical ? 0.42 : DOOR_W + 0.5, WALL_H - DOOR_H, vertical ? DOOR_W + 0.5 : 0.42), 'geo'), wallMaterial)
@@ -1458,6 +1456,9 @@ export function buildLevel3(level, tex) {
     const rx = bx - ax, rz = bz - az
     for (const c of colliders) {
       if (c.crouchGate) continue
+      // never veto by the box the eye or the target is standing in/on (desk-top pickups)
+      if (ax >= c.minX && ax <= c.maxX && az >= c.minZ && az <= c.maxZ) continue
+      if (bx >= c.minX && bx <= c.maxX && bz >= c.minZ && bz <= c.maxZ) continue
       let tmin = 0.03, tmax = 0.97
       if (Math.abs(rx) < 1e-9) { if (ax < c.minX || ax > c.maxX) continue }
       else {

@@ -372,6 +372,16 @@ export function buildLevel4(level, tex) {
     const bd = level.backDoor
     const doorMat = track(new THREE.MeshStandardMaterial({ map: tex.paintMetal, color: 0x9aa0a2, roughness: 0.45, metalness: 0.55 }), 'mat')
     const frameMat = track(new THREE.MeshStandardMaterial({ color: 0x54524c, roughness: 0.45, metalness: 0.6 }), 'mat')
+    { // stub walls closing the perimeter gap beside the elevator frame
+      const stubLen = CELL / 2 - 1.17 + 0.15
+      for (const s of [-1, 1]) {
+        const stub = new THREE.Mesh(track(new THREE.BoxGeometry(0.26, WALL_H, stubLen), 'geo'), wallMats.baseomega)
+        stub.position.set(0, WALL_H / 2, bd.z + s * (1.17 + stubLen / 2 - 0.02))
+        stub.castShadow = stub.receiveShadow = true
+        group.add(stub)
+        colliders.push({ minX: -0.13, maxX: 0.13, minZ: stub.position.z - stubLen / 2, maxZ: stub.position.z + stubLen / 2 })
+      }
+    }
     for (const s of [-1, 1]) {
       const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.3, 2.62, 0.22), 'geo'), frameMat)
       post.position.set(0.16, 1.31, bd.z + s * 1.06)
@@ -986,12 +996,12 @@ export function buildLevel4(level, tex) {
   const cOf = (r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 })
   {
     const bc = cOf(boR2)
-    addPickup('note', bc.x - 2.2, 0.77, bc.z - 1, 'l4-arrival')
+    addPickup('note', bc.x - 2.75, 0.77, bc.z - 1.35, 'l4-arrival')
     addPickup('almond', bc.x - 1.6, 0.77, bc.z - 0.7)
-    addPickup('almond', bc.x + 2.4, 0.77, bc.z + 1.6)
-    addPickup('flashlight', bc.x + 2.9, 0.77, bc.z + 1.4)
+    addPickup('almond', bc.x + 2.95, 0.77, bc.z + 1.85)
+    addPickup('flashlight', bc.x + 3.15, 0.77, bc.z + 1.3)
     addPickup('note', boR2.x0 + 1.6, 1.32, boR2.z1 - 0.75, 'l4-omega') // on the top bunk
-    addPickup('battery', bc.x - 2.8, 0.77, bc.z - 1.2)
+    addPickup('battery', bc.x - 1.75, 0.77, bc.z - 1.3)
   }
   {
     const sc = cOf(secR2)
@@ -1006,7 +1016,7 @@ export function buildLevel4(level, tex) {
     addPickup('almond', ec.x + 0.75, 0.83, ec.z - 2.2)
     addPickup('energy', ec.x - 0.2, 0.83, ec.z - 2.7)
     addPickup('note', ec.x + 0.1, 0.83, ec.z - 2.4, 'l4-windows')
-    addPickup('silence', ec.x - 1.1, 0.83, ec.z - 2.75)
+    addPickup('silence', ec.x + 1.05, 0.83, ec.z - 2.75)
   }
   {
     const mc = cOf(maR2)
@@ -1019,10 +1029,10 @@ export function buildLevel4(level, tex) {
   }
   {
     const bc = cOf(brR2)
-    addPickup('almond', bc.x - 3.6, 0.97, brR2.z1 - 0.35)
+    addPickup('almond', bc.x - 3.85, 0.97, brR2.z1 - 0.3)
     addPickup('almond', bc.x - 2.2, 0.97, brR2.z1 - 0.3)
     addPickup('almond', bc.x - 0.9, 0.97, brR2.z1 - 0.4)
-    addPickup('energy', bc.x - 2.9, 0.97, brR2.z1 - 0.45)
+    addPickup('energy', bc.x - 2.55, 0.97, brR2.z1 - 0.45)
     addPickup('note', bc.x - 1.5, 0.97, brR2.z1 - 0.35, 'l4-vending')
     addPickup('almond', bc.x + 2.2, 0.76, bc.z + 1.4)
     addPickup('energy', bc.x - 1.4, 0.76, bc.z - 2.2)
@@ -1092,18 +1102,23 @@ export function buildLevel4(level, tex) {
   const eyeP = { x: level.spawnWorld.x, z: level.spawnWorld.z }
   const trapGrabbed = windowRecs.map(() => false)
 
-  function blocked(ax, az, bx, bz) {
+  function blockedTo(ax, az, bx, bz) {
+    // Segment test that ignores any collider containing either endpoint —
+    // otherwise the desk/table a pickup sits on (and a Duller's own body)
+    // vetoes it forever, since the target point is inside that AABB.
     const d = Math.hypot(bx - ax, bz - az)
     const steps = Math.max(1, Math.ceil(d / 0.25))
     for (let i = 1; i < steps; i++) {
       const x = ax + (bx - ax) * i / steps, z = az + (bz - az) * i / steps
       for (const c of colliders) {
+        if (ax > c.minX - 0.04 && ax < c.maxX + 0.04 && az > c.minZ - 0.04 && az < c.maxZ + 0.04) continue
+        if (bx > c.minX - 0.04 && bx < c.maxX + 0.04 && bz > c.minZ - 0.04 && bz < c.maxZ + 0.04) continue
         if (x > c.minX - 0.04 && x < c.maxX + 0.04 && z > c.minZ - 0.04 && z < c.maxZ + 0.04) return true
       }
     }
     return false
   }
-  const canReach = (rec) => !!rec.kind || !blocked(eyeP.x, eyeP.z, rec.x, rec.z)
+  const canReach = (rec) => !!rec.kind || !blockedTo(eyeP.x, eyeP.z, rec.x, rec.z)
 
   function nearestOnFixture(x, z) {
     let best = null, bd = Infinity
@@ -1303,7 +1318,7 @@ export function buildLevel4(level, tex) {
         const dot = (dx * camDir.x + dz * camDir.z) / dist
         if (dot > 0.9) {
           if (live && !d.seen) { d.seen = true; events.push({ type: 'dullerSeen', dist }) }
-          if (!blocked(px, pz, d.x, d.z)) sanRate = Math.max(sanRate, (1 - dist / 13) * 2.6)
+          if (!blockedTo(px, pz, d.x, d.z)) sanRate = Math.max(sanRate, (1 - dist / 13) * 2.6)
         }
       }
     }
