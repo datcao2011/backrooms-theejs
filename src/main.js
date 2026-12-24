@@ -841,6 +841,16 @@ const LEVEL3_EVENTS = {
   },
   steam(ev) { audio.steam(Math.max(0, 1 - ev.dist / 16) ** 1.6, panTo(ev.x, ev.z), ev.dur) },
   sludge() { once('sludge', 'Black sludge. It eats boot leather like it is paid by the minute. Go around.', 4400) },
+  sparkArc(ev) { if (ev.dist < 28) audio.spark(Math.min(0.9, Math.max(0.08, ev.level * (1 - ev.dist / 28))), panTo(ev.x, ev.z)) },
+  shock() {
+    hurtSanity(14)
+    game.glitchSpike = Math.max(game.glitchSpike, 1.15)
+    audio.sting()
+    if (!game.lastShockT || elapsed - game.lastShockT > 10) {
+      game.lastShockT = elapsed
+      toast('The snapped wire finds the pool — and you, standing in it. The arcs discharge in bursts: cross between them, or go around.', 4000)
+    }
+  },
   hotspot(ev) {
     const d = Math.hypot(ev.x - controller.pos.x, ev.z - controller.pos.z)
     audio.hotspotScream(Math.max(0.25, 1 - d / 14), panTo(ev.x, ev.z))

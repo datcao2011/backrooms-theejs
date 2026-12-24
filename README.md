@@ -125,6 +125,13 @@ lure, and coordinate. The supplies are endless. So is the attention.
   the Boiler Room's steam vents breathe on a rhythm you can time; the heat
   won't let you catch your breath. In the dark **scopophobia hotspots**
   something says your name from behind the wall.
+- **Live wires.** Where the ceiling conduit snapped, a bare cable hangs
+  into the standing sludge, breathing white arcs in bursts — quiet, then
+  a crackling charge, then a strobing discharge. The pool under a
+  sparking wire is a live terminal: step in while it discharges and the
+  current goes through you (sanity gone, a glitch spike, and your legs
+  forget their job for a second). The arcs always warn first — cross
+  between discharges, or walk around.
 - **Behind the bars.** Indestructible gates seal most of the level off.
   Behind them: a headless Greek statue (with something tall crossing
   behind it now and then), pools of sludge, and **purpur** — brick
