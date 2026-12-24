@@ -114,32 +114,32 @@ function applyLevelMood(name) {
   if (name === 'level1') {
     scene.background.set(0x111513)
     scene.fog.color.set(0x171c1a); scene.fog.density = 0.045
-    hemi.color.set(0x9fb4ac); hemi.groundColor.set(0x11150f); hemi.intensity = 0.06
-    amb.color.set(0x2c3532); amb.intensity = 0.035
+    hemi.color.set(0x9fb4ac); hemi.groundColor.set(0x11150f); hemi.intensity = 0.012
+    amb.color.set(0x2c3532); amb.intensity = 0.007
     overheadShadow.color.set(0xdfe8e2)
   } else if (name === 'level2') {
     scene.background.set(0x0d0c0a)
     scene.fog.color.set(0x14120e); scene.fog.density = 0.052
-    hemi.color.set(0xa89f8c); hemi.groundColor.set(0x14110c); hemi.intensity = 0.06
-    amb.color.set(0x332f28); amb.intensity = 0.035
+    hemi.color.set(0xa89f8c); hemi.groundColor.set(0x14110c); hemi.intensity = 0.012
+    amb.color.set(0x332f28); amb.intensity = 0.007
     overheadShadow.color.set(0xe6e4d8)
   } else if (name === 'level3') {
     scene.background.set(0x0e0c0a)
     scene.fog.color.set(0x171310); scene.fog.density = 0.055
-    hemi.color.set(0xb0a294); hemi.groundColor.set(0x16120e); hemi.intensity = 0.06
-    amb.color.set(0x37302a); amb.intensity = 0.035
+    hemi.color.set(0xb0a294); hemi.groundColor.set(0x16120e); hemi.intensity = 0.012
+    amb.color.set(0x37302a); amb.intensity = 0.007
     overheadShadow.color.set(0xe8e2d2)
   } else if (name === 'level4') {
     scene.background.set(0x101214)
-    scene.fog.color.set(0x8f968f); scene.fog.density = 0.026
-    hemi.color.set(0xbcc2bc); hemi.groundColor.set(0x2e302c); hemi.intensity = 0.12
-    amb.color.set(0x50534e); amb.intensity = 0.05
+    scene.fog.color.set(0x454b47); scene.fog.density = 0.026
+    hemi.color.set(0xbcc2bc); hemi.groundColor.set(0x2e302c); hemi.intensity = 0.03
+    amb.color.set(0x50534e); amb.intensity = 0.01
     overheadShadow.color.set(0xf2f0e6)
   } else {
-    scene.background.set(0x241d0e)
-    scene.fog.color.set(0x3a2f14); scene.fog.density = 0.05
-    hemi.color.set(0xcfae55); hemi.groundColor.set(0x2a2210); hemi.intensity = 0.07
-    amb.color.set(0x4a3d1c); amb.intensity = 0.025
+    scene.background.set(0x161006)
+    scene.fog.color.set(0x241b0c); scene.fog.density = 0.05
+    hemi.color.set(0xcfae55); hemi.groundColor.set(0x2a2210); hemi.intensity = 0.015
+    amb.color.set(0x4a3d1c); amb.intensity = 0.005
     overheadShadow.color.set(0xffe2ae)
   }
 }
@@ -187,9 +187,9 @@ function activateLevel(name) {
   // tame IBL on standard materials (puddles keep strong reflections)
   world.group.traverse((o) => {
     if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
-      if (o.material.envMapIntensity === undefined || o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.10
+      if (o.material.envMapIntensity === undefined || o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.03
     }
-    if (o.isMesh && o.material && o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = 1.4
+    if (o.isMesh && o.material && o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = 0.5
   })
   applyLevelMood(name)
   const sp = level.spawnWorld
@@ -1259,7 +1259,7 @@ function animate() {
   // It only earns its light when a live fixture is actually overhead —
   // dead stretches stay truly dark (flashlight territory).
   const lit = world.litNear ? world.litNear(playerX, playerZ) : 1
-  overheadShadow.intensity += (9 * lit - overheadShadow.intensity) * Math.min(1, dt * 9)
+  overheadShadow.intensity += (9 * lit * lit - overheadShadow.intensity) * Math.min(1, dt * 9) // quadratic: lit 0.07 (dead stretch) -> 0.04, effectively off; full light unchanged
   const snapX = Math.round(playerX * 2) / 2, snapZ = Math.round(playerZ * 2) / 2
   overheadShadow.position.set(snapX, level.WALL_H - 0.04, snapZ)
   overheadShadow.target.position.set(snapX + Math.sin(controller.yaw) * -0.4, 0, snapZ + Math.cos(controller.yaw) * -0.4)
