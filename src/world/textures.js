@@ -696,9 +696,124 @@ export function makeTextures() {
     })
   })
 
+  // ================= Level 5 — Terror Hotel =================
+  // Mahogany-red walls with gold-ornate damask (Wikidot: "mahogany-red and
+  // gold-ornate wallpaper"), dark walnut wood, white marble, and deep red
+  // and gold carpet — the 1930s hotel's three floor finishes.
+  const hotelWall = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#571c16'; ctx.fillRect(0, 0, S, S) // deep mahogany red
+      // raised vertical panels with a gold bead
+      for (let x = 0; x < S; x += 64) {
+        ctx.fillStyle = 'rgba(0,0,0,0.20)'; ctx.fillRect(x, 0, 4, S)
+        ctx.fillStyle = 'rgba(230,190,110,0.10)'; ctx.fillRect(x + 4, 0, 2, S)
+        ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x + 60, 0, 2, S)
+      }
+      // gold-ornate damask: a diamond lozenge with curls, staggered
+      ctx.strokeStyle = 'rgba(205,166,78,0.5)'; ctx.lineWidth = 2
+      for (let y = 30; y < S; y += 64) for (let x = 32; x < S; x += 64) {
+        const ox = ((y / 64) | 0) % 2 ? 32 : 0
+        ctx.save(); ctx.translate(x + ox, y)
+        ctx.beginPath(); ctx.moveTo(0, -15); ctx.quadraticCurveTo(13, -6, 0, 15); ctx.quadraticCurveTo(-13, -6, 0, -15); ctx.stroke()
+        ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, 7); ctx.stroke()
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, 6); ctx.quadraticCurveTo(s * 10, 12, s * 13, 4); ctx.stroke() }
+        ctx.restore()
+      }
+      // gold cornice + dado rails
+      ctx.fillStyle = 'rgba(214,176,90,0.6)'; ctx.fillRect(0, 6, S, 4); ctx.fillRect(0, S - 46, S, 5)
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 10, S, 2); ctx.fillRect(0, S - 41, S, 2)
+      // a little age: grime in the corners, faint scuffs
+      dampBlotches(ctx, S, 6, 'rgba(18,5,3,1)', 0.3)
+      speckle(ctx, S, 2200, ['#2a0c08', '#7a3a2a', '#c8a050'], 0.04, 0.16)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      for (let x = 0; x < S; x += 64) { ctx.fillStyle = '#666'; ctx.fillRect(x, 0, 4, S) }
+      ctx.fillStyle = '#5a5a5a'; ctx.fillRect(0, 6, S, 4); ctx.fillRect(0, S - 46, S, 5)
+      speckle(ctx, S, 3000, ['#6a6a6a', '#9a9a9a'], 0.15, 0.4)
+    }, { srgb: false, repeat: true })
+  }
+  // dark walnut plank floor
+  const hotelWood = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#3a2416'; ctx.fillRect(0, 0, S, S)
+    const pw = S / 8
+    for (let p = 0; p < 8; p++) {
+      ctx.fillStyle = `rgba(${40 + Math.random() * 22 | 0},${24 + Math.random() * 14 | 0},12,0.5)`
+      ctx.fillRect(p * pw, 0, pw, S)
+      ctx.fillStyle = 'rgba(10,5,2,0.85)'; ctx.fillRect(p * pw, 0, 2, S)
+      for (let i = 0; i < 16; i++) { // grain down each plank
+        ctx.strokeStyle = `rgba(18,9,4,${0.08 + Math.random() * 0.16})`; ctx.lineWidth = 1
+        const x = p * pw + 4 + Math.random() * (pw - 8)
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.bezierCurveTo(x + 3, S * 0.33, x - 3, S * 0.66, x, S); ctx.stroke()
+      }
+    }
+    speckle(ctx, S, 1600, ['#1a0e06', '#5a3a22'], 0.05, 0.2)
+  }, { repeat: true })
+  // white/cream marble with grey veins
+  const hotelMarble = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#e8e2d4'; ctx.fillRect(0, 0, S, S)
+    for (let i = 0; i < 16; i++) { // veins
+      ctx.strokeStyle = `rgba(${120 + Math.random() * 40 | 0},${110 + Math.random() * 34 | 0},${92 + Math.random() * 30 | 0},${0.18 + Math.random() * 0.3})`
+      ctx.lineWidth = 0.6 + Math.random() * 1.8
+      ctx.beginPath(); let x = Math.random() * S, y = Math.random() * S; ctx.moveTo(x, y)
+      for (let k = 0; k < 9; k++) { x += (Math.random() - 0.5) * 90; y += (Math.random() - 0.5) * 90; ctx.lineTo(x, y) }
+      ctx.stroke()
+    }
+    // faint large tile grid
+    ctx.strokeStyle = 'rgba(160,150,130,0.35)'; ctx.lineWidth = 2
+    ctx.strokeRect(0, 0, S, S); ctx.beginPath(); ctx.moveTo(S / 2, 0); ctx.lineTo(S / 2, S); ctx.moveTo(0, S / 2); ctx.lineTo(S, S / 2); ctx.stroke()
+    speckle(ctx, S, 2000, ['#d8d0be', '#f4eee0'], 0.05, 0.18)
+  }, { repeat: true })
+  // deep red and gold carpet (the "exotic red and gold carpets")
+  const hotelCarpet = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#6e1418'; ctx.fillRect(0, 0, S, S)
+      ctx.strokeStyle = 'rgba(200,160,70,0.55)'; ctx.lineWidth = 3
+      for (let y = 32; y < S; y += 96) for (let x = 32; x < S; x += 96) {
+        ctx.save(); ctx.translate(x, y)
+        ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(17, 0); ctx.lineTo(0, 17); ctx.lineTo(-17, 0); ctx.closePath(); ctx.stroke()
+        ctx.beginPath(); ctx.arc(0, 0, 5, 0, 7); ctx.stroke()
+        ctx.restore()
+      }
+      speckle(ctx, S, 18000, ['#5a1014', '#8a2024', '#4a0c10', '#7a2a1a'], 0.2, 0.6, 2)
+      dampBlotches(ctx, S, 6, 'rgba(20,4,4,1)', 0.3)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 16000, ['#5a5a5a', '#b0b0b0'], 0.25, 0.6, 2)
+    }, { srgb: false, repeat: true })
+  }
+  // Boiler Room: soot-stained industrial brick over dark metal
+  const boilerWall = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#2c2a28'; ctx.fillRect(0, 0, S, S)
+      brickRows(ctx, S, '#1c1a18', (x, y, w, h, id) => {
+        const t = brickTone[id]
+        ctx.fillStyle = t < 0.2 ? '#241f1c' : `rgb(${58 + t * 20 | 0},${44 + t * 15 | 0},${36 + t * 12 | 0})`
+        ctx.fillRect(x, y, w, h)
+      })
+      // soot from the top, rust weeping, heavy grime
+      const g = ctx.createLinearGradient(0, 0, 0, S)
+      g.addColorStop(0, 'rgba(8,7,6,0.6)'); g.addColorStop(0.4, 'rgba(8,7,6,0)'); g.addColorStop(1, 'rgba(6,5,4,0.4)')
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+      streaks(ctx, S, 14, 'rgba(10,8,6,1)', 0.8)
+      streaks(ctx, S, 8, 'rgba(120,70,34,1)', 0.6)
+      dampBlotches(ctx, S, 12, 'rgba(10,8,6,1)', 0.5)
+      speckle(ctx, S, 4200, ['#1a1512', '#6a5a4a'], 0.05, 0.25, 2)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      brickRows(ctx, S, '#383838', (x, y, w, h, id) => {
+        const v = 110 + brickTone[id] * 70 | 0
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, y, w, h)
+      })
+      speckle(ctx, S, 5000, ['#555', '#bbb'], 0.15, 0.45, 2)
+    }, { srgb: false, repeat: true })
+  }
+
   return {
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
-    utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks
+    utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,
+    hotelWall, hotelWood, hotelMarble, hotelCarpet, boilerWall
   }
 }

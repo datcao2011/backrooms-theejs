@@ -15,6 +15,7 @@ import { BeamShader } from './shaders/volumetricLight.js'
 import { createComposer } from './postprocessing/composer.js'
 import { getSettings, setSetting, resetSettings, onSettingsChange } from './ui/Settings.js'
 import menuSongUrl from './audio/menu.mp3'
+import level5SongUrl from './audio/level_5_hotel_song.mp3'
 
 // ============================ seed / state ============================
 const params = new URLSearchParams(location.search)
@@ -145,6 +146,13 @@ function applyLevelMood(name) {
     hemi.color.set(0x3a3a34); hemi.groundColor.set(0x0a0a08); hemi.intensity = 0.008
     amb.color.set(0x14140f); amb.intensity = 0.004
     overheadShadow.color.set(0xd8d2c0)
+  } else if (name === 'level5') {
+    // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
+    scene.background.set(0x1a120a)
+    scene.fog.color.set(0x2a1c10); scene.fog.density = 0.03
+    hemi.color.set(0xd8b878); hemi.groundColor.set(0x2a1c10); hemi.intensity = 0.05
+    amb.color.set(0x6a4e28); amb.intensity = 0.03
+    overheadShadow.color.set(0xffe0b0)
   } else {
     scene.background.set(0x161006)
     scene.fog.color.set(0x241b0c); scene.fog.density = 0.05
@@ -183,6 +191,12 @@ const LEVEL_COPY = {
     toast: 'Level 4 — Abandoned Office. Safe, secure, minimal entities. The windows were blacked out for a reason.',
     collapse: 'You surface in a quiet office, chair tipped over, coffee still warm. You do not remember falling out of the elevator.'
   },
+  level5: {
+    objective: 'Cross the hotel to the Boiler Room and take the deep door down. Mind the heat, the steam, and the moths.',
+    objectiveAlt: 'Smooth jazz, mahogany halls, and a ballroom that wants you to stay. The way down is hot.',
+    toast: 'Level 5 — Terror Hotel. An endless 1930s hotel. The jazz plays by itself. Do not press 13.',
+    collapse: 'You come to on a red carpet, a cold glass sweating in your hand, the jazz still playing. You do not remember sitting down.'
+  },
   level154: {
     objective: 'Find a symbol door. Cross the lasers to the pendant and take it. Do not touch the beams.',
     toast: 'Level 154 — The Laser Game. Black corridors, colored bulbs, and a door that wants to play.',
@@ -190,7 +204,7 @@ const LEVEL_COPY = {
   }
 }
 // where each level's exit leads (null: nothing built past it yet)
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: null, level154: 'level1' }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -646,6 +660,13 @@ const TITLE_COPY = {
     obj: 'Find the <b>staff keycard</b> in the Security Office (far north-east). Swipe it at the <b>stairwell door</b> in the south wall. Then go down — and take the Almond Water with you.',
     diffNum: 1, diff: ['Safe.', 'Secure.', 'Minimal Entities.']
   },
+  level5: {
+    h1: 'LEVEL&nbsp;5',
+    sub: '“ T E R R O R &nbsp; H O T E L ”',
+    quote: 'An endless hotel, built in the 1930s and furnished with 1920s antiques. Mahogany halls, gold-ornate wallpaper, and smooth jazz that plays by itself from turntables nobody wound. The doors are numbered. The numbers mean nothing. Something is always just behind you.',
+    obj: 'Cross the <b>Main Hall</b> to the <b>Boiler Room</b> and take the deep door down. Mind the <b>heat</b>, the <b>steam</b>, and the <b>moths</b>. <b>E</b> interacts.',
+    diffNum: 2, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
+  },
   level154: {
     h1: 'LEVEL&nbsp;154',
     sub: '“ T H E &nbsp; L A S E R &nbsp; G A M E ”',
@@ -665,7 +686,7 @@ function setTitleCard(name) {
   document.querySelector('.diffNum').textContent = c.diffNum
   for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl154: 'level154' }
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl154: 'level154' }
 for (const [id, name] of Object.entries(PICKERS)) {
   $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
 }
@@ -808,6 +829,51 @@ function fadeOutMenuSong() {
 const firstGesture = () => { if (game.state === 'title') startMenuSong() }
 addEventListener('pointerdown', firstGesture)
 addEventListener('keydown', firstGesture)
+
+// ----- Level 5 jazz: smooth jazz from the vintage turntables/speakers -----
+// Not the menu song — this plays *inside* Level 5 (the lore's "smooth jazz
+// plays quietly throughout the halls"), looping during gameplay and swelling
+// as you near a turntable. A separate HTMLAudioElement so it never touches the
+// menu track. Fades in on entering Level 5, out on leaving.
+const LEVEL_MUSIC_VOL = 0.5
+const level5Song = new Audio(level5SongUrl)
+level5Song.loop = true
+level5Song.volume = 0
+let jazzOn = false        // is the loop meant to be playing right now?
+let jazzGain = 0          // fade envelope 0..1 (animated)
+let jazzFade = null
+const jazzTargetVol = () => getSettings().volume * LEVEL_MUSIC_VOL
+
+function fadeJazz(to, dur) {
+  if (jazzFade) cancelAnimationFrame(jazzFade)
+  const from = jazzGain, start = performance.now()
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / (dur * 1000))
+    jazzGain = Math.max(0, Math.min(1, from + (to - from) * k))
+    if (k < 1) jazzFade = requestAnimationFrame(step)
+    else jazzFade = null
+  }
+  jazzFade = requestAnimationFrame(step)
+}
+
+// called every frame: start/stop the loop by state, and swell it near speakers
+function syncLevelMusic() {
+  const want = game.state === 'playing' && levelName === 'level5'
+  if (want && !jazzOn) {
+    jazzOn = true
+    if (level5Song.paused) { const p = level5Song.play(); if (p && p.catch) p.catch(() => {}) }
+    fadeJazz(1, 2.0)
+  } else if (!want && jazzOn) {
+    jazzOn = false
+    fadeJazz(0, 1.4)
+    setTimeout(() => { if (!jazzOn) level5Song.pause() }, 1500)
+  }
+  if (jazzOn) {
+    // pervasive jazz, louder beside a turntable (world.jazzProx 0..1)
+    const prox = world && world.jazzProx !== undefined ? world.jazzProx : 0
+    level5Song.volume = Math.max(0, Math.min(1, jazzGain * jazzTargetVol() * (0.55 + 0.45 * prox)))
+  }
+}
 
 onSettingsChange((s, keys) => {
   if (keys.includes('volume')) {
@@ -1141,6 +1207,37 @@ function updateLevel4(dt, prox) {
   else setObjective(LEVEL_COPY.level4.objective)
 }
 
+// ============================ Level 5 rules (Terror Hotel) ============================
+const LEVEL5_EVENTS = {
+  back() { startNoclip('level4', { x: -1, z: 0 }) }, // the stairway up, back to the office
+  steam(ev) { audio.steam(Math.max(0, 1 - ev.dist / 16) ** 1.6, panTo(ev.x, ev.z), ev.dur) },
+  roomEnter(ev) {
+    if (ev.room === 'beverly') {
+      game.told.add('room-beverly')
+      toast('THE BEVERLY ROOM — “The Eternal Ballroom.” A chandelier, a cold glass, and an unfinished game of Mahjong. The jazz is warmest here. Nothing follows you in.', 5200)
+      audio.elevatorDing()
+    } else if (ev.room === 'boiler') {
+      game.told.add('room-boiler')
+      toast('THE BOILER ROOM. Heat, steam, and Almond Water weeping from the pipes. The deep door at the far end is the way down — cross quickly, and do not stand in the steam.', 5600)
+    }
+  },
+  moth() { if (once('moth5', 'Deathmoths. Pale, dust-winged, and they have been watching you since the last corridor. Keep your light on them and they scatter.')) audio.whisper() },
+}
+function updateLevel5(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL5_EVENTS[ev.type]) LEVEL5_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  hurtSanity(fx.sanity * dt)
+  if (fx.steam) { once('steam5', 'Live steam, hissing from the joints. It scalds through anything but distance — time the gaps.'); game.glitchSpike = Math.max(game.glitchSpike, 0.2) }
+  if (fx.heat > 0.45) { stats.staminaDelay = Math.max(stats.staminaDelay, 0.4); once('heat5', 'The heat sits on your chest. The furnaces do not care that you are here.') }
+  if (world.mothNear && once('moths5', 'The moths are thick here. They fray the edges of your mind. Keep your light on them.')) audio.whisper()
+  game.clangTimer -= dt
+  if (game.clangTimer <= 0) { game.clangTimer = 11 + Math.random() * 19; audio.clang() }
+  if (prox > 0.35) setObjective('The deep door breathes heat up from below. This is the way down — Level 6. Keep walking.')
+  else if (game.told.has('room-boiler')) setObjective('Cross the Boiler Room to the deep door on the far (east) wall. Mind the heat and the steam.')
+  else if (game.told.has('room-beverly')) setObjective('The Beverly Room was a detour. The way down is the Boiler Room — follow the heat.')
+  else setObjective(LEVEL_COPY.level5.objective)
+}
+
 // ============================ Level 154 rules (The Laser Game) ============================
 const LEVEL154_EVENTS = {
   enterRoom(ev) {
@@ -1396,6 +1493,7 @@ function animate() {
     } else if (levelName === 'level2') updateLevel2(dt, prox)
     else if (levelName === 'level3') updateLevel3(dt, prox)
     else if (levelName === 'level4') updateLevel4(dt, prox)
+    else if (levelName === 'level5') updateLevel5(dt, prox)
     else if (levelName === 'level154') updateLevel154(dt, prox)
     else {
       if (prox > 0.5 && !game.exitHinted) {
@@ -1469,6 +1567,7 @@ function animate() {
     playerY: controller.pos.y, playerTop: controller.pos.y + controller.eyeHeight,
     viewH: innerHeight * renderer.getPixelRatio()
   } : undefined)
+  syncLevelMusic() // Level 5 jazz: loop during gameplay, swell near the turntables
 
   // periodic info: nearest fixture (hum/sanity), flicker distance
   game.infoTimer -= dt

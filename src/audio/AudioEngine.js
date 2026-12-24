@@ -46,7 +46,10 @@ export class AudioEngine {
       level1: { hum: 0.014, drone: 44, rumble: 0.05, whirr: 0 },
       level2: { hum: 0.011, drone: 38, rumble: 0.085, whirr: 0.02 },
       level3: { hum: 0.009, drone: 36, rumble: 0.065, whirr: 0.034 },
-      level4: { hum: 0.016, drone: 50, rumble: 0.02, whirr: 0.012 }
+      level4: { hum: 0.016, drone: 50, rumble: 0.02, whirr: 0.012 },
+      // the hotel: buzzing electric lamps, a low warm room-tone, and the
+      // boiler-room machinery breathing somewhere below the jazz
+      level5: { hum: 0.02, drone: 48, rumble: 0.03, whirr: 0.016 }
     }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
     this.humBase = mood.hum
     this.whirrBase = mood.whirr
