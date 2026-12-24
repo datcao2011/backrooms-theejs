@@ -586,6 +586,17 @@ export class AudioEngine {
     this.doorOpen(true)
   }
 
+  deskBell() { // a brass call bell on the reception desk: one bright strike
+    if (!this.enabled) return
+    const ctx = this.ctx, t = ctx.currentTime
+    for (const [fr, v, d] of [[1980, 0.10, 1.4], [3050, 0.045, 0.8], [1420, 0.03, 0.5]]) {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fr
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + d)
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + 0.05)
+    }
+  }
+
   firesalt() { // cold orange fire, briefly
     if (!this.enabled) return
     for (let i = 0; i < 10; i++) this.burst({ rate: 1.9, type: 'highpass', f0: 2400, f1: 3600, q: 1, v: 0.05 + Math.random() * 0.05, at: Math.random() * 0.7, dur: 0.05, attack: 0.004 })
