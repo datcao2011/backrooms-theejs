@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%20154-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%2069%20%2B%20154-8ea6ff)
 
 ---
 
@@ -263,6 +263,57 @@ down is hot.
 Level 5 is reached from **Level 4** (descend the staff stairwell) and is
 also selectable from the title screen for a direct run.
 
+### LEVEL 69 — “The Road Trip of Affliction” · Survival Difficulty Unknown
+
+- Unsafe. Unsecure. Unknown Entity Count.
+
+A deserted interstate, dead straight, pinned between two concrete walls and
+drowned in **fog thick enough to swallow the far lane**. There is no traffic,
+no skyline and no moon: the only light on the road is what you carried in with
+you, plus the **hazard blinkers of the cars nobody came back for**. You come to
+standing in the open driver's door of one of them, with no memory of parking it.
+
+- **You wake in a car.** The road is not the danger — the road is empty. The
+  danger is the gap between one car and the next. **The fog will not come near
+  a car**: every abandoned car casts a bubble of safety a few metres across,
+  and the fog (and everything in it) stops at the edge. Walk the road car to
+  car, following the hazard lights, and get to the service tunnel at the far
+  end. Nine cars stand between you and it.
+- **The Beings From Above.** Invisible, unkillable, and uninterested in
+  introductions: **spider-and-crab legs** that come down out of the dark above
+  the road the moment you are between cars. Stand out in the open too long and
+  they take you — you wake behind a wheel again, sanity shredded, exactly where
+  you last stood by a car. It is not a death. It is a **soft reset**, and it
+  will happen again.
+- **The Whispers.** Intrusive, negative, and they arrive for everyone in the
+  area at once: your own voice from the back seat, other people's memories,
+  and running commentary on how long the car will keep you. They fray your
+  sanity steadily the whole time you are out of a bubble.
+- **The Fragment of Destivinatia (Object 69).** Every car carries one, slotted
+  into a hidden compartment under the seat: a triangular sliver of glass that
+  is cold in every weather. It is what repels the fog, and it only works in its
+  slot — **feel under the seat of the car you wake in** and you will find yours.
+  Leave it there. Take it out and your bubble goes out with it.
+- **Wretches and Smilers** are out there too, rarely, drawn to a car that has
+  been parked too long. Still water on the asphalt, burnt-out coach and box
+  truck in the lanes, sodium lamps that have almost finished dying — the rest
+  of the road is scenery and silence.
+- **The way out:** watch the east wall. At the far end, **a service tunnel is
+  cut straight through it, perpendicular to the road** — easy to spot if you
+  are watching the walls and impossible to see from the middle. Walk in: the
+  fog gives up, and the **roof lights come on one at a time**, for you. That
+  is **Level 11** — seventeen hours of one-lane tunnel further on. **Coming
+  soon.**
+
+Level 69 is entered from **Level 3**, canonically: very rarely, at the end of a
+dead hall, there is an **unmarked door** — no number, no sign, painted the same
+grey as everything else — standing open on a small **octagonal room** of bare
+concrete that is empty except for **one small car of no recognisable brand**, a
+car that could not have fitted through that door. Get in **[E]**. You pass out
+within minutes, and seven seconds later the car and everyone in it are gone
+from Level 3 without a trace. It is also selectable from the title screen for
+a direct run.
+
 ### LEVEL 154 — “The Laser Game” · Survival Difficulty 5
 
 - Unsafe. Unsecure. Low Entity Count.
@@ -418,6 +469,8 @@ src/
       buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
       level5.js               Level 5 gen: hotel corridor maze + Beverly Room + Boiler Room, guest doors, speakers, moth nests
       buildLevel5.js          Level 5 meshes: mahogany halls, ballroom chandelier + Mahjong, boiler machinery, steam, deathmoths, jazz
+      level69.js              Level 69 gen: the highway, nine abandoned cars, lamp standards, the service tunnel
+      buildLevel69.js         Level 69 meshes: road/walls/cars in the fog, hazard lights, the Beings From Above, tunnel
       level154.js             Level 154 gen: black corridor maze + five symbol-doored laser rooms
       buildLevel154.js        Level 154 meshes: stone halls, colored bulbs, laser rooms + the Laser Game logic
     entities/
@@ -452,5 +505,5 @@ Lore adapted from the [Backrooms Wikidot](https://backrooms-wiki.wikidot.com/)
 — “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned
 Utility Halls”, “The Manila Room”, “Entity 5 — Clumps”, “Object 1 — Almond
 Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Level 5 — Terror Hotel”, “Entity 8 —
-Hounds”, “Entity 4 — Deathmoths”, “Level 154 — The Laser Game” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
+Hounds”, “Entity 4 — Deathmoths”, “Level 69 — The Road Trip of Affliction”, “Object 69 — The Fragment of Destivinatia”, “Level 154 — The Laser Game” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
 photograph (Bob Mazza, CC0). Fan-made prototype; not affiliated with the wiki.

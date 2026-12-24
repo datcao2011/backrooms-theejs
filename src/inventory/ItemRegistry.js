@@ -584,6 +584,34 @@ ROOM 5 — ARRIVED TOMORROW — DEPARTED: —
 
 The next line is blank and waiting. The pen is still warm.`
   },
+  'l69-fragment': {
+    title: 'OBJECT 69 — THE FRAGMENT OF DESTIVINATIA · hidden compartment, under the seat',
+    body: `The compartment is where nobody thinks to look: bottom centre of the car, under the seat, under the carpet, a slot cut to one shape and no other.
+
+The shape is a triangle of glass that is not glass. Cold, always, even after a day in a car with the heater going. Look through it and the fog looks back at something it does not want to argue with.
+
+Every car out here has one. That is the whole reason the fog stops a few metres short of a bumper, and the whole reason the things above the fog do not come down over a parked car.
+
+Take it out of its slot and the car becomes a box of metal that smells of old vinyl. The bubble is in the slot, not in the car. Put it back and the fog steps away again, sulking.
+
+Useless anywhere else. In here it is the only furniture that matters.`
+  },
+  'l69-driver': {
+    title: 'A DRIVER\'S NOTE — glovebox, Level 69',
+    body: `Written on the back of a service-station receipt, in biro, in a hand that gets worse towards the bottom.
+
+DAY 1 — Woke up in the driver's seat with the door hanging open and my hands still on the wheel. No keys in the ignition. Engine starts anyway. Fuel gauge is a blank plate. Do not look for a fuel tank; there is not one, and the hole where it should be is not a hole.
+
+DAY 2 — Walked out to look at the walls. Stay in the car. Say it out loud because the first time you will not believe it: STAY IN THE CAR. There are legs. Not a body, not a face, just legs, coming down out of the dark like a spider lowering itself onto a leaf. They got around my shoulders before I could turn. I woke up behind the wheel. I do not remember the drive back.
+
+DAY 3 — The hazards still blink. Same rhythm as yesterday. I have started steering by them, car to car, like a man following streetlights home.
+
+DAY 4 — Found the tunnel. It is cut into the east wall, straight off the side of the road, roof lights coming on as you walk in, one at a time, like someone is showing you the way. Took the car in. Fog gave up about a mile in.
+
+DAY 17 (I think) — Still in the tunnel. Still walking. The car died about six hours in. There was nothing wrong with it. It just stopped, the way a machine stops when it has done its job.
+
+If you are reading this you are already out of the car. Get back in. Then follow the green.`
+  },
   'l4-late': {
     title: '— plant label, security office —',
     body: `The screens in here loop four cameras: the lobby, the corridor, the south doors, and this office.

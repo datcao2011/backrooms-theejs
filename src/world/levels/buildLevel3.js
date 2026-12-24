@@ -1416,6 +1416,76 @@ export function buildLevel3(level, tex) {
     group.add(puds)
   }
 
+  // ---------- the unmarked door: a dead end, an octagonal room, one car ----------
+  // Level 69's own entrance, exactly as its page tells it: an unmarked door in
+  // a dead hall, a small octagonal room, and one small car of no recognisable
+  // brand that could not have fitted through that door. Get in, and the car is
+  // gone from Level 3 seven seconds after you pass out in it.
+  if (level.carRoom) {
+    const cr = level.carRoom
+    const d = cr.door
+    const c = cr.centre
+    const car = cr.car
+    const half = CELL / 2 - 0.14
+    // the doorway is cut into bare concrete, not brick: the first thing wrong here
+    const octaMat = track(new THREE.MeshStandardMaterial({
+      map: tex.highwayWall.map, bumpMap: tex.highwayWall.bump, bumpScale: 0.4,
+      color: 0x9d9a90, roughness: 0.96, metalness: 0.02
+    }), 'mat')
+    buildDoorway(d, { leaf: 'open', tint: 0x878c8a, mat: octaMat })
+    addUse({ kind: 'carDoor', prompt: 'The <b>unmarked door</b>, standing open' }, d, 1.5, 2.42, 1.21)
+    // four faces and four chamfers of the same concrete the highway is made of
+    kit.at(c.x, c.z, 0, 1)
+    for (const s of [-1, 1]) {
+      kit.box('concreteBase', 0x9d9a90, half * 2, WALL_H, 0.05, 0, WALL_H / 2, s * (half - 0.03))
+      kit.box('concreteBase', 0x9d9a90, 0.05, WALL_H, half * 2, s * (half - 0.03), WALL_H / 2, 0)
+      for (const t of [-1, 1]) {
+        kit.box('concreteBase', 0x9d9a90, 1.62, WALL_H, 0.05,
+          s * (half - 0.36), WALL_H / 2, t * (half - 0.36), 0, Math.atan2(-s, -t), 0)
+        // keep the player out of the cut corners
+        const x0 = c.x + (s > 0 ? half - 0.92 : -half), x1 = c.x + (s > 0 ? half : -half + 0.92)
+        const z0 = c.z + (t > 0 ? half - 0.92 : -half), z1 = c.z + (t > 0 ? half : -half + 0.92)
+        colliders.push({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1) })
+      }
+    }
+    // one bare bulb, still burning, and the flex it hangs from
+    kit.cyl('matte', 0x24211d, 0.012, 0.3, 'y', 0, WALL_H - 0.17, 0, 6)
+    kit.cyl('glow', 0xfff0cd, 0.062, 0.11, 'y', 0, WALL_H - 0.4, 0, 8)
+    kit.box('matte', 0x1e1c19, 0.2, 0.09, 0.2, 0, WALL_H - 0.045, 0)
+    const bulbLight = new THREE.PointLight(0xffeccb, 7.5, 6.5, 2)
+    bulbLight.position.set(c.x, WALL_H - 0.5, c.z)
+    group.add(bulbLight)
+    fixtures.push({ x: c.x, z: c.z, state: 'on', value: 1, seed: rng() * 10 })
+
+    // the car: brandless, beige, parked broadside to the door
+    const CL = car.len, CW = car.wid
+    const paintCol = 0x8d8a7c
+    kit.at(car.x, car.z, cr.tangent.x, cr.tangent.z)
+    kit.box('paint', paintCol, CW, 0.4, CL, 0, 0.62, 0)                        // body
+    kit.box('paint', paintCol, CW * 0.99, 0.2, CL * 0.97, 0, 0.4, 0)          // rocker
+    kit.box('paint', paintCol, CW * 0.97, 0.26, CL * 0.94, 0, 0.92, 0)        // shoulder
+    kit.box('goo', 0x08090b, CW * 0.82, 0.48, CL * 0.44, 0, 1.14, -0.12)      // glasshouse
+    kit.box('paint', paintCol, CW * 0.78, 0.08, CL * 0.42, 0, 1.4, -0.12)     // roof
+    kit.box('matte', 0x191a1b, CW * 0.7, 0.1, CL * 0.34, 0, 0.98, -0.12)      // dash shadow
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      kit.cyl('matte', 0x121213, 0.3, 0.2, 'x', sx * (CW / 2 - 0.04), 0.3, sz * CL * 0.31, 10)
+      kit.box('matte', 0x1c1d1e, 0.34, 0.9, 0.34, sx * (CW / 2 - 0.14), 0.52, sz * CL * 0.31) // arch
+    }
+    for (const s of [-1, 1]) {
+      kit.box('glow', 0xf4e9c8, 0.3, 0.13, 0.06, s * (CW / 2 - 0.32), 0.8, CL / 2 - 0.02) // headlight
+      kit.box('glow', 0x7a1410, 0.26, 0.12, 0.06, s * (CW / 2 - 0.3), 0.8, -CL / 2 + 0.02) // tail light
+      kit.box('paint', 0xb9b5a6, CW * 0.9, 0.1, 0.12, 0, 0.48, s * (CL / 2 - 0.03))       // bumper
+      kit.box('paperM', 0xd8d4c4, 0.34, 0.11, 0.02, 0, 0.62, s * (CL / 2 + 0.02))         // blank plate
+      kit.box('matte', 0x2a2b2c, 0.09, 0.09, 0.14, s * (CW / 2 + 0.06), 1.02, -CL * 0.1)  // mirror
+    }
+    // it has been parked here a while: oil under it, dust on the roof
+    kit.box('goo', 0x000000, 1.5, 0.02, 1.1, 0, 0.012, 0.18, 0, 0.5, 0)
+    kit.box('matte', 0x6a6355, CW * 0.7, 0.004, CL * 0.36, 0, 1.443, -0.12)
+    // and the way in
+    const ux = car.x + d.nx * 1.02, uz = car.z + d.nz * 1.02
+    addUse({ kind: 'car', prompt: 'Get in the <b>car</b>' }, { x: ux, z: uz, nx: -d.nx, nz: -d.nz }, 2.7, 1.7, 0.8, 1.5)
+  }
+
   // flush the kit: thousands of parts become a few sectioned meshes
   kit.flush(group, materials, track)
   let wheelInst = null
@@ -1922,6 +1992,8 @@ export function buildLevel3(level, tex) {
   // ---------- interaction: the power chain ----------
   function interact(rec) {
     if (rec.kind === 'back') { events.push({ type: 'back' }); return }
+    if (rec.kind === 'carDoor') { events.push({ type: 'carDoor' }); return }
+    if (rec.kind === 'car') { events.push({ type: 'toLevel69' }); return }
     if (rec.kind === 'valve') {
       if (state.valveOpen) return
       state.valveOpen = true; valveSpinVel = 8

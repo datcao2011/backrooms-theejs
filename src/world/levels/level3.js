@@ -316,11 +316,57 @@ export function generateLevel3(seed) {
   const bg = roomOf('basegamma')
   const baseGammaCenter = cellCenter((bg.x0 + bg.x1) >> 1, (bg.z0 + bg.z1) >> 1)
 
+  // ---------- the unmarked door: Level 69's entrance ----------
+  // Straight out of Level 69's own page, and out of Level 3's: every so often a
+  // door nobody painted or numbered shows up at the end of a dead hall. Behind
+  // it is a small octagonal room, empty except for one small car of no
+  // recognisable brand — a car that could not have fitted through the door.
+  // Get in, and seven seconds after everyone inside passes out, the car and its
+  // occupants are gone from Level 3 without a trace.
+  const carRoom = (() => {
+    const vistaCells = vistas.map((v) => v.cell)
+    const cands = reachableCells.filter((c) => {
+      if (roomTypeAtCell(c.x, c.z) || inHotspot(c.x, c.z)) return false
+      if (c.x <= 0 || c.z <= 0 || c.x >= W - 1 || c.z >= H - 1) return false // perimeter is taken
+      if (neighborsOpen(c.x, c.z).length !== 1) return false                  // a true dead end
+      if (dist[idx(c.x, c.z)] < 14) return false                              // deep in the station
+      if (vistaCells.some((v) => Math.abs(v.x - c.x) + Math.abs(v.z - c.z) < 5)) return false
+      for (const [dx, dz] of dirs) if (roomTypeAtCell(c.x + dx, c.z + dz)) return false
+      const n = neighborsOpen(c.x, c.z)[0]
+      const key = n.x !== c.x ? `v:${Math.max(n.x, c.x)},${c.z}` : `h:${c.x},${Math.max(n.z, c.z)}`
+      if (crawlKeys.has(key)) return false
+      const cc = cellCenter(c.x, c.z)
+      if (Math.hypot(cc.x - baseGammaCenter.x, cc.z - baseGammaCenter.z) < CELL * 6) return false
+      return true
+    }).sort((a, b) => dist[idx(b.x, b.z)] - dist[idx(a.x, a.z)])
+    const cell = cands[0] || reachableCells.find((c) =>
+      !roomTypeAtCell(c.x, c.z) && c.x > 0 && c.z > 0 && c.x < W - 1 && c.z < H - 1 &&
+      neighborsOpen(c.x, c.z).length === 1) || null
+    if (!cell) return null
+    const n = neighborsOpen(cell.x, cell.z)[0]
+    // the door stands in the cell's one opening; (nx, nz) points OUT of the room
+    const door = n.x > cell.x ? { axis: 'v', i: cell.x + 1, j: cell.z, x: (cell.x + 1) * CELL, z: (cell.z + 0.5) * CELL, nx: 1, nz: 0 }
+      : n.x < cell.x ? { axis: 'v', i: cell.x, j: cell.z, x: cell.x * CELL, z: (cell.z + 0.5) * CELL, nx: -1, nz: 0 }
+        : n.z > cell.z ? { axis: 'h', i: cell.x, j: cell.z + 1, x: (cell.x + 0.5) * CELL, z: (cell.z + 1) * CELL, nx: 0, nz: 1 }
+          : { axis: 'h', i: cell.x, j: cell.z, x: (cell.x + 0.5) * CELL, z: cell.z * CELL, nx: 0, nz: -1 }
+    const centre = cellCenter(cell.x, cell.z)
+    // the car is parked broadside to the door, pushed to the back of the room:
+    // its length runs along the door's tangent, its flank faces whoever walks in
+    const tx = -door.nz, tz = door.nx
+    const car = {
+      x: centre.x - door.nx * 0.62,
+      z: centre.z - door.nz * 0.62,
+      rot: Math.atan2(tx, tz),
+      len: 3.5, wid: 1.62, hgt: 1.42
+    }
+    return { cell, centre, door, car, tangent: { x: tx, z: tz } }
+  })()
+
   return {
     W, H, CELL, WALL_H, rng, vWall, hWall, spawn, spawnWorld,
     rooms, roomTypeAtCell, classifyV, classifyH,
     hotspots: HOTSPOTS, inHotspot, crawls, crawlKeys, vistas,
-    sludgePools, steamVents, breakerPanel, valve, exit, backDoor,
+    sludgePools, steamVents, breakerPanel, valve, exit, backDoor, carRoom,
     dist, reachableCells, junctions, neighborsOpen, cellCenter, baseGammaCenter
   }
 }

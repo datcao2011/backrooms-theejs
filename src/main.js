@@ -146,6 +146,14 @@ function applyLevelMood(name) {
     hemi.color.set(0x3a3a34); hemi.groundColor.set(0x0a0a08); hemi.intensity = 0.008
     amb.color.set(0x14140f); amb.intensity = 0.004
     overheadShadow.color.set(0xd8d2c0)
+  } else if (name === 'level69') {
+    // an interstate in fog: a cold grey wash with no ambient worth the name,
+    // and fog thick enough that the far lane is only a rumour
+    scene.background.set(0x0a0d10)
+    scene.fog.color.set(0x2b3136); scene.fog.density = 0.055
+    hemi.color.set(0x93a5b2); hemi.groundColor.set(0x0c0f11); hemi.intensity = 0.018
+    amb.color.set(0x28323a); amb.intensity = 0.006
+    overheadShadow.color.set(0xcfdbe4)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -197,6 +205,12 @@ const LEVEL_COPY = {
     toast: 'Level 5 — Terror Hotel. An endless 1930s hotel. The jazz plays by itself. Do not press 13.',
     collapse: 'You come to on a red carpet, a cold glass sweating in your hand, the jazz still playing. You do not remember sitting down.'
   },
+  level69: {
+    objective: 'Stay close to the parked cars. Walk the road car to car, and follow the hazard lights to the service tunnel.',
+    objectiveAlt: 'The fog will not come near a car. You will not last long away from one.',
+    toast: 'Level 69 — The Road Trip of Affliction. You come to in the open door of a car you do not remember parking. Do not leave it for long.',
+    collapse: 'You come to in the driver\'s seat, engine off, hands on the wheel. The fog outside has not moved an inch.'
+  },
   level154: {
     objective: 'Find a symbol door. Cross the lasers to the pendant and take it. Do not touch the beams.',
     toast: 'Level 154 — The Laser Game. Black corridors, colored bulbs, and a door that wants to play.',
@@ -204,7 +218,9 @@ const LEVEL_COPY = {
   }
 }
 // where each level's exit leads (null: nothing built past it yet)
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level154: 'level1' }
+// Level 69 is a side level: it hangs off the unmarked door in Level 3, so
+// Level 3's own way on is still the elevator, and the road ends in nothing yet.
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level69: null, level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -667,6 +683,13 @@ const TITLE_COPY = {
     obj: 'Cross the <b>Main Hall</b> to the <b>Boiler Room</b> and take the deep door down. Mind the <b>heat</b>, the <b>steam</b>, and the <b>moths</b>. <b>E</b> interacts.',
     diffNum: 2, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
   },
+  level69: {
+    h1: 'LEVEL&nbsp;69',
+    sub: '“ T H E &nbsp; R O A D &nbsp; T R I P &nbsp; O F &nbsp; A F F L I C T I O N ”',
+    quote: 'A deserted interstate pinned between two concrete walls, fog so thick it has a taste, and no light on the road except the one you brought. You come to behind the wheel of a car you do not remember parking. The fog will not come near a car. The things that live above the fog are not so particular, and they have all the time in the world.',
+    obj: 'Stay near the <b>parked cars</b>. Walk the road car to car, following the <b>hazard lights</b>, to the <b>service tunnel</b> in the east wall. Away from a car, the <b>Beings From Above</b> come down. <b>E</b> interacts.',
+    diffNum: '?', diff: ['Unsafe.', 'Unsecure.', 'Unknown Entity Count.']
+  },
   level154: {
     h1: 'LEVEL&nbsp;154',
     sub: '“ T H E &nbsp; L A S E R &nbsp; G A M E ”',
@@ -686,7 +709,7 @@ function setTitleCard(name) {
   document.querySelector('.diffNum').textContent = c.diffNum
   for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl154: 'level154' }
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl69: 'level69', pickLvl154: 'level154' }
 for (const [id, name] of Object.entries(PICKERS)) {
   $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
 }
@@ -907,9 +930,22 @@ function startNoclip(target = NEXT_LEVEL[levelName], push = world.exitPush) {
   if (document.pointerLockElement) document.exitPointerLock()
   $('interactPrompt').classList.add('hidden')
 }
-// end of the built levels (currently: past Level 2's powered door)
+// end of the built levels: what is past the exit of the level you just
+// finished, for the COMING SOON overlay (one entry per level that can end)
+const SOON_COPY = {
+  level5: {
+    kicker: 'THE DEEP DOOR OPENS ON HEAT. THE STEPS BELOW IT ARE STILL POURING.',
+    sub: 'Level 6 — past the Boiler Room’s deep door, down the hot stairs — is under construction'
+  },
+  level69: {
+    kicker: 'THE TUNNEL SWALLOWS THE HEADLIGHTS. SEVENTEEN HOURS OF IT. THE ROOF LIGHTS COME ON ONE AT A TIME.',
+    sub: 'Level 11 — at the end of the service tunnel, where the fog finally gives out — is under construction'
+  }
+}
 function showComingSoon() {
   game.state = 'soon'
+  const sc = SOON_COPY[levelName]
+  if (sc) { $('soonKicker').textContent = sc.kicker; $('soonSub').textContent = sc.sub }
   const mm = String(Math.floor(game.levelRunTime / 60)).padStart(2, '0')
   const ss = String(Math.floor(game.levelRunTime % 60)).padStart(2, '0')
   $('runStats').innerHTML = [
@@ -1061,6 +1097,16 @@ const LEVEL3_EVENTS = {
     game.glitchSpike = Math.max(game.glitchSpike, 0.5)
     game.holdToast = elapsed + 5
     toast('MAIN POWER. Every lamp in the south halls strikes at once — and everything that was listening just heard it. The elevator is awake. MOVE.', 5400)
+  },
+  toLevel69() {
+    // the unmarked door: get in the car, and exactly seven seconds later the
+    // car and everyone in it are gone from Level 3 without a trace
+    toast('You pull the door to and the vinyl gives off a smell of hot dust. The dizziness arrives in one slow wave —', 2400)
+    startNoclip('level69', { x: 0, z: 0 })
+  },
+  carDoor() {
+    audio.doorRattle()
+    toast('An unmarked steel door, painted the same grey as everything else, in a dead end you have already walked past twice. Behind it: an octagonal room, and a car that could not have fitted through this door.', 5400)
   },
   elevatorPower(ev) { if (ev.dist < 45) audio.elevatorDing() },
   elevatorCall(ev) { if (ev.dist < 30) audio.elevatorDing() },
@@ -1249,6 +1295,66 @@ function updateLevel5(dt, prox) {
   else if (game.told.has('room-boiler')) setObjective('Cross the Boiler Room to the deep door on the far (east) wall. Mind the heat and the steam.')
   else if (game.told.has('room-beverly')) setObjective('The Beverly Room was a detour. The way down is the Boiler Room — follow the heat.')
   else setObjective(LEVEL_COPY.level5.objective)
+}
+
+// ============================ Level 69 rules ============================
+// The road is safe where a car is. Between the cars the fog eats at you, the
+// Whispers go to work, and past a certain exposure the Beings From Above come
+// down and carry you back to a seat. The level reports all of that; the cost,
+// the words and the sound are decided here.
+const L69_WHISPERS = [
+  '“you left the door open” — it is your own voice, from the back seat',
+  '“nobody is coming back for this car”',
+  '“you are already on the road. you just have not noticed which one.”',
+  '“it has counted you. it is very patient and it is above you.”',
+  '“keep moving. keep moving. keep moving.”',
+  '“the rules say the car is safe. the rules did not say for how long.”',
+  '“there are legs in the fog. they are not walking.”'
+]
+const LEVEL69_EVENTS = {
+  exposed() { audio.whisper(); setObjective('Get back to a car. Any car. The things up there come down where the fog is.') },
+  backInCar(ev) {
+    if (once('l69back' + ev.i, 'Back at a car. The fog keeps its distance — as long as you are this close to it.', 3400)) audio.click()
+  },
+  checkpoint(ev) {
+    if (once('l69cp' + ev.i, `CAR ${ev.i} OF ${ev.total}. Its hazard lights blink for nobody in particular. You can breathe here.`, 3800)) audio.click()
+  },
+  aboveStir() {
+    audio.scratch()
+    game.glitchSpike = Math.max(game.glitchSpike, 0.45)
+    once('l69stir', 'Cold, slick joints unfolding somewhere above the road. Do not look up. MOVE.')
+  },
+  whisper() { audio.whisper(); toast(L69_WHISPERS[(Math.random() * L69_WHISPERS.length) | 0], 4200) },
+  grabbed(ev) {
+    // the point of the level: it puts you back in a seat rather than killing you
+    controller.pos.x = ev.x
+    controller.pos.z = ev.z
+    controller.yaw = ev.yaw
+    controller.pitch = 0
+    stats.sanity = Math.max(0, stats.sanity - 16)
+    game.glitchSpike = Math.max(game.glitchSpike, 1.1)
+    audio.sting()
+    toast('Something closes around your middle and lifts — and then you are behind a wheel again, heart slamming, the fog exactly where you left it.', 5800)
+  },
+  fragment() {
+    audio.pickup()
+    game.notesRead.add('l69-fragment')
+    toast('A glassy triangle, cold as a window in winter, slotted into a hidden compartment under the seat. Take it out and the fog would come for the car. You leave it exactly where it is.', 6200)
+  },
+  fragmentTaken() { toast('You leave the Fragment Of Destivinatia in its slot. The car keeps its bubble.', 3400) },
+  exit() { }
+}
+function updateLevel69(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL69_EVENTS[ev.type]) LEVEL69_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  hurtSanity(fx.sanity * dt)
+  if (fx.slow < 1) stats.staminaDelay = Math.max(stats.staminaDelay, 0.35)
+  game.clangTimer -= dt
+  if (game.clangTimer <= 0) { game.clangTimer = 17 + Math.random() * 24; audio.clang() }
+  const st = world.near
+  if (prox > 0.3) setObjective('The service tunnel. Its roof lights are coming on one at a time, for you. This is the way off the road — Level 11. Keep walking.')
+  else if (st && st.exposed) setObjective('Get back to a car. Any car. The Beings From Above come down where the fog is.')
+  else setObjective(`Follow the hazard lights. Car ${Math.max(1, (st ? st.cpCar : 0) + 1)} of ${world.cars.length} — the service tunnel is in the east wall at the far end.`)
 }
 
 // ============================ Level 154 rules (The Laser Game) ============================
@@ -1441,6 +1547,7 @@ function animate() {
       if (levelName === 'level2') toast('EL3A — OFFICE SPACE. Warm light, a kettle, a map. Nothing follows you in here.', 4600)
       else if (levelName === 'level3') toast('BASE GAMMA. Warm light, a kettle, a working television — showing static. Nothing follows you in here. Mind the finger prick on your way out.', 5200)
       else if (levelName === 'level4') toast('BASE OMEGA — M.E.G. headquarters. Bunks, lanterns, guards at the elevator. Stock up here: the Almond Water only gets rarer from here down.', 5400)
+      else if (levelName === 'level69') toast('A CAR. The fog pulls back a few metres and stays there, sulking. Inside this bubble nothing comes down out of the dark. Do not wander far.', 5600)
       else {
         setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
         audio.whisper()
@@ -1507,6 +1614,7 @@ function animate() {
     else if (levelName === 'level3') updateLevel3(dt, prox)
     else if (levelName === 'level4') updateLevel4(dt, prox)
     else if (levelName === 'level5') updateLevel5(dt, prox)
+    else if (levelName === 'level69') updateLevel69(dt, prox)
     else if (levelName === 'level154') updateLevel154(dt, prox)
     else {
       if (prox > 0.5 && !game.exitHinted) {
