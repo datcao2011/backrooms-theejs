@@ -562,6 +562,28 @@ Stairs go down. Level 5 is a hotel that thinks it is a hotel. Mind the staff. Mi
 
 Action points: none. The meeting adjourned itself at 4:47, as usual, when the room emptied of everyone who had been sitting in it.`
   },
+  'l5-register': {
+    title: 'THE GUEST REGISTER — reception desk, Level 5',
+    body: `The register is open at today's page. The handwriting is beautiful, copperplate, and it does not vary once — the same pen, the same ink, the same small loop on every g.
+
+Names, room numbers, dates of arrival. There is no column for departure. Somebody has drawn one in, by hand, in pencil, and left it empty down the whole page.
+
+Three entries matter:
+
+ROOM 412 — ARRIVED 14th — DEPARTED: —
+ROOM 76 — ARRIVED 14th — DEPARTED: —
+ROOM — (the number has been gone over so many times the paper has worn through)
+
+At the bottom, in a different hand, too hard, almost through the page:
+
+"The rooms are all made up. All of them. I have checked every corridor twice and there is no housekeeping cart, no linen closet, no one to make them. Do not sleep in a bed that has been turned down for you. Do not drink the water that has been poured. Ring the bell if you need anything. Nobody will come, and that is the only honest thing in this hotel."
+
+Under that, in fresh ink, dated tomorrow:
+
+ROOM 5 — ARRIVED TOMORROW — DEPARTED: —
+
+The next line is blank and waiting. The pen is still warm.`
+  },
   'l4-late': {
     title: '— plant label, security office —',
     body: `The screens in here loop four cameras: the lobby, the corridor, the south doors, and this office.

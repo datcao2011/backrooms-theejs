@@ -9,18 +9,39 @@
 // Boiler Room (toward Level 6).
 //
 // This module lays out the corridor maze plus the two sealed rooms (Beverly,
-// Boiler), their doors, the guest doors with gold placards, the jazz speakers,
-// the deathmoth nests, the paintings, the lamps, and the exit / stair-up.
+// Boiler), their doors, and the dressing of the Main Hall:
+//   • guest rooms — the dead-end corridor cells become real, enterable hotel
+//     rooms (the cell's single open side is the doorway),
+//   • the reception desk wall in the arrival lobby,
+//   • the decorative (locked) corridor doors, the brass elevator fronts,
+//     the turntables, the wall sconces / ceiling pendants, the paintings and
+//     the corridor furniture,
+//   • the deathmoth nests and the exit / stair-up anchors.
+//
+// Placement convention for anything mounted on a wall: the anchor point sits
+// ON the wall surface (line ± 0.14, wall thickness 0.28) and (nx,nz) is the
+// unit normal pointing into the room/corridor you see it from. The builder
+// puts the visible front at `point + n·offset`, facing n.
 
 import { mulberry32 } from './level0.js'
 
 export const CELL = 4.2
 export const WALL_H = 3.6
 
+const HALF_T = 0.14 // half the wall thickness
+
 // The two sealed areas of the hotel floor (rects in cells, inclusive).
 const ROOM_DEFS = [
   { type: 'beverly', x0: 10, z0: 2, x1: 18, z1: 7 },  // the Eternal Ballroom, north-central
   { type: 'boiler', x0: 18, z0: 19, x1: 26, z1: 26 }  // the Boiler Room, south-east
+]
+
+// Corridor furniture. `r` is the footprint that must stay clear around it.
+const PROP_PLAN = [
+  ['bookshelf', 12, 1.00], ['sofa', 8, 1.35], ['console', 10, 1.00],
+  ['plant', 16, 0.60], ['luggage', 10, 0.65], ['clock', 8, 0.55],
+  ['sideboard', 8, 1.20], ['armchair', 10, 0.75], ['umbrella', 4, 0.45],
+  ['hatrack', 4, 0.50]
 ]
 
 export function generateLevel5(seed) {
@@ -31,6 +52,7 @@ export function generateLevel5(seed) {
   const vWall = Array.from({ length: W + 1 }, () => new Array(H).fill(true))
   const hWall = Array.from({ length: W }, () => new Array(H + 1).fill(true))
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); const t = a[i]; a[i] = a[j]; a[j] = t } return a }
 
   const spawn = { x: 3, z: 24 }
   const cellCenter = (x, z) => ({ x: (x + 0.5) * CELL, z: (z + 0.5) * CELL })
@@ -63,6 +85,14 @@ export function generateLevel5(seed) {
     if (vWall[x][z]) n++; if (vWall[x + 1][z]) n++
     if (hWall[x][z]) n++; if (hWall[x][z + 1]) n++
     return n
+  }
+  const openSidesOf = (x, z) => {
+    const s = []
+    if (!vWall[x][z]) s.push({ axis: 'v', i: x, j: z, nx: -1, nz: 0, x: x * CELL, z: (z + 0.5) * CELL })
+    if (!vWall[x + 1][z]) s.push({ axis: 'v', i: x + 1, j: z, nx: 1, nz: 0, x: (x + 1) * CELL, z: (z + 0.5) * CELL })
+    if (!hWall[x][z]) s.push({ axis: 'h', i: x, j: z, nx: 0, nz: -1, x: (x + 0.5) * CELL, z: z * CELL })
+    if (!hWall[x][z + 1]) s.push({ axis: 'h', i: x, j: z + 1, nx: 0, nz: 1, x: (x + 0.5) * CELL, z: (z + 1) * CELL })
+    return s
   }
   for (let i = 0; i < W * H * 0.22; i++) {
     const x = ri(W), z = ri(H)
@@ -182,46 +212,268 @@ export function generateLevel5(seed) {
     width: 2.2, depth: 2.6, doorW: 1.8, doorH: 2.5
   }
 
-  // ---------- guest room doors along the corridors (gold placards, room numbers) ----------
-  const guestDoors = []
+  // ---------- spawn + the stairway up (back to Level 4) ----------
+  // the arrival stairway sits against the spawn cell's west wall; seal it and
+  // guarantee the spawn still connects east.
+  vWall[spawn.x][spawn.z] = true
+  vWall[spawn.x + 1][spawn.z] = false
+  dist = computeDist()
+
+  // world-space bounds used by the dressing rules
+  const bev = roomOf('beverly')
+  const bw = { x0: boiler.x0 * CELL, x1: (boiler.x1 + 1) * CELL, z0: boiler.z0 * CELL, z1: (boiler.z1 + 1) * CELL }
+  const bevW = { x0: bev.x0 * CELL, x1: (bev.x1 + 1) * CELL, z0: bev.z0 * CELL, z1: (bev.z1 + 1) * CELL }
+  const lobbyCell = (x, z) => Math.abs(x - spawn.x) <= 1 && Math.abs(z - spawn.z) <= 1
+  const inBoilerBox = (x, z, pad = 0.32) => x > bw.x0 - pad && x < bw.x1 + pad && z > bw.z0 - pad && z < bw.z1 + pad
+
+  // ---------- room numbers: placards follow no pattern, but never repeat ----------
+  const nums = new Set()
+  function nextRoomNum() {
+    let n
+    do { n = 100 + ri(860) } while (nums.has(n))
+    nums.add(n)
+    return String(n)
+  }
+
+  // ---------- guest rooms: every dead end becomes a numbered hotel room ----------
+  const guestRooms = []
+  const guestRoomAt = new Map()
   {
-    const edges = []
-    for (let z = 0; z < H; z++) for (let x = 1; x < W; x++) {
-      if (vWall[x][z] && !roomTypeAtCell(x - 1, z) && !roomTypeAtCell(x, z)) edges.push({ axis: 'v', i: x, j: z, nx: -1, nz: 0 })
+    const cands = []
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+      if (roomTypeAtCell(x, z)) continue
+      if (lobbyCell(x, z)) continue
+      if (dist[idx(x, z)] < 4) continue
+      const open = openSidesOf(x, z)
+      if (open.length !== 1) continue
+      cands.push({ x, z, door: open[0] })
     }
-    for (let x = 0; x < W; x++) for (let z = 1; z < H; z++) {
-      if (hWall[x][z] && !roomTypeAtCell(x, z - 1) && !roomTypeAtCell(x, z)) edges.push({ axis: 'h', i: x, j: z, nx: 0, nz: -1 })
-    }
-    edges.sort(() => rng() - 0.5)
-    let num = 100
-    for (const e of edges) {
-      if (guestDoors.length >= 22) break
-      const cx = e.axis === 'v' ? e.i * CELL : (e.i + 0.5) * CELL
-      const cz = e.axis === 'v' ? (e.j + 0.5) * CELL : e.j * CELL
-      if (Math.hypot(cx - exit.x, cz - exit.z) < 6) continue
-      if (Math.hypot(cx - (spawn.x + 0.5) * CELL, cz - (spawn.z + 0.5) * CELL) < 5) continue
-      guestDoors.push({ ...e, x: cx, z: cz, num: `${num + ri(80)}` })
+    shuffle(cands)
+    const picked = cands.slice(0, 14)
+    const furnished = new Set(shuffle(picked.map((_, i) => i)).slice(0, Math.min(9, picked.length)))
+    picked.forEach((c, i) => {
+      const r = {
+        x: c.x, z: c.z, cx: (c.x + 0.5) * CELL, cz: (c.z + 0.5) * CELL,
+        door: c.door, num: nextRoomNum(),
+        furnished: furnished.has(i),
+        variant: ri(3),              // 0 mahogany / 1 green damask / 2 navy damask
+        dnd: rng() < 0.28
+      }
+      guestRooms.push(r)
+      guestRoomAt.set(`${c.x},${c.z}`, r)
+    })
+  }
+  const isGuestRoomCell = (x, z) => guestRoomAt.has(`${x},${z}`)
+
+  // ---------- reception desk wall in the arrival lobby ----------
+  // Candidates are the four walls of the spawn cell + the cell east of it; the
+  // normal points into the lobby. A candidate that has to be sealed is only
+  // accepted if sealing it does not strand any cell.
+  let reception = null
+  {
+    const cands = [
+      { axis: 'h', i: spawn.x, j: spawn.z, nx: 0, nz: 1, cx: spawn.x, cz: spawn.z },
+      { axis: 'h', i: spawn.x, j: spawn.z + 1, nx: 0, nz: -1, cx: spawn.x, cz: spawn.z },
+      { axis: 'h', i: spawn.x + 1, j: spawn.z, nx: 0, nz: 1, cx: spawn.x + 1, cz: spawn.z },
+      { axis: 'h', i: spawn.x + 1, j: spawn.z + 1, nx: 0, nz: -1, cx: spawn.x + 1, cz: spawn.z }
+    ]
+    for (const c of cands) {
+      if (isGuestRoomCell(c.cx, c.cz)) continue
+      const was = hWall[c.i][c.j]
+      let d = dist
+      if (!was) {
+        hWall[c.i][c.j] = true
+        d = computeDist()
+        let ok = true
+        for (let k = 0; k < W * H; k++) if (dist[k] >= 0 && d[k] < 0) { ok = false; break }
+        if (!ok) { hWall[c.i][c.j] = false; continue }
+        dist = d
+      }
+      reception = {
+        axis: 'h', i: c.i, j: c.j, cell: { x: c.cx, z: c.cz },
+        x: (c.i + 0.5) * CELL, z: c.j * CELL, nx: c.nx, nz: c.nz
+      }
+      break
     }
   }
 
+  // ---------- placement bookkeeping ----------
+  // Every anchor already spoken for (doors, the stairway, the reception, the
+  // exit…) reserves a radius; a new object must clear all of them.
+  const placed = []
+  const occupy = (x, z, r) => { placed.push({ x, z, r }) }
+  const clearOf = (x, z, r) => {
+    for (const p of placed) if (Math.hypot(p.x - x, p.z - z) < p.r + r) return false
+    return true
+  }
+
+  const stairUp = { x: spawn.x * CELL, z: (spawn.z + 0.5) * CELL, nx: 1, nz: 0 }
+  occupy(stairUp.x, stairUp.z, 2.3)
+  // the copper cage elevator landmark that shares the spawn cell's west wall
+  occupy(spawn.x * CELL + 0.7, spawn.z * CELL + 0.85, 2.0)
+  occupy((spawn.x + 0.5) * CELL, (spawn.z + 0.5) * CELL, 2.4) // keep the lobby centre open
+  occupy(exit.x, exit.z, 2.8)
+  if (reception) occupy(reception.x, reception.z, 3.4)
+  for (const r of guestRooms) occupy(r.door.x, r.door.z, 2.2)
+  for (const r of rooms) for (const d of r.doors) occupy(d.x, d.z, 2.5)
+
+  // every wall face whose inside is plain corridor (not a sealed room, not the
+  // boiler room, not inside a guest room)
+  function faceList() {
+    const out = []
+    for (let i = 0; i <= W; i++) for (let j = 0; j < H; j++) {
+      if (!vWall[i][j]) continue
+      for (const s of [-1, 1]) {
+        const cx = s < 0 ? i - 1 : i
+        if (cx < 0 || cx >= W) continue
+        const x = i * CELL + s * HALF_T
+        const z = (j + 0.5) * CELL
+        out.push({ axis: 'v', i, j, nx: s, nz: 0, cx, cz: j, x, z })
+      }
+    }
+    for (let i = 0; i < W; i++) for (let j = 0; j <= H; j++) {
+      if (!hWall[i][j]) continue
+      for (const s of [-1, 1]) {
+        const cz = s < 0 ? j - 1 : j
+        if (cz < 0 || cz >= H) continue
+        const x = (i + 0.5) * CELL
+        const z = j * CELL + s * HALF_T
+        out.push({ axis: 'h', i, j, nx: 0, nz: s, cx: i, cz, x, z })
+      }
+    }
+    return out
+  }
+  const faces = shuffle(faceList().filter((f) => {
+    if (roomTypeAtCell(f.cx, f.cz)) return false      // room interiors (beverly / boiler)
+    if (isGuestRoomCell(f.cx, f.cz)) return false     // guest room interiors
+    if (inBoilerBox(f.x, f.z)) return false           // boiler perimeter, outside face included
+    return true
+  }))
+  const usedFaces = new Set()
+  const faceKey = (f) => `${f.axis}|${f.i}|${f.j}|${f.nx}|${f.nz}`
+  let faceCursor = 0
+  function takeFace(r, filter) {
+    const n = faces.length
+    for (let k = 0; k < n; k++) {
+      const f = faces[(faceCursor + k) % n]
+      const key = faceKey(f)
+      if (usedFaces.has(key)) continue
+      if (!clearOf(f.x, f.z, r)) continue
+      if (filter && !filter(f)) continue
+      usedFaces.add(key)
+      faceCursor = (faceCursor + k + 1) % n
+      occupy(f.x, f.z, r)
+      return f
+    }
+    return null
+  }
+
   // ---------- jazz speakers (vintage turntables) ----------
+  // [0] is the Beverly Room's turntable on its north wall; 1..5 are in the halls.
   const speakers = []
   {
-    const bev = roomOf('beverly')
-    speakers.push({ x: ((bev.x0 + bev.x1 + 1) / 2) * CELL, z: ((bev.z0 + bev.z1 + 1) / 2) * CELL, room: 'beverly' })
+    const b = { x: (bev.x0 + 1) * CELL + 0.5, z: bev.z0 * CELL + 0.3, nx: 0, nz: 1, room: 'beverly' }
+    speakers.push(b)
+    occupy(b.x, b.z, 1.6)
+    for (let i = 0; i < 5; i++) {
+      const f = takeFace(1.4, (c) => {
+        if (lobbyCell(c.cx, c.cz)) return false
+        if (c.x < CELL * 2 || c.z < CELL * 2) return false
+        for (const s of speakers) if (Math.hypot(s.x - c.x, s.z - c.z) < CELL * 5) return false
+        return true
+      })
+      if (!f) break
+      speakers.push({ x: f.x, z: f.z, nx: f.nx, nz: f.nz, room: 'hall' })
+    }
+  }
+
+  // ---------- brass elevator fronts (decorative) ----------
+  const elevators = []
+  {
+    const sx = (spawn.x + 0.5) * CELL, sz = (spawn.z + 0.5) * CELL
+    for (let i = 0; i < 3; i++) {
+      const f = takeFace(2.0, (c) => {
+        if (lobbyCell(c.cx, c.cz)) return false
+        if (Math.hypot(c.x - sx, c.z - sz) < 12) return false
+        for (const e of elevators) if (Math.hypot(e.x - c.x, e.z - c.z) < 14) return false
+        return true
+      })
+      if (!f) break
+      elevators.push({ x: f.x, z: f.z, nx: f.nx, nz: f.nz })
+    }
+  }
+
+  // ---------- decorative corridor doors (locked, numbered) ----------
+  // Pretty much every corridor wall of a hotel is a row of doors. These are
+  // dressing only: solid wall behind them, so no colliders.
+  const guestDoors = []
+  {
+    for (let i = 0; i < 24; i++) {
+      const f = takeFace(1.15)
+      if (!f) break
+      guestDoors.push({ x: f.x, z: f.z, nx: f.nx, nz: f.nz, num: nextRoomNum(), axis: f.axis })
+    }
+  }
+
+  // ---------- paintings (aged portraits with watching eyes) along walls ----------
+  const paintings = []
+  {
+    for (let i = 0; i < 20; i++) {
+      const f = takeFace(0.95)
+      if (!f) break
+      paintings.push({ x: f.x, z: f.z, nx: f.nx, nz: f.nz, variant: i % 3 })
+    }
+    shuffle(paintings)
+  }
+
+  // ---------- sconces: candles + buzzing electric lamps on the wall ----------
+  // 26 fixtures; three of them (0, 9, 18) carry a real PointLight.
+  const sconces = []
+  {
+    for (let i = 0; i < 26; i++) {
+      const f = takeFace(0.85)
+      if (!f) break
+      sconces.push({
+        x: f.x, z: f.z, nx: f.nx, nz: f.nz,
+        y: 1.88 + rng() * 0.16,
+        candle: rng() < 0.32,
+        flicker: rng() < 0.34,
+        light: i === 0 || i === 9 || i === 18
+      })
+    }
+  }
+
+  // ---------- corridor furniture: 90 pieces, hugging the walls ----------
+  const hallProps = []
+  {
+    const plan = []
+    for (const [type, n] of PROP_PLAN) for (let i = 0; i < n; i++) plan.push(type)
+    shuffle(plan)
+    const radius = Object.fromEntries(PROP_PLAN.map(([t, , r]) => [t, r]))
+    for (const type of plan) {
+      const f = takeFace(radius[type], (c) => !lobbyCell(c.cx, c.cz))
+      if (!f) continue
+      hallProps.push({ type, x: f.x, z: f.z, nx: f.nx, nz: f.nz })
+    }
+  }
+
+  // ---------- ceiling pendants at the corridor junctions ----------
+  const pendants = []
+  pendants.push({ x: (spawn.x + 0.5) * CELL, z: (spawn.z + 0.5) * CELL, light: true }) // the lobby
+  {
     const cells = []
     for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) {
-      if (roomTypeAtCell(x, z) || dist[idx(x, z)] < 0) continue
+      if (dist[idx(x, z)] < 0 || roomTypeAtCell(x, z) || isGuestRoomCell(x, z) || lobbyCell(x, z)) continue
+      if (4 - wallsOf(x, z) < 3) continue // crossings only
       cells.push({ x, z })
     }
-    cells.sort(() => rng() - 0.5)
-    let placed = 0
+    shuffle(cells)
     for (const c of cells) {
-      if (placed >= 4) break
-      const cc = cellCenter(c.x, c.z)
-      if (speakers.some((s) => Math.hypot(s.x - cc.x, s.z - cc.z) < CELL * 6)) continue
-      speakers.push({ x: cc.x, z: cc.z, room: 'hall' })
-      placed++
+      if (pendants.length >= 8) break
+      const p = cellCenter(c.x, c.z)
+      if (!clearOf(p.x, p.z, 2.2)) continue
+      occupy(p.x, p.z, 1.2)
+      pendants.push({ x: p.x, z: p.z, light: false })
     }
   }
 
@@ -233,40 +485,16 @@ export function generateLevel5(seed) {
       if (roomTypeAtCell(x, z) === 'beverly' || dist[idx(x, z)] < 0) continue
       cells.push({ x, z })
     }
-    cells.sort(() => rng() - 0.5)
-    let placed = 0
+    shuffle(cells)
+    let placedNests = 0
     for (const c of cells) {
-      if (placed >= 5) break
+      if (placedNests >= 5) break
       const cc = cellCenter(c.x, c.z)
       if (nests.some((s) => Math.hypot(s.x - cc.x, s.z - cc.z) < CELL * 5)) continue
       if (Math.hypot(cc.x - (spawn.x + 0.5) * CELL, cc.z - (spawn.z + 0.5) * CELL) < CELL * 3) continue
       nests.push({ x: cc.x, z: cc.z })
-      placed++
+      placedNests++
     }
-  }
-
-  // ---------- paintings (aged portraits with watching eyes) along walls ----------
-  const paintings = []
-  {
-    const edges = []
-    for (let z = 0; z < H; z++) for (let x = 1; x < W; x++) {
-      if (vWall[x][z] && !roomTypeAtCell(x - 1, z) && !roomTypeAtCell(x, z)) edges.push({ axis: 'v', i: x, j: z })
-    }
-    edges.sort(() => rng() - 0.5)
-    for (const e of edges) {
-      if (paintings.length >= 10) break
-      paintings.push({ x: e.i * CELL, z: (e.j + 0.5) * CELL, nx: -1, nz: 0 })
-    }
-  }
-
-  // ---------- fixtures: buzzing electric lamps + candle holders ----------
-  const lamps = []
-  for (let z = 1; z < H - 1; z += 2) for (let x = 1; x < W - 1; x += 2) {
-    if (rng() < 0.4) continue
-    const rt = roomTypeAtCell(x, z)
-    if (rt === 'boiler') continue // the boiler room is lit by furnace glow, not lamps
-    const c = cellCenter(x, z)
-    lamps.push({ x: c.x + (rng() - 0.5) * 1.2, z: c.z + (rng() - 0.5) * 1.2, room: rt || 'hall', candle: rng() < 0.3 })
   }
 
   // ---------- boiler steam vents + furnace heat anchors ----------
@@ -276,8 +504,7 @@ export function generateLevel5(seed) {
   const steamVents = []
   const furnaces = []
   {
-    const bx0 = boiler.x0 * CELL, bx1 = (boiler.x1 + 1) * CELL
-    const bz0 = boiler.z0 * CELL, bz1 = (boiler.z1 + 1) * CELL
+    const bx0 = bw.x0, bx1 = bw.x1, bz0 = bw.z0, bz1 = bw.z1
     const mkVent = (x, z, dirX, dirZ) => steamVents.push({ x, z, y: 0.55, dirX, dirZ, phase: rng() * 5, on: 1.8 + rng() * 0.8, off: 2.0 + rng() * 1.0 })
     mkVent(bx0 + 1.4, bz0, 0, 1)   // north-west corner
     mkVent(bx1 - 1.4, bz0, 0, 1)   // north-east corner
@@ -290,26 +517,23 @@ export function generateLevel5(seed) {
     furnaces.push({ x: bx1 - 1.5, z: bz0 + 0.2 })
   }
 
-  // ---------- spawn + the stairway up (back to Level 4) ----------
-  // the arrival stairway + the elevator landmark sit against the spawn cell's
-  // west wall; seal it and guarantee the spawn still connects east.
-  vWall[spawn.x][spawn.z] = true
-  vWall[spawn.x + 1][spawn.z] = false
-  dist = computeDist()
+  // ---------- spawn facing ----------
   const spawnWorld = { x: (spawn.x + 0.5) * CELL, z: (spawn.z + 0.5) * CELL, yaw: 0 }
   {
+    // face the way out of the arrival cell (the lobby's only opening)
     const open = neighborsOpen(spawn.x, spawn.z)
-    if (open.length) spawnWorld.yaw = Math.atan2(-open[0].x, -open[0].z)
+    if (open.length) spawnWorld.yaw = Math.atan2(-(open[0].x - spawn.x), -(open[0].z - spawn.z))
   }
-  // the stairway up sits on the west wall of the spawn cell
-  const stairUp = { x: spawn.x * CELL, z: (spawn.z + 0.5) * CELL, nx: 1, nz: 0 }
 
   return {
     W, H, CELL, WALL_H, rng, vWall, hWall, spawn, spawnWorld,
-    rooms, roomTypeAtCell, neighborsOpen, cellCenter,
-    guestDoors, speakers, nests, paintings, lamps, steamVents, furnaces,
-    exit, stairUp, dist,
-    boilerRoom: boiler, beverlyRoom: roomOf('beverly')
+    rooms, roomTypeAtCell, neighborsOpen, cellCenter, wallsOf,
+    guestRooms, guestRoomAt, isGuestRoomCell, reception,
+    guestDoors, speakers, nests, paintings, sconces, pendants, hallProps,
+    elevators, steamVents, furnaces,
+    exit, stairUp, dist, nextRoomNum,
+    boilerRoom: boiler, beverlyRoom: bev,
+    boilerBounds: bw, beverlyBounds: bevW
   }
 }
 

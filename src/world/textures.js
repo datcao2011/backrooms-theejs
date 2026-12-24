@@ -699,10 +699,11 @@ export function makeTextures() {
   // ================= Level 5 — Terror Hotel =================
   // Mahogany-red walls with gold-ornate damask (Wikidot: "mahogany-red and
   // gold-ornate wallpaper"), dark walnut wood, white marble, and deep red
-  // and gold carpet — the 1930s hotel's three floor finishes.
-  const hotelWall = {
-    map: canvasTex(512, (ctx, S) => {
-      ctx.fillStyle = '#571c16'; ctx.fillRect(0, 0, S, S) // deep mahogany red
+  // and gold carpet — the 1930s hotel's three floor finishes. The guest rooms
+  // re-paper the same damask in green and navy.
+  function hotelWallSet(base, grimeCol, specks) {
+    const map = canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = base; ctx.fillRect(0, 0, S, S)
       // raised vertical panels with a gold bead
       for (let x = 0; x < S; x += 64) {
         ctx.fillStyle = 'rgba(0,0,0,0.20)'; ctx.fillRect(x, 0, 4, S)
@@ -723,16 +724,20 @@ export function makeTextures() {
       ctx.fillStyle = 'rgba(214,176,90,0.6)'; ctx.fillRect(0, 6, S, 4); ctx.fillRect(0, S - 46, S, 5)
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 10, S, 2); ctx.fillRect(0, S - 41, S, 2)
       // a little age: grime in the corners, faint scuffs
-      dampBlotches(ctx, S, 6, 'rgba(18,5,3,1)', 0.3)
-      speckle(ctx, S, 2200, ['#2a0c08', '#7a3a2a', '#c8a050'], 0.04, 0.16)
-    }, { repeat: true }),
-    bump: canvasTex(512, (ctx, S) => {
+      dampBlotches(ctx, S, 6, grimeCol, 0.3)
+      speckle(ctx, S, 2200, specks, 0.04, 0.16)
+    }, { repeat: true })
+    const bump = canvasTex(512, (ctx, S) => {
       ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
       for (let x = 0; x < S; x += 64) { ctx.fillStyle = '#666'; ctx.fillRect(x, 0, 4, S) }
       ctx.fillStyle = '#5a5a5a'; ctx.fillRect(0, 6, S, 4); ctx.fillRect(0, S - 46, S, 5)
       speckle(ctx, S, 3000, ['#6a6a6a', '#9a9a9a'], 0.15, 0.4)
     }, { srgb: false, repeat: true })
+    return { map, bump }
   }
+  const hotelWall = hotelWallSet('#571c16', 'rgba(18,5,3,1)', ['#2a0c08', '#7a3a2a', '#c8a050'])
+  const hotelWallGreen = hotelWallSet('#1e3a2a', 'rgba(4,14,7,1)', ['#12241a', '#2f5a3c', '#c8a050'])
+  const hotelWallBlue = hotelWallSet('#1d2740', 'rgba(4,6,16,1)', ['#121a2a', '#2f3c5c', '#c8a050'])
   // dark walnut plank floor
   const hotelWood = canvasTex(512, (ctx, S) => {
     ctx.fillStyle = '#3a2416'; ctx.fillRect(0, 0, S, S)
@@ -814,6 +819,6 @@ export function makeTextures() {
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
     utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,
-    hotelWall, hotelWood, hotelMarble, hotelCarpet, boilerWall
+    hotelWall, hotelWallGreen, hotelWallBlue, hotelWood, hotelMarble, hotelCarpet, boilerWall
   }
 }

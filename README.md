@@ -206,17 +206,39 @@ something is always just behind you: a whisper, a tap on the shoulder, the
 watching eyes in the aged paintings. There are three areas, and the way
 down is hot.
 
-- **The Main Hall.** The corridor maze: mahogany walls, dark walnut and
-  white-marble and red-and-gold carpet floors, buzzing electric lamps and
-  candle sconces, and **guest doors with gold placards** (most locked, some
-  that open and close on their own). The jazz drifts from the **turntables**
-  and swells as you pass one. This is where you arrive, by the stairway
-  from Level 4.
+- **The Main Hall.** The corridor maze: mahogany walls over dark-wood
+  wainscot with a chair rail and crown molding, **carpet runners** down the
+  corridors, dark walnut and white-marble floors, and **brass elevator
+  fronts** whose indicator plates read 12, then 13 struck out in red. The
+  halls are actually furnished — **bookshelves, sofas, consoles, sideboards,
+  grandfather clocks, armchairs, hat stands, umbrellas and potted palms**
+  against the walls — and hung with **twenty gilt paintings**; look too long
+  at the portraits and the eyes are already on you.
+- **The guest rooms.** The dead ends of the corridors are real, enterable
+  **hotel rooms**, fourteen of them, each with a numbered placard, a glazed
+  transom over the door and the door itself standing open. **Nine are made
+  up**: bed, nightstand and lamp, wardrobe, writing desk and chair, steamer
+  trunk, a painting over the bed, sometimes a **DO NOT DISTURB** tag. The
+  other five are stripped — a suitcase that was never unpacked and a
+  folding chair, the dust wiped away. Rooms are re-papered in green or navy
+  damask, and a few hold **Almond Water**. Stepping into a room for the
+  first time tells you which kind it is.
+- **The reception desk.** In the arrival lobby: a marble floor with a
+  carpet medallion, a mahogany counter with **key cubbies and keys still
+  hanging in them**, a bankers' lamp, a ledger — and a **brass desk bell**.
+  **[E]** on the bell rings it. Nobody comes. The **guest register** on the
+  desk can be read (it is worth the read: arrivals, no departures, and one
+  entry dated tomorrow).
+- **Light.** Wall sconces — candle flames and frosted electric bulbs, some
+  of them flickering and buzzing — plus **ceiling pendants** over the
+  corridor junctions. The halls light themselves; the flashlight is for the
+  corners the house has forgotten.
 - **The Beverly Room — “The Eternal Ballroom.”** A chandelier-lit hub with
   a small fanciful table in the centre: cold glasses and an **unfinished
-  game of Mahjong**. The jazz is warmest here, and it is the one calm room
-  on the floor — your sanity recovers under the chandelier. Nothing
-  follows you in.
+  game of Mahjong**. Doors run around all four walls (all locked), and the
+  room is dressed with a sideboard, velvet sofas, armchairs and palms. The
+  jazz is warmest here, and it is the one calm room on the floor — your
+  sanity recovers under the chandelier. Nothing follows you in.
 - **The Boiler Room.** Hot, steamy, and choked with vintage machinery and
   intertwined pipes; **Almond Water** weeps from the joints. Two corner
   **furnaces** radiate heat that sits on your chest (your stamina will not

@@ -1222,6 +1222,19 @@ const LEVEL5_EVENTS = {
     }
   },
   moth() { if (once('moth5', 'Deathmoths. Pale, dust-winged, and they have been watching you since the last corridor. Keep your light on them and they scatter.')) audio.whisper() },
+  guestRoom(ev) {
+    const k = 'guest-' + ev.num
+    if (!game.told.has(k)) {
+      game.told.add(k)
+      toast(ev.furnished
+        ? `ROOM ${ev.num}. The bed is made. The water in the glass is still cold. Somebody keeps this room ready.`
+        : `ROOM ${ev.num}. Empty — and the dust has been wiped away. It is always about to be occupied.`, 5000)
+    }
+  },
+  bell() {
+    audio.deskBell()
+    toast('You ring the desk bell. It rings once, sweetly. Nobody comes. The jazz carries on as if you hadn’t.', 4600)
+  },
 }
 function updateLevel5(dt, prox) {
   for (const ev of world.events.splice(0)) if (LEVEL5_EVENTS[ev.type]) LEVEL5_EVENTS[ev.type](ev)
