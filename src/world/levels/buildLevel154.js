@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CELL, WALL_H } from './level154.js'
+import { symbolTexture } from '../props/symbolTex.js'
 
 // Builds Level 154 "The Laser Game": a black-stone corridor maze lit by dim
 // colored bulbs, opening onto five symbol-doored laser rooms. Each room is a
@@ -120,14 +121,37 @@ export function buildLevel154(level, tex) {
       wallBox(r.side === 'W' ? x0 : x1, r.cz, T, d)
       wallBox(r.cx, z0, w, T); wallBox(r.cx, z1, w, T)
     }
-    // colored accent light + a painted symbol on the door wall
+    // colored accent light inside the room
     const rl = new THREE.PointLight(def.color, 2.4, 12, 1.6)
     rl.position.set(r.cx, WALL_H - 0.5, r.cz); group.add(rl)
-    const symbol = new THREE.Mesh(track(new THREE.PlaneGeometry(1.1, 1.1), 'geo'),
-      track(new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.9 }), 'mat'))
-    symbol.position.set(door.x + door.nx * 0.16, 1.5, door.z + door.nz * 0.16)
-    symbol.rotation.y = Math.atan2(door.nx, door.nz)
-    group.add(symbol)
+
+    // a colored door FRAME around the doorway + a painted symbol plate beside
+    // it, so every door is instantly distinguishable (line/circle/triangle/
+    // square/pentagon), facing the maze the wanderer arrives from.
+    const frameMat = track(new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.45, roughness: 0.5 }), 'mat')
+    const horiz = (r.side === 'N' || r.side === 'S')
+    const dw = GAP + 0.8
+    const addBox = (cx, cy, cz, sx, sy, sz) => {
+      const m = new THREE.Mesh(track(new THREE.BoxGeometry(sx, sy, sz), 'geo'), frameMat)
+      m.position.set(cx, cy, cz); group.add(m)
+    }
+    if (horiz) {
+      addBox(door.x, WALL_H - 0.18, door.z, dw, 0.36, 0.55)
+      addBox(door.x - (GAP / 2 + 0.2), WALL_H / 2, door.z, 0.36, WALL_H, 0.55)
+      addBox(door.x + (GAP / 2 + 0.2), WALL_H / 2, door.z, 0.36, WALL_H, 0.55)
+    } else {
+      addBox(door.x, WALL_H - 0.18, door.z, 0.55, 0.36, dw)
+      addBox(door.x, WALL_H / 2, door.z - (GAP / 2 + 0.2), 0.55, WALL_H, 0.36)
+      addBox(door.x, WALL_H / 2, door.z + (GAP / 2 + 0.2), 0.55, WALL_H, 0.36)
+    }
+    const fdx = -door.nx, fdz = -door.nz            // toward the maze
+    const ltx = fdz, ltz = -fdx                     // lateral, along the wall
+    const symTex = track(symbolTexture(def.type, def.color), 'tex')
+    const sym = new THREE.Mesh(track(new THREE.PlaneGeometry(0.95, 0.95), 'geo'),
+      track(new THREE.MeshBasicMaterial({ map: symTex }), 'mat'))
+    sym.position.set(door.x + fdx * 0.14 + ltx * (GAP / 2 + 1.15), 1.62, door.z + fdz * 0.14 + ltz * (GAP / 2 + 1.15))
+    sym.rotation.y = Math.atan2(fdx, fdz)
+    group.add(sym)
 
     // pedestal + pendant
     const ped = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.42, 0.9, 12), 'geo'), pedMat)
@@ -149,14 +173,20 @@ export function buildLevel154(level, tex) {
   }
 
   // a vertical laser sheet between two world points (full room height)
+  // a vertical laser sheet between two world points. y0..y1 sets its height:
+  // full-height beams must be walked around; LOW beams (y1 ~0.5) are jumped
+  // over; HIGH beams (y0 ~1.2) are crouched under.
   function addLaser(rt, ax, az, bx, bz, opts = {}) {
     const len = Math.hypot(bx - ax, bz - az)
     if (len < 0.4) return null
-    const mesh = new THREE.Mesh(track(new THREE.BoxGeometry(len, WALL_H - 0.2, 0.045), 'geo'), laserMat)
-    mesh.position.set((ax + bx) / 2, (WALL_H - 0.2) / 2 + 0.1, (az + bz) / 2)
+    const y0 = opts.y0 !== undefined ? opts.y0 : 0.1
+    const y1 = opts.y1 !== undefined ? opts.y1 : WALL_H - 0.1
+    const h = Math.max(0.05, y1 - y0)
+    const mesh = new THREE.Mesh(track(new THREE.BoxGeometry(len, h, 0.045), 'geo'), laserMat)
+    mesh.position.set((ax + bx) / 2, (y0 + y1) / 2, (az + bz) / 2)
     mesh.rotation.y = Math.atan2(-(bz - az), bx - ax)
     group.add(mesh)
-    const L = { ax, az, bx, bz, mesh, spin: opts.spin || 0, cx: (ax + bx) / 2, cz: (az + bz) / 2, half: len / 2, base: { ax, az, bx, bz } }
+    const L = { ax, az, bx, bz, y0, y1, mesh, spin: opts.spin || 0, cx: (ax + bx) / 2, cz: (az + bz) / 2, half: len / 2, base: { ax, az, bx, bz } }
     rt.lasers.push(L)
     return L
   }
@@ -175,31 +205,32 @@ export function buildLevel154(level, tex) {
     const inA = (f) => r.door.x + (r.pedestal.x - r.door.x) * f
     const inZ = (f) => r.door.z + (r.pedestal.z - r.door.z) * f
     if (def.type === 'line') {
-      // staggered fences perpendicular to the entry axis, with alternating gaps
+      // alternating obstacles perpendicular to the entry axis: even = a
+      // full-height fence with a gap (weave through), odd = a LOW beam across
+      // the whole width (you must JUMP it).
       const N = 5
       for (let i = 0; i < N; i++) {
         const f = 0.2 + (i / N) * 0.62
         const fx = inA(f), fz = inZ(f)
-        // fence runs across the room width (perp to entry axis)
         const perpX = (r.side === 'N' || r.side === 'S') ? 1 : 0
         const perpZ = (r.side === 'N' || r.side === 'S') ? 0 : 1
         const halfW = (r.side === 'N' || r.side === 'S') ? (x1 - x0) / 2 - 0.4 : (z1 - z0) / 2 - 0.4
-        const gap = (i % 2 === 0 ? 1 : -1) * (halfW * 0.45)
-        const gx = fx + perpX * gap, gz = fz + perpZ * gap
-        // two segments leaving a gap around (gx,gz)
-        const a1 = { x: fx - perpX * halfW, z: fz - perpZ * halfW }
-        const b1 = { x: gx - perpX * 1.3, z: gz - perpZ * 1.3 }
-        const a2 = { x: gx + perpX * 1.3, z: gz + perpZ * 1.3 }
-        const b2 = { x: fx + perpX * halfW, z: fz + perpZ * halfW }
-        addLaser(rt, a1.x, a1.z, b1.x, b1.z)
-        addLaser(rt, a2.x, a2.z, b2.x, b2.z)
+        if (i % 2 === 1) {
+          addLaser(rt, fx - perpX * halfW, fz - perpZ * halfW, fx + perpX * halfW, fz + perpZ * halfW, { y0: 0.05, y1: 0.5 })
+        } else {
+          const gap = (halfW * 0.45)
+          const gx = fx + perpX * gap, gz = fz + perpZ * gap
+          addLaser(rt, fx - perpX * halfW, fz - perpZ * halfW, gx - perpX * 1.3, gz - perpZ * 1.3)
+          addLaser(rt, gx + perpX * 1.3, gz + perpZ * 1.3, fx + perpX * halfW, fz + perpZ * halfW)
+        }
       }
     } else if (def.type === 'circle') {
-      // beams radiating through the room centre, slowly rotating
+      // LOW beams radiating through the room centre, slowly rotating — jump
+      // over them as they sweep past.
       const cx = r.cx, cz = r.cz, R = Math.min(x1 - x0, z1 - z0) / 2 - 0.5
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2
-        const L = addLaser(rt, cx - Math.cos(a) * R, cz - Math.sin(a) * R, cx + Math.cos(a) * R, cz + Math.sin(a) * R, { spin: (rng() < 0.5 ? 1 : -1) * 0.25 })
+        const L = addLaser(rt, cx - Math.cos(a) * R, cz - Math.sin(a) * R, cx + Math.cos(a) * R, cz + Math.sin(a) * R, { y0: 0.05, y1: 0.55, spin: (rng() < 0.5 ? 1 : -1) * 0.25 })
         if (L) L.spinAxis = { cx, cz }
       }
     } else if (def.type === 'square') {
@@ -305,7 +336,7 @@ export function buildLevel154(level, tex) {
   }
 
   // ---------- per-frame room logic ----------
-  function updateRoom(rt, dt, t, px, pz) {
+  function updateRoom(rt, dt, t, px, pz, opts = {}) {
     const r = rt.r
     // animate lasers
     for (const L of rt.lasers) {
@@ -368,13 +399,18 @@ export function buildLevel154(level, tex) {
       if (rt.casing) rt.casing.position.y = rt.casingOpen ? 2.6 : 1.15
       rt.pendant.userData.use.disabled = !rt.casingOpen
     }
-    // laser collision -> burn
+    // laser collision -> burn (only beams that overlap the body's height band)
     rt.hitCd -= dt
     let hit = false
-    const segs = rt.lasers.filter((L) => L.mesh.visible).map((L) => ({ ax: L.ax, az: L.az, bx: L.bx, bz: L.bz }))
-    if (rt.square && !rt.square.off && rt.square.segs) segs.push(...rt.square.segs)
-    if (rt.wallSeg && rt.wall && rt.wall.visible) segs.push(rt.wallSeg)
-    for (const s of segs) { if (segDist(px, pz, s.ax, s.az, s.bx, s.bz) < 0.42) { hit = true; break } }
+    const segs = rt.lasers.filter((L) => L.mesh.visible).map((L) => ({ ax: L.ax, az: L.az, bx: L.bx, bz: L.bz, y0: L.y0, y1: L.y1 }))
+    if (rt.square && !rt.square.off && rt.square.segs) segs.push(...rt.square.segs.map((s) => ({ ...s, y0: 0.1, y1: WALL_H - 0.1 })))
+    if (rt.wallSeg && rt.wall && rt.wall.visible) segs.push({ ...rt.wallSeg, y0: 0.1, y1: WALL_H - 0.1 })
+    const bodyLo = opts.playerY !== undefined ? opts.playerY : 0
+    const bodyHi = opts.playerTop !== undefined ? opts.playerTop : 1.62
+    for (const s of segs) {
+      if (s.y1 <= bodyLo + 0.03 || s.y0 >= bodyHi - 0.03) continue // above/below the body
+      if (segDist(px, pz, s.ax, s.az, s.bx, s.bz) < 0.42) { hit = true; break }
+    }
     if (hit) {
       playerEffect.sanity = Math.max(playerEffect.sanity, rt.def.type === 'circle' ? 14 : 26)
       if (rt.hitCd <= 0) { rt.hitCd = 0.6; events.push({ type: 'burn', name: rt.def.name }) }
@@ -414,7 +450,7 @@ export function buildLevel154(level, tex) {
       const inside = inRoom === rt.r
       if (inside && !rt.active && !rt.won && !rt.lost) activateRoom(rt)
       if (!inside && rt.active && rt.doorCollider === null) rt.active = false
-      if (rt.active) updateRoom(rt, dt, t, px, pz)
+      if (rt.active) updateRoom(rt, dt, t, px, pz, opts)
     }
     // bulb shimmer
     bulbs.forEach((b, i) => { tmpC.setHex(b.color).multiplyScalar(0.7 + 0.3 * Math.sin(t * 2 + i)); bulbInst.setColorAt(i, tmpC) })
