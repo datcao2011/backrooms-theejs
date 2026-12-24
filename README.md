@@ -272,6 +272,11 @@ modal with working **Graphics Quality** (Low/Med/High), **Master Volume**,
 `localStorage`); **ABOUT** shows the dossier, controls and lore attribution.
 The layout is responsive down to landscape mobile (`100dvh` + safe-area insets).
 
+A looping **menu track** (`src/audio/menu.mp3`) plays behind the menu — it
+starts on the first user interaction (browsers block autoplay until then) and
+**fades out smoothly when you enter a level**, giving way to that level's own
+ambience. Its level follows the Master Volume setting.
+
 ## Architecture
 
 ```
