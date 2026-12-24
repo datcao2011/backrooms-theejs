@@ -1115,9 +1115,52 @@ export function buildLevel1(level, tex) {
     })
   }
 
+  // ---------- Level 154 entry: a symbol door at the end of a corridor ----------
+  // Wikidot: follow the colored fluorescent lights through Level 1's corridors
+  // to a door painted with a symbol; entering it transports you to Level 154.
+  const l154Uses = []
+  {
+    const inCarLot = (x, z) => level.carLot && x >= level.carLot.x0 && x <= level.carLot.x1 && z >= level.carLot.z0 && z <= level.carLot.z1
+    const cand = level.reachableCells.filter((c) =>
+      level.dist[c.z * W + c.x] > 16 && !level.inCorridorRect(c.x, c.z) && !inCarLot(c.x, c.z) &&
+      !(level.exit && c.x === level.exit.cell.x && c.z === level.exit.cell.z))
+    cand.sort((a, b) => level.dist[b.z * W + b.x] - level.dist[a.z * W + a.x])
+    const cell = cand[0]
+    if (cell) {
+      let side = null
+      if (level.hWall[cell.x][cell.z]) side = 'N'
+      else if (level.hWall[cell.x][cell.z + 1]) side = 'S'
+      else if (level.vWall[cell.x][cell.z]) side = 'W'
+      else if (level.vWall[cell.x + 1][cell.z]) side = 'E'
+      if (side) {
+        const dc = level.cellCenter(cell.x, cell.z)
+        let dx = dc.x, dz = dc.z, nx = 0, nz = 0, ry = 0
+        if (side === 'N') { dz = cell.z * CELL; nz = 1; ry = 0 }
+        else if (side === 'S') { dz = (cell.z + 1) * CELL; nz = -1; ry = Math.PI }
+        else if (side === 'W') { dx = cell.x * CELL; nx = 1; ry = Math.PI / 2 }
+        else { dx = (cell.x + 1) * CELL; nx = -1; ry = -Math.PI / 2 }
+        const doorColor = 0x6fb7ff // the light-blue "line" door
+        const doorMat = track(new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.6, metalness: 0.3, emissive: doorColor, emissiveIntensity: 0.3 }), 'mat')
+        const panel = new THREE.Mesh(track(new THREE.BoxGeometry(1.3, 2.3, 0.12), 'geo'), doorMat)
+        panel.position.set(dx + nx * 0.12, 1.15, dz + nz * 0.12)
+        panel.rotation.y = ry
+        panel.userData.use = { kind: 'l154', prompt: 'Enter the Laser Game', range: 2.8 }
+        group.add(panel); l154Uses.push(panel)
+        const dl = new THREE.PointLight(doorColor, 2.0, 8, 1.8)
+        dl.position.set(dc.x, 2.0, dc.z); group.add(dl)
+        const sym = new THREE.Mesh(track(new THREE.PlaneGeometry(0.9, 0.9), 'geo'),
+          track(new THREE.MeshBasicMaterial({ color: doorColor }), 'mat'))
+        sym.position.set(dx + nx * 0.22, 1.5, dz + nz * 0.22)
+        sym.rotation.y = Math.atan2(nx, nz)
+        group.add(sym)
+      }
+    }
+  }
+  const interact = (rec) => { if (rec.kind === 'l154') events.push('toLevel154') }
+
   return {
     group, colliders, fixtures, pickups, crates, figure: null, smiler,
-    flicker, events, landmarks,
+    flicker, events, landmarks, uses: l154Uses, interact, canReach: () => true,
     exit, exitPlane: group.userData.exitPlane || null,
     exitPush: level.exitCross ? { x: level.exitCross.dirX, z: level.exitCross.dirZ } : null,
     update, nearestOnFixture, gazeIntensity, litNear,
