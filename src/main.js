@@ -13,6 +13,7 @@ import { InteractionSystem } from './inventory/InteractionSystem.js'
 import { silenceMesh } from './world/props/propBuilders.js'
 import { BeamShader } from './shaders/volumetricLight.js'
 import { createComposer } from './postprocessing/composer.js'
+import { getSettings, setSetting, resetSettings, onSettingsChange } from './ui/Settings.js'
 
 // ============================ seed / state ============================
 const params = new URLSearchParams(location.search)
@@ -106,6 +107,7 @@ if (new URLSearchParams(location.search).has('debugpos')) {
   window.__game = () => ({ x: controller.pos.x, z: controller.pos.z, yaw: controller.yaw, level: levelName, state: game.state })
 }
 const audio = new AudioEngine()
+audio.setMasterVolume(getSettings().volume)
 const stats = new PlayerStats()
 
 function applyLevelMood(name) {
@@ -326,6 +328,26 @@ camera.add(beam)
 // ============================ post ============================
 const { composer, bloom, bokeh, filmPass } = createComposer(renderer, scene, camera, { mobile: isTouch })
 const filmU = filmPass.uniforms
+
+// ============================ render settings (SETTINGS modal) ============================
+// Graphics quality caps the device pixel ratio; the resolution-scale slider
+// multiplies it. Bokeh (DOF) and shadows are dropped on LOW. The adaptive
+// FPS governor further down still respects the user's scale.
+function qualityPixelCap(q) {
+  if (q === 'low') return 1.0
+  if (q === 'high') return isTouch ? 1.5 : 1.75
+  return isTouch ? 1.25 : 1.5 // med
+}
+function applyRenderSettings() {
+  const s = getSettings()
+  const pr = Math.max(0.5, Math.min(devicePixelRatio, qualityPixelCap(s.quality)) * s.resolutionScale)
+  renderer.setPixelRatio(pr)
+  renderer.shadowMap.enabled = s.quality !== 'low'
+  if (bokeh) bokeh.enabled = s.quality !== 'low'
+  bloom.strength = s.quality === 'low' ? 0.28 : 0.36
+  onResize()
+}
+applyRenderSettings()
 
 // ============================ inventory / HUD ============================
 const game = {
@@ -559,12 +581,14 @@ const pcControls = new PCControls({
   onInteract: () => doInteract(),
   onCloseNote: () => closeNote(),
   onSelectDigit: (n) => hotbar.select(n - 1),
-  onCycle: (dir) => hotbar.cycle(dir)
+  onCycle: (dir) => hotbar.cycle(dir),
+  sens: () => getSettings().sensitivity
 })
 const mobileControls = new MobileControls(controller, {
   onUse: () => useItem(),
   onInteract: () => doInteract(),
-  getState: () => game.state
+  getState: () => game.state,
+  sens: () => getSettings().sensitivity
 })
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas
@@ -644,6 +668,77 @@ $('newSeedBtn').addEventListener('click', () => { location.search = `?seed=${ran
 $('restartBtn').addEventListener('click', () => { location.search = `?seed=${randSeed()}` })
 $('restartBtnPause').addEventListener('click', () => { location.search = `?seed=${randSeed()}` })
 $('menuBtn').addEventListener('click', () => { location.search = `?seed=${seed}` })
+
+// ============================ main menu (Liminal / VHS) ============================
+const titleScreen = $('titleScreen')
+const mainNav = $('mainNav')
+const startPanel = $('startPanel')
+const settingsModal = $('settingsModal')
+const aboutModal = $('aboutModal')
+
+function openStartPanel() {
+  startPanel.classList.remove('hidden')
+  startPanel.setAttribute('aria-hidden', 'false')
+  mainNav.classList.add('dim')
+}
+function closeStartPanel() {
+  startPanel.classList.add('hidden')
+  startPanel.setAttribute('aria-hidden', 'true')
+  mainNav.classList.remove('dim')
+}
+$('navStart').addEventListener('click', () => {
+  if (startPanel.classList.contains('hidden')) openStartPanel(); else closeStartPanel()
+})
+$('startClose').addEventListener('click', closeStartPanel)
+
+// modals fade/scale in via the .open class (see style.css)
+function openModal(el) { el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('open')) }
+function closeModal(el) { el.classList.remove('open'); setTimeout(() => el.classList.add('hidden'), 300) }
+$('navSettings').addEventListener('click', () => { closeStartPanel(); openModal(settingsModal) })
+$('navAbout').addEventListener('click', () => { closeStartPanel(); openModal(aboutModal) })
+for (const btn of document.querySelectorAll('.modalClose')) {
+  btn.addEventListener('click', () => {
+    closeModal(btn.getAttribute('data-close') === 'settings' ? settingsModal : aboutModal)
+  })
+}
+// clicking the dim backdrop (not the card) closes the modal
+for (const m of [settingsModal, aboutModal]) {
+  m.addEventListener('pointerdown', (e) => { if (e.target === m) closeModal(m) })
+}
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape') return
+  if (settingsModal.classList.contains('open')) closeModal(settingsModal)
+  else if (aboutModal.classList.contains('open')) closeModal(aboutModal)
+  else if (!startPanel.classList.contains('hidden')) closeStartPanel()
+})
+
+// ---- settings controls ----
+const qualitySeg = $('qualitySeg')
+const volSlider = $('volSlider'), volVal = $('volVal')
+const resSlider = $('resSlider'), resVal = $('resVal')
+const sensSlider = $('sensSlider'), sensVal = $('sensVal')
+
+function syncSettingsUI() {
+  const s = getSettings()
+  for (const b of qualitySeg.querySelectorAll('button')) b.classList.toggle('active', b.dataset.q === s.quality)
+  volSlider.value = Math.round(s.volume * 100); volVal.textContent = `${Math.round(s.volume * 100)}%`
+  resSlider.value = Math.round(s.resolutionScale * 100); resVal.textContent = `${Math.round(s.resolutionScale * 100)}%`
+  sensSlider.value = Math.round(s.sensitivity * 100); sensVal.textContent = `${s.sensitivity.toFixed(1)}×`
+}
+qualitySeg.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-q]'); if (b) setSetting('quality', b.dataset.q)
+})
+volSlider.addEventListener('input', () => setSetting('volume', Number(volSlider.value) / 100))
+resSlider.addEventListener('input', () => setSetting('resolutionScale', Number(resSlider.value) / 100))
+sensSlider.addEventListener('input', () => setSetting('sensitivity', Number(sensSlider.value) / 100))
+$('settingsReset').addEventListener('click', () => resetSettings())
+
+onSettingsChange((s, keys) => {
+  if (keys.includes('volume')) audio.setMasterVolume(s.volume)
+  if (keys.includes('quality') || keys.includes('resolutionScale')) applyRenderSettings()
+  syncSettingsUI() // sensitivity is read live by the controls; keep the sliders in sync
+})
+syncSettingsUI()
 
 // controller callbacks
 controller.onFootstep = (intensity) => {
@@ -1085,10 +1180,19 @@ function animate() {
 
   // ----- camera / player by state -----
   if (st === 'title') {
+    // slow ambient drift through Level 0: a gentle breathing sway + a wide,
+    // unhurried pan that keeps the maze moving behind the thin UI. The drift
+    // stays well inside the spawn cell so the camera never clips a wall.
     const sp = level.spawnWorld
-    const yaw = sp.yaw + Math.sin(t * 0.07) * 0.55
-    camera.position.set(sp.x, 1.62 + Math.sin(t * 0.8) * 0.015, sp.z)
-    camera.rotation.set(-0.06 + Math.sin(t * 0.11) * 0.05 + Math.sin(t * 0.9) * 0.004, yaw, 0)
+    const driftX = Math.sin(t * 0.05) * 0.32
+    const driftZ = Math.cos(t * 0.041) * 0.32
+    camera.position.set(sp.x + driftX, 1.62 + Math.sin(t * 0.7) * 0.02, sp.z + driftZ)
+    const yaw = sp.yaw + Math.sin(t * 0.05) * 0.7 + Math.sin(t * 0.11) * 0.04
+    camera.rotation.set(
+      -0.05 + Math.sin(t * 0.09) * 0.04 + Math.sin(t * 0.9) * 0.004,
+      yaw,
+      Math.sin(t * 0.037) * 0.008
+    )
     controller.yaw = sp.yaw; controller.pitch = 0
     controller.pos.set(sp.x, 0, sp.z)
   } else if (st === 'playing') {
@@ -1432,10 +1536,11 @@ function animate() {
     game.fpsTimer = 0; game.fpsAcc = 0; game.fpsFrames = 0
     if (fps < 40 && game.qualityStep < 3 && st === 'playing') {
       game.qualityStep++
+      const scale = getSettings().resolutionScale // never fight the user's resolution slider
       if (game.qualityStep === 1 && bokeh) bokeh.enabled = false
-      else if (game.qualityStep === 2) { renderer.setPixelRatio(1.2); onResize() }
+      else if (game.qualityStep === 2) { renderer.setPixelRatio(1.2 * scale); onResize() }
       else if (game.qualityStep === 3) {
-        renderer.setPixelRatio(1.0); onResize()
+        renderer.setPixelRatio(1.0 * scale); onResize()
         world.group.traverse((o) => { if (o.isMesh && o.renderOrder === 6) o.visible = false })
       }
     }

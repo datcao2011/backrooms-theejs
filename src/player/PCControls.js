@@ -5,7 +5,7 @@
 // into controller.keys (the shared Set PlayerController reads).
 
 export class PCControls {
-  constructor({ canvas, controller, isTouch, getState, onUse, onInteract, onCloseNote, onSelectDigit, onCycle }) {
+  constructor({ canvas, controller, isTouch, getState, onUse, onInteract, onCloseNote, onSelectDigit, onCycle, sens }) {
     this.canvas = canvas
     this.controller = controller
     this.isTouch = !!isTouch
@@ -15,13 +15,14 @@ export class PCControls {
     this.onCloseNote = onCloseNote
     this.onSelectDigit = onSelectDigit
     this.onCycle = onCycle
+    this.sens = typeof sens === 'function' ? sens : () => 1
 
     document.addEventListener('contextmenu', (e) => e.preventDefault())
     if (this.isTouch) return
 
     document.addEventListener('mousemove', (e) => {
       if (this.locked && this.getState() === 'playing') {
-        this.controller.lookDelta(e.movementX, e.movementY, 0.0023)
+        this.controller.lookDelta(e.movementX, e.movementY, 0.0023 * this.sens())
       }
     })
     canvas.addEventListener('mousedown', () => {

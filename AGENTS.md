@@ -53,8 +53,10 @@ src/
 │   ├── HotbarUI.js              # Bottom-center 9-slot UI rendering & selection
 │   ├── ItemRegistry.js          # Lore items catalog (Almond Water, Flashlight, Camera, Notes)
 │   └── InteractionSystem.js     # Raycast interaction (`E` key / Mobile Interact button)
-└── audio/
-    └── AudioEngine.js           # Web Audio API 60Hz hum, footsteps, ambient drones, item SFX
+├── audio/
+│   └── AudioEngine.js           # Web Audio API 60Hz hum, footsteps, ambient drones, item SFX
+└── ui/
+    └── Settings.js              # Persistent menu settings store (quality / volume / resolution scale / sensitivity)
 
 3. Where Specific Systems Live (Quick Reference)
  * 3D Graphics, Lighting & Post-Processing: src/postprocessing/composer.js + src/shaders/*
@@ -62,6 +64,7 @@ src/
  * Mobile Joystick & Touch Buttons: src/player/MobileControls.js (and corresponding CSS in index.html or src/style.css).
    * Buttons required: Jump (Space), Crouch/Crawl (Ctrl), Sprint (Shift), Interact (E), Use Item (F).
  * PC Controls & Pointer Lock: src/player/PCControls.js.
+ * Main Menu & Settings: src/ui/Settings.js (persisted store) + the `#titleScreen` / `.modal` markup in index.html and their styles in src/style.css. The menu is a thin Liminal/VHS overlay over the live Level 0 scene; START opens the level dossier, SETTINGS/ABOUT open translucent modals. Settings (quality/volume/resolution scale/sensitivity) are applied in main.js via `applyRenderSettings()` / `audio.setMasterVolume()` and read live by the controls (`sens` callback).
  * Hotbar & Items: src/inventory/HotbarUI.js & src/inventory/ItemRegistry.js.
  * Procedural Textures (No external assets needed): src/world/textures.js.
  * Level Switching & Exit Triggers: src/world/LevelManager.js.

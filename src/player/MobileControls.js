@@ -6,11 +6,12 @@
 const $ = (id) => document.getElementById(id)
 
 export class MobileControls {
-  constructor(controller, { onUse, onInteract, getState }) {
+  constructor(controller, { onUse, onInteract, getState, sens }) {
     this.controller = controller
     this.onUse = onUse
     this.onInteract = onInteract
     this.getState = getState
+    this.sens = typeof sens === 'function' ? sens : () => 1
     this.layer = $('touchLayer')
     this.joyBase = $('joyBase')
     this.joyStick = $('joyStick')
@@ -129,7 +130,7 @@ export class MobileControls {
     })
     area.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.look.id) return
-      this.controller.lookDelta(e.clientX - this.look.lx, e.clientY - this.look.ly, 0.0044)
+      this.controller.lookDelta(e.clientX - this.look.lx, e.clientY - this.look.ly, 0.0044 * this.sens())
       this.look.lx = e.clientX; this.look.ly = e.clientY
       e.preventDefault()
     })

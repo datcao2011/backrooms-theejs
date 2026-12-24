@@ -256,6 +256,22 @@ metal pipe impacts, steam bursts, breakers, too many bare hands on concrete,
 whispers and scratching from nowhere, Hound barks coordinating across the halls, a valve wheel grinding
 against sludge, one clear elevator bell — and whatever breathes on the other side of a corridor door.
 
+### Main menu
+
+The title screen is a **Liminal Space / VHS found-footage** interface: the live
+three.js scene of Level 0 keeps drifting behind a thin UI (no opaque card), with
+a subtle vignette, faint scanlines and CSS film grain over it. Branding sits
+top-left (`Backrooms ThreeJS` + the muted `Backrooms wikidot playable in webGL`
+watermark); the four primary actions — **START**, **SETTINGS**, **WIKIDOT**,
+**ABOUT** — stack vertically on the left so the right of the screen shows the
+world. Buttons slide/fade in staggered, shift horizontally on hover with a crisp
+left highlight bar and a fluorescent flicker, and the START panel is a clean
+level dossier + seed bar. **SETTINGS** opens a translucent `backdrop-filter`
+modal with working **Graphics Quality** (Low/Med/High), **Master Volume**,
+**Resolution Scale** (50–100 %) and **Look Sensitivity** controls (persisted to
+`localStorage`); **ABOUT** shows the dossier, controls and lore attribution.
+The layout is responsive down to landscape mobile (`100dvh` + safe-area insets).
+
 ## Architecture
 
 ```
@@ -300,6 +316,8 @@ src/
     InteractionSystem.js      crosshair raycast prompts + highlights
   audio/
     AudioEngine.js            procedural hum, machinery, footsteps, whispers, SFX
+  ui/
+    Settings.js               persistent menu settings: quality / volume / resolution scale / sensitivity
 ```
 
 See [AGENTS.md](AGENTS.md) for the conventions and the recipe for adding
