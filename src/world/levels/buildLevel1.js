@@ -5,6 +5,7 @@ import { DustShader } from '../../shaders/dustShader.js'
 import { ConeShader } from '../../shaders/volumetricLight.js'
 import { GlitchWallShader } from '../../shaders/vhsGlitch.js'
 import { thermosMesh, energyBarMesh, batteryMesh, flashlightPropMesh } from '../props/propBuilders.js'
+import { symbolTexture } from '../props/symbolTex.js'
 
 // Builds Level 1 "Habitable Zone": wide concrete halls with pillar grids and
 // ceiling pipe runs, three sealed corridor complexes (green EXIT doors, lower
@@ -1146,11 +1147,24 @@ export function buildLevel1(level, tex) {
         panel.rotation.y = ry
         panel.userData.use = { kind: 'l154', prompt: 'Enter the Laser Game', range: 2.8 }
         group.add(panel); l154Uses.push(panel)
+        // colored frame around the doorway so the 154 door stands out
+        const frameMat = track(new THREE.MeshStandardMaterial({ color: doorColor, emissive: doorColor, emissiveIntensity: 0.45, roughness: 0.5 }), 'mat')
+        const horiz = (side === 'N' || side === 'S')
+        const addFrame = (cx, cy, cz, sx, sy, sz) => { const m = new THREE.Mesh(track(new THREE.BoxGeometry(sx, sy, sz), 'geo'), frameMat); m.position.set(cx, cy, cz); group.add(m) }
+        if (horiz) {
+          addFrame(dx + nx * 0.12, WALL_H - 0.18, dz + nz * 0.12, 1.9, 0.36, 0.55)
+          addFrame(dx + nx * 0.12 - 0.95, WALL_H / 2, dz + nz * 0.12, 0.36, WALL_H, 0.55)
+          addFrame(dx + nx * 0.12 + 0.95, WALL_H / 2, dz + nz * 0.12, 0.36, WALL_H, 0.55)
+        } else {
+          addFrame(dx + nx * 0.12, WALL_H - 0.18, dz + nz * 0.12, 0.55, 0.36, 1.9)
+          addFrame(dx + nx * 0.12, WALL_H / 2, dz + nz * 0.12 - 0.95, 0.55, WALL_H, 0.36)
+          addFrame(dx + nx * 0.12, WALL_H / 2, dz + nz * 0.12 + 0.95, 0.55, WALL_H, 0.36)
+        }
         const dl = new THREE.PointLight(doorColor, 2.0, 8, 1.8)
         dl.position.set(dc.x, 2.0, dc.z); group.add(dl)
-        const sym = new THREE.Mesh(track(new THREE.PlaneGeometry(0.9, 0.9), 'geo'),
-          track(new THREE.MeshBasicMaterial({ color: doorColor }), 'mat'))
-        sym.position.set(dx + nx * 0.22, 1.5, dz + nz * 0.22)
+        const sym = new THREE.Mesh(track(new THREE.PlaneGeometry(0.95, 0.95), 'geo'),
+          track(new THREE.MeshBasicMaterial({ map: track(symbolTexture('line', doorColor), 'tex') }), 'mat'))
+        sym.position.set(dx + nx * 0.22, 1.6, dz + nz * 0.22)
         sym.rotation.y = Math.atan2(nx, nz)
         group.add(sym)
       }

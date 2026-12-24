@@ -1466,6 +1466,7 @@ function animate() {
     fwd: { x: -Math.sin(controller.yaw), z: -Math.cos(controller.yaw) },
     playing: st === 'playing' && game.collapseT < 0 && $('pauseOverlay').classList.contains('hidden'),
     moving: controller.moving, crouching: controller.crouchAmount > 0.4,
+    playerY: controller.pos.y, playerTop: controller.pos.y + controller.eyeHeight,
     viewH: innerHeight * renderer.getPixelRatio()
   } : undefined)
 

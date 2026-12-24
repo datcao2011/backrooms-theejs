@@ -43,7 +43,7 @@ src/
    │   └── buildLevel154.js     # Level 154 meshes + Laser Game logic: stone halls, colored bulbs, lasers, pendants, win/lose
 │   ├── entities/
 │   │   └── Clump.js             # Entity 5: instanced limbs, IK gait, hunts by sound
-│   └── props/                   # Procedural 3D props (item meshes in propBuilders.js)
+│   └── props/                   # Procedural 3D props (item meshes in propBuilders.js, symbolTex.js door symbols)
 │       ├── utilityKit.js        # Merged-geometry kit: pipes, machines, doors, furniture → few meshes per section
 │       └── level2Decor.js       # Level 2 tunnel shell, light fittings, EL3A map, Windows' canvases
 ├── player/                      # Player physics, camera & unified input
@@ -74,7 +74,7 @@ src/
    * Current flow: exiting/noclipping out of Level 0 arrives on Level 1 (white-fade + toast); exiting Level 1's pipe throat arrives on Level 2; Level 2's powered "3" door arrives on Level 3; Level 3's powered elevator arrives on Level 4; Level 4's card-locked STAIRWELL triggers the "COMING SOON" overlay for Level 5. Back doors: Level 2's "1" door → Level 1, Level 3's "2" door → Level 2, Level 4's west elevator → Level 3 (world events + `startNoclip(target, push)`).
    * Exits are one table in main.js: `NEXT_LEVEL` (null = COMING SOON) + `arriveLevel(name)`.
    * The title screen has a LEVEL 0 / 1 / 2 / 3 / 4 / 154 picker (activateLevel + title-card copy swap in main.js).
-   * Level 154 ("The Laser Game") is a side level entered from **Level 1**: `buildLevel1.js` places a light-blue symbol door (a `use` mesh) at the end of a corridor; interacting with it pushes the `toLevel154` event, which main.js turns into `startNoclip('level154')`. Winning a laser room (taking the pendant) pushes a `win` event → `startNoclip('level1')`. `NEXT_LEVEL.level154 = 'level1'`.
+   * Level 154 ("The Laser Game") is a side level entered from **Level 1**: `buildLevel1.js` places a light-blue symbol door (a `use` mesh) at the end of a corridor; interacting with it pushes the `toLevel154` event, which main.js turns into `startNoclip('level154')`. Winning a laser room (taking the pendant) pushes a `win` event → `startNoclip('level1')`. `NEXT_LEVEL.level154 = 'level1'`. Each of the five room doors is painted with its shape via `props/symbolTex.js` (`symbolTexture(type,color)` → CanvasTexture) inside a glowing colored frame, so they are distinguishable. The LINE and CIRCLE rooms use **low laser beams the player must jump**: `addLaser` takes a `y0`/`y1` height band and the collision test in `updateRoom` is height-aware via `opts.playerY`/`opts.playerTop` (supplied by `world.update` from `controller.pos.y` and `controller.eyeHeight`) — a beam whose band sits below the feet or above the head is skipped, so jumping clears a low beam.
 4. How to Add a New Level (e.g., Level 5)
 When asked to build a new level:
  * Fetch Lore First: Check https://backrooms-wiki.wikidot.com/level-X for architecture, lighting, entities, items, and exits.

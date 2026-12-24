@@ -208,13 +208,16 @@ the only way out of Level 154 is to win one.
   twists without end. The temperature rises as you near a laser room —
   and the bulbs tint toward that room's color, so the lights are your map.
   No food, no water, no entities. Just find a door.
-- **Five symbol doors, five games.** Each door is a different challenge,
-  and the door **locks behind you** once the game starts:
-  - **LINE (light blue).** Static beams and a **60-second timer** on the far
-    wall. Reach the pendant before it hits zero, or the pedestal retracts
-    and the door unlocks (a loss).
-  - **CIRCLE (yellow).** Beams that **slowly rotate**, no timer. The weakest
-    beams in the level — a graze here only singes you.
+- **Five symbol doors, five games.** Each door is **painted with its shape**
+  (line / circle / triangle / square / pentagon) inside a glowing colored
+  frame, so you can tell them apart from down the corridor. Each is a
+  different challenge, and the door **locks behind you** once the game starts:
+  - **LINE (light blue).** Weave past the gap-fences and **jump the low
+    beams** — plus a **60-second timer** on the far wall. Reach the pendant
+    before it hits zero, or the pedestal retracts and the door unlocks (a loss).
+  - **CIRCLE (yellow).** Low beams that **slowly rotate** — **jump them** as
+    they sweep past. No timer. The weakest beams in the level; a graze here
+    only singes you.
   - **TRIANGLE (red).** One sweeping beam and **seven prisms**. Activate all
     seven prisms **[E]** to lift the pendant's casing, then take it.
   - **SQUARE (green).** A solid floor-to-ceiling wall of light with a
@@ -223,7 +226,8 @@ the only way out of Level 154 is to win one.
     entrance. Sprint the length of the room and grab the pendant before it
     catches you.
 - **The beams burn.** Touching a laser costs sanity and spikes the glitch —
-  the deeper rooms hit harder. Weave, wait, and read the pattern.
+  the deeper rooms hit harder. Weave, **jump the low beams**, wait, and read
+  the pattern.
 - **The way out:** reach the pedestal and **take the pendant [E]**. Winning
   carries you back to **Level 1**, in front of the door you came through.
   You keep the pendant.
@@ -349,6 +353,7 @@ src/
       Clump.js                instanced limbs with two-bone IK, hunts by sound
     props/
       propBuilders.js         thermos / flashlight / camcorder / bar / battery / jar meshes
+      symbolTex.js            canvas-drawn shape symbols for the Level 154 doors
       utilityKit.js           pipes, machines, doors, furniture merged into a few meshes per section
       level2Decor.js          Level 2 shell, light fittings, the EL3A wall map
   player/
