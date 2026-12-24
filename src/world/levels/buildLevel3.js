@@ -1448,7 +1448,7 @@ export function buildLevel3(level, tex) {
   const smiler = { active: false, dist: 999 } // nearest Hound, through the fields main.js reads
   const flickerObj = { active: false } // "the lights are wrong here" (hotspots)
   const eye = { x: level.spawnWorld.x, z: level.spawnWorld.z }
-  let surgeT = 0, sparkT = 0, maimT = 0, hushT = 0
+  let surgeT = 0, sparkT = 0, maimT = 0, hushT = 0, shockT = 0
   const elevatorR = rectW(roomOf('elevator'))
 
   // line of sight for pickup vetoes (crouch gates don't block sight: you can see under)
@@ -1479,6 +1479,130 @@ export function buildLevel3(level, tex) {
     return false
   }
   const canReach = (rec) => !!rec.kind || !blocked(eye.x, eye.z, rec.x, rec.z)
+
+  // ---------- electrified pools: snapped live wires breathing into the sludge ----------
+  const electrified = []
+  {
+    const chosen = []
+    const cand = level.sludgePools.map((p, i) => ({ p, i })).filter((c) => c.i !== 1).sort((a, b) => b.p.r - a.p.r)
+    for (const c of cand) {
+      if (chosen.length >= 4) break
+      if (chosen.some((o) => Math.hypot(o.p.x - c.p.x, o.p.z - c.p.z) < 13)) continue
+      chosen.push(c)
+    }
+    const wireMat = track(new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.85 }), 'mat')
+    const jboxMat = track(new THREE.MeshStandardMaterial({ map: tex.paintMetal, color: 0x77726a, roughness: 0.55, metalness: 0.55 }), 'mat')
+    const nearestWall = (px, pz) => {
+      let best = null, bd = 1e9
+      for (let xi = 0; xi <= W; xi++) for (let z = 0; z < H; z++) {
+        if (!level.vWall[xi][z]) continue
+        const cx = xi * CELL, cz = Math.max(z * CELL, Math.min((z + 1) * CELL, pz))
+        const d = Math.hypot(cx - px, cz - pz)
+        if (d < bd) { bd = d; best = { x: cx, z: cz } }
+      }
+      for (let x = 0; x < W; x++) for (let zi = 0; zi <= H; zi++) {
+        if (!level.hWall[x][zi]) continue
+        const cz = zi * CELL, cx = Math.max(x * CELL, Math.min((x + 1) * CELL, px))
+        const d = Math.hypot(cx - px, cz - pz)
+        if (d < bd) { bd = d; best = { x: cx, z: cz } }
+      }
+      return bd < 7 ? best : null
+    }
+    const hangCable = (from, to, sag) => {
+      const m1 = from.clone().lerp(to, 0.35); m1.y -= sag
+      const m2 = from.clone().lerp(to, 0.72); m2.y -= sag * 0.45
+      const curve = new THREE.CatmullRomCurve3([from.clone(), m1, m2, to.clone()])
+      const m = new THREE.Mesh(track(new THREE.TubeGeometry(curve, 22, 0.021, 6), 'geo'), wireMat)
+      m.castShadow = true
+      group.add(m)
+    }
+    for (const { p } of chosen) {
+      const tip = new THREE.Vector3(p.x + (rng() - 0.5) * p.r * 0.5, 0.3, p.z + (rng() - 0.5) * p.r * 0.5)
+      const wallPt = nearestWall(p.x, p.z)
+      let mountP
+      if (wallPt) {
+        const nx2 = p.x - wallPt.x, nz2 = p.z - wallPt.z
+        const nl = Math.hypot(nx2, nz2) || 1
+        mountP = new THREE.Vector3(wallPt.x + nx2 / nl * 0.17, WALL_H - 0.55, wallPt.z + nz2 / nl * 0.17)
+        const jbox = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.32, 0.13), 'geo'), jboxMat)
+        jbox.position.copy(mountP)
+        jbox.rotation.y = Math.atan2(nx2 / nl, nz2 / nl)
+        jbox.castShadow = true
+        group.add(jbox)
+      } else {
+        mountP = new THREE.Vector3(tip.x, WALL_H - 0.06, tip.z)
+        const conduit = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8), 'geo'), jboxMat)
+        conduit.position.set(tip.x, WALL_H - 0.2, tip.z)
+        group.add(conduit)
+      }
+      hangCable(mountP, tip, 0.5)
+      // the other conductor of the snapped pair, dead, hanging shorter beside it
+      const stubEnd = mountP.clone()
+      stubEnd.y -= 0.8 + rng() * 0.4
+      stubEnd.x += (rng() - 0.5) * 0.3; stubEnd.z += (rng() - 0.5) * 0.3
+      hangCable(mountP, stubEnd, 0.12)
+      // frayed copper strands at the live tip
+      const tipMat = track(new THREE.MeshStandardMaterial({ color: 0x9a7440, roughness: 0.35, metalness: 0.85, emissive: 0x88bbff, emissiveIntensity: 0.06 }), 'mat')
+      for (let i = 0; i < 3; i++) {
+        const sMesh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.004, 0.002, 0.16, 5), 'geo'), tipMat)
+        const a = rng() * 6.28
+        sMesh.position.set(tip.x + Math.cos(a) * 0.045, tip.y - 0.06, tip.z + Math.sin(a) * 0.045)
+        sMesh.rotation.set(Math.sin(a) * 0.7, 0, Math.cos(a) * 0.7)
+        group.add(sMesh)
+      }
+      // spark particles + arc line + strobe light
+      const SN = 48
+      const sPos = new Float32Array(SN * 3).fill(-10)
+      const sGeo = track(new THREE.BufferGeometry(), 'geo')
+      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3))
+      const sMat = track(new THREE.PointsMaterial({ color: 0xffc873, size: 0.045, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }), 'mat')
+      const sparks = new THREE.Points(sGeo, sMat)
+      sparks.frustumCulled = false
+      sparks.renderOrder = 8
+      group.add(sparks)
+      const lGeo = track(new THREE.BufferGeometry(), 'geo')
+      lGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3))
+      const lMat = track(new THREE.LineBasicMaterial({ color: 0xa8d4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), 'mat')
+      const arc = new THREE.Line(lGeo, lMat)
+      arc.frustumCulled = false
+      arc.renderOrder = 8
+      group.add(arc)
+      const bolt = new THREE.PointLight(0xbfd9ff, 0, 8.5, 1.8)
+      bolt.position.set(tip.x, 0.55, tip.z)
+      group.add(bolt)
+      electrified.push({
+        pool: p, tip, phase: 'quiet', phaseT: 0.8 + rng() * 3.5, burstT: 0, evT: 0, shockCd: 0, arcLife: 0,
+        posAttr: sGeo.attributes.position, vel: new Float32Array(SN * 3), life: new Float32Array(SN),
+        lineGeo: lGeo, lineMat: lMat, light: bolt, tipMat
+      })
+    }
+  }
+  function spawnSparks(ep, count, power) {
+    const pos = ep.posAttr.array
+    for (let n = 0; n < count; n++) {
+      let idx = -1
+      for (let j = 0; j < ep.life.length; j++) if (ep.life[j] <= 0) { idx = j; break }
+      if (idx < 0) break
+      ep.life[idx] = 0.16 + Math.random() * 0.3
+      const k = idx * 3
+      pos[k] = ep.tip.x; pos[k + 1] = ep.tip.y; pos[k + 2] = ep.tip.z
+      const a = Math.random() * 6.283, sp = (0.5 + Math.random() * 1.9) * power
+      ep.vel[k] = Math.cos(a) * sp
+      ep.vel[k + 1] = (Math.random() * 1.5 - 0.35) * power
+      ep.vel[k + 2] = Math.sin(a) * sp
+    }
+    ep.posAttr.needsUpdate = true
+    const lp = ep.lineGeo.attributes.position.array
+    const hx = ep.tip.x + (Math.random() - 0.5) * 0.55, hz = ep.tip.z + (Math.random() - 0.5) * 0.55
+    for (let i = 0; i < 6; i++) {
+      const f = i / 5, jag = i > 0 && i < 5
+      lp[i * 3] = ep.tip.x + (hx - ep.tip.x) * f + (jag ? (Math.random() - 0.5) * 0.15 : 0)
+      lp[i * 3 + 1] = ep.tip.y + (0.03 - ep.tip.y) * f
+      lp[i * 3 + 2] = ep.tip.z + (hz - ep.tip.z) * f + (jag ? (Math.random() - 0.5) * 0.15 : 0)
+    }
+    ep.lineGeo.attributes.position.needsUpdate = true
+    ep.arcLife = 0.09
+  }
 
   // ---------- pickups: the station restocks itself (abundance anomaly) ----------
   const pickups = [], crates = []
@@ -1854,6 +1978,65 @@ export function buildLevel3(level, tex) {
         break
       }
     }
+    // electrified pools: quiet -> crackling charge -> discharge. Standing in
+    // the pool while it discharges puts the current through you.
+    shockT -= dt
+    for (const ep of electrified) {
+      ep.evT -= dt; ep.shockCd -= dt; ep.phaseT -= dt
+      if (ep.phaseT <= 0) {
+        if (ep.phase === 'quiet') { ep.phase = 'charge'; ep.phaseT = 0.85 + Math.random() * 0.45 }
+        else if (ep.phase === 'charge') {
+          ep.phase = 'discharge'; ep.phaseT = 1.1 + Math.random() * 0.8; ep.burstT = 0
+          spawnSparks(ep, 16, 1.15)
+          if (live && ep.evT <= 0) { events.push({ type: 'sparkArc', x: ep.tip.x, z: ep.tip.z, dist: Math.hypot(px - ep.tip.x, pz - ep.tip.z), level: 1 }); ep.evT = 0.7 }
+        } else { ep.phase = 'quiet'; ep.phaseT = 2.2 + Math.random() * 3.8 }
+      }
+      if (ep.phase === 'discharge') {
+        ep.burstT -= dt
+        if (ep.burstT <= 0) {
+          ep.burstT = 0.05 + Math.random() * 0.11
+          spawnSparks(ep, 10 + ((Math.random() * 8) | 0), 1.1)
+          if (live && ep.evT <= 0 && Math.random() < 0.55) { events.push({ type: 'sparkArc', x: ep.tip.x, z: ep.tip.z, dist: Math.hypot(px - ep.tip.x, pz - ep.tip.z), level: 0.7 }); ep.evT = 0.7 }
+        }
+        ep.light.intensity = 13 + Math.random() * 21
+        ep.tipMat.emissiveIntensity = 2.4
+        if (ep.shockCd <= 0 && Math.hypot(px - ep.pool.x, pz - ep.pool.z) < ep.pool.r * 0.85) {
+          ep.shockCd = ep.phaseT + 1.4
+          shockT = 0.85
+          spawnSparks(ep, 22, 1.5)
+          if (live) events.push({ type: 'shock', x: ep.tip.x, z: ep.tip.z, dist: Math.hypot(px - ep.tip.x, pz - ep.tip.z) })
+        }
+      } else if (ep.phase === 'charge') {
+        ep.burstT -= dt
+        if (ep.burstT <= 0) {
+          ep.burstT = 0.16 + Math.random() * 0.26
+          spawnSparks(ep, 3, 0.55)
+          if (live && ep.evT <= 0) { events.push({ type: 'sparkArc', x: ep.tip.x, z: ep.tip.z, dist: Math.hypot(px - ep.tip.x, pz - ep.tip.z), level: 0.3 }); ep.evT = 1.3 }
+        }
+        ep.light.intensity = Math.random() < 0.4 ? 3.2 : 0.4
+        ep.tipMat.emissiveIntensity = 0.6 + Math.random() * 0.5
+      } else {
+        ep.burstT -= dt
+        if (ep.burstT <= 0) { ep.burstT = 1.1 + Math.random() * 1.7; spawnSparks(ep, 1, 0.4) }
+        ep.light.intensity = 0
+        ep.tipMat.emissiveIntensity = 0.06
+      }
+      const pos = ep.posAttr.array
+      for (let j = 0; j < ep.life.length; j++) {
+        if (ep.life[j] <= 0) continue
+        ep.life[j] -= dt
+        const k = j * 3
+        if (ep.life[j] <= 0) { pos[k + 1] = -10; continue }
+        ep.vel[k + 1] -= 5.5 * dt
+        pos[k] += ep.vel[k] * dt; pos[k + 1] += ep.vel[k + 1] * dt; pos[k + 2] += ep.vel[k + 2] * dt
+        if (pos[k + 1] < 0.03) { pos[k + 1] = 0.03; ep.vel[k + 1] *= -0.25; ep.vel[k] *= 0.7; ep.vel[k + 2] *= 0.7 }
+      }
+      ep.posAttr.needsUpdate = true
+      if (ep.arcLife > 0) { ep.arcLife -= dt; ep.lineMat.opacity = Math.max(0, ep.arcLife / 0.09) * 0.9 }
+      else ep.lineMat.opacity = 0
+    }
+    if (shockT > 0) fx.slow = Math.min(fx.slow, 0.35)
+
     const inHs = level.inHotspot(pc.x, pc.z)
     flickerObj.active = inHs && !safe
     if (inHs) {
@@ -2094,7 +2277,7 @@ export function buildLevel3(level, tex) {
     group, colliders, fixtures, pickups, crates, figure: null, smiler,
     flicker: flickerObj, events, playerEffect, uses,
     exit: ex, exitPlane: null, exitPush: { x: ex.nx, z: ex.nz }, exitState: elevatorState,
-    state, hounds,
+    state, hounds, electrified,
     update, interact, canReach, pourSilence: (x, z, seconds) => { hushT = seconds }, nearestOnFixture, gazeIntensity, litNear,
     inSafe, inManila: inSafe, crossedExit, exitProximity,
     machinery: 0, silenced: false, here: null,

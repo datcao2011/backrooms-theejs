@@ -36,7 +36,7 @@ src/
 │   │   ├── level2.js            # Level 2 ("Abandoned Utility Halls") 45° tunnel graph, circuits, tramway, doors, navigation
 │   │   ├── buildLevel2.js       # Level 2 meshes: doors, breakers, steam, voltage sags, Smiler, Windows, Clump hosting
 │   │   ├── level3.js            # Level 3 ("Electrical Station") brick maze, rooms, crawls, vistas, sludge/steam, valve→breaker→elevator
-│   │   ├── buildLevel3.js       # Level 3 meshes: Hounds (BFS + gait hearing), Base Gamma, purpur, elevator, fixtures
+│   │   ├── buildLevel3.js       # Level 3 meshes: Hounds (BFS + gait hearing), Base Gamma, purpur, elevator, fixtures, live-wire pools
    │   ├── level4.js            # Level 4 ("Abandoned Office") office grid, room blocks, cubicle partitions, dark wing, blacked/trap windows
    │   └── buildLevel4.js       # Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard→stairwell quest, troffer light pool
 │   ├── entities/
