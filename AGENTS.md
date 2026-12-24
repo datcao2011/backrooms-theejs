@@ -36,7 +36,9 @@ src/
 │   │   ├── level2.js            # Level 2 ("Abandoned Utility Halls") 45° tunnel graph, circuits, tramway, doors, navigation
 │   │   ├── buildLevel2.js       # Level 2 meshes: doors, breakers, steam, voltage sags, Smiler, Windows, Clump hosting
 │   │   ├── level3.js            # Level 3 ("Electrical Station") brick maze, rooms, crawls, vistas, sludge/steam, valve→breaker→elevator
-│   │   └── buildLevel3.js       # Level 3 meshes: Hounds (BFS + gait hearing), Base Gamma, purpur, elevator, fixtures
+│   │   ├── buildLevel3.js       # Level 3 meshes: Hounds (BFS + gait hearing), Base Gamma, purpur, elevator, fixtures
+   │   ├── level4.js            # Level 4 ("Abandoned Office") office grid, room blocks, cubicle partitions, dark wing, blacked/trap windows
+   │   └── buildLevel4.js       # Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard→stairwell quest, troffer light pool
 │   ├── entities/
 │   │   └── Clump.js             # Entity 5: instanced limbs, IK gait, hunts by sound
 │   └── props/                   # Procedural 3D props (item meshes in propBuilders.js)
@@ -63,10 +65,10 @@ src/
  * Hotbar & Items: src/inventory/HotbarUI.js & src/inventory/ItemRegistry.js.
  * Procedural Textures (No external assets needed): src/world/textures.js.
  * Level Switching & Exit Triggers: src/world/LevelManager.js.
-   * Current flow: exiting/noclipping out of Level 0 arrives on Level 1 (white-fade + toast); exiting Level 1's pipe throat arrives on Level 2; Level 2's powered "3" door arrives on Level 3; Level 3's powered elevator triggers the "COMING SOON" overlay for Level 4. Back doors: Level 2's "1" door → Level 1, Level 3's "2" door → Level 2 (world events + `startNoclip(target, push)`).
+   * Current flow: exiting/noclipping out of Level 0 arrives on Level 1 (white-fade + toast); exiting Level 1's pipe throat arrives on Level 2; Level 2's powered "3" door arrives on Level 3; Level 3's powered elevator arrives on Level 4; Level 4's card-locked STAIRWELL triggers the "COMING SOON" overlay for Level 5. Back doors: Level 2's "1" door → Level 1, Level 3's "2" door → Level 2, Level 4's west elevator → Level 3 (world events + `startNoclip(target, push)`).
    * Exits are one table in main.js: `NEXT_LEVEL` (null = COMING SOON) + `arriveLevel(name)`.
-   * The title screen has a LEVEL 0 / 1 / 2 / 3 picker (activateLevel + title-card copy swap in main.js).
-4. How to Add a New Level (e.g., Level 4)
+   * The title screen has a LEVEL 0 / 1 / 2 / 3 / 4 picker (activateLevel + title-card copy swap in main.js).
+4. How to Add a New Level (e.g., Level 5)
 When asked to build a new level:
  * Fetch Lore First: Check https://backrooms-wiki.wikidot.com/level-X for architecture, lighting, entities, items, and exits.
  * Create src/world/levels/levelX.js (data) + src/world/levels/buildLevelX.js (meshes) — copy the split used by level1.js/buildLevel1.js (axis-aligned halls) or level2.js/buildLevel2.js (angled tunnels):

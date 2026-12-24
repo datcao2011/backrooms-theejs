@@ -129,6 +129,12 @@ function applyLevelMood(name) {
     hemi.color.set(0xb0a294); hemi.groundColor.set(0x16120e); hemi.intensity = 0.06
     amb.color.set(0x37302a); amb.intensity = 0.035
     overheadShadow.color.set(0xe8e2d2)
+  } else if (name === 'level4') {
+    scene.background.set(0x101214)
+    scene.fog.color.set(0x8f968f); scene.fog.density = 0.026
+    hemi.color.set(0xbcc2bc); hemi.groundColor.set(0x2e302c); hemi.intensity = 0.12
+    amb.color.set(0x50534e); amb.intensity = 0.05
+    overheadShadow.color.set(0xf2f0e6)
   } else {
     scene.background.set(0x241d0e)
     scene.fog.color.set(0x3a2f14); scene.fog.density = 0.05
@@ -160,10 +166,16 @@ const LEVEL_COPY = {
     objective: 'The elevator needs main power. Boiler first, Generator Hall second — and nothing down here hunts by sight alone.',
     toast: 'Level 3 — Electrical Station. Mind the gates. Mind the dark. Mind what\'s listening.',
     collapse: 'You come to in a brick hall, hands cleaner than you left them. That\'s worse.'
+  },
+  level4: {
+    objective: 'Stock up, then find the staff keycard in the Security Office (far north-east). The way down is the locked stairwell, south wall centre.',
+    objectiveAlt: 'This floor is safe. The next one may not be — fill your pockets while the water is free.',
+    toast: 'Level 4 — Abandoned Office. Safe, secure, minimal entities. The windows were blacked out for a reason.',
+    collapse: 'You surface in a quiet office, chair tipped over, coffee still warm. You do not remember falling out of the elevator.'
   }
 }
 // where each level's exit leads (null: nothing built past it yet)
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: null }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: null }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -589,6 +601,13 @@ const TITLE_COPY = {
     quote: 'An old electrical facility that never got the memo about being abandoned. The machinery runs itself, the pipes carry something black and hot, and behind the indestructible bars, something tall is learning your habits. The supplies are endless. So is the attention.',
     obj: 'Open the <b>sludge valve</b> in the Boiler Room. Let the pressure build. Throw the <b>main breaker</b> in the Generator Hall. Then take the <b>elevator</b> down — quietly.',
     diffNum: 5, diff: ['Extreme Danger.', 'Unsecure.', 'High Entity Count.']
+  },
+  level4: {
+    h1: 'LEVEL&nbsp;4',
+    sub: '“ A B A N D O N E D &nbsp; O F F I C E ”',
+    quote: 'An empty office building, frozen at 4:47 PM. Almost all the windows are blacked out — and the ones that were not are traps. This is the safest floor in the building. It is also the best-stocked. Wander. Gather. Leave before the standing figures gather too.',
+    obj: 'Find the <b>staff keycard</b> in the Security Office (far north-east). Swipe it at the <b>stairwell door</b> in the south wall. Then go down — and take the Almond Water with you.',
+    diffNum: 1, diff: ['Safe.', 'Secure.', 'Minimal Entities.']
   }
 }
 let pickedLevel = 'level0'
@@ -602,7 +621,7 @@ function setTitleCard(name) {
   document.querySelector('.diffNum').textContent = c.diffNum
   for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3' }
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4' }
 for (const [id, name] of Object.entries(PICKERS)) {
   $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
 }
@@ -643,7 +662,7 @@ function startNoclip(target = NEXT_LEVEL[levelName], push = world.exitPush) {
   game.endingT = 0
   game.endTarget = target
   game.endPush = push
-  if (levelName === 'level2' || levelName === 'level3') audio.doorOpen(true)
+  if (levelName === 'level2' || levelName === 'level3' || levelName === 'level4') audio.doorOpen(true)
   else audio.noclipFall()
   if (document.pointerLockElement) document.exitPointerLock()
   $('interactPrompt').classList.add('hidden')
@@ -878,6 +897,66 @@ function updateLevel3(dt, prox) {
   else setObjective(LEVEL_COPY.level3.objective)
 }
 
+const LEVEL4_EVENTS = {
+  back() { startNoclip('level3', { x: -1, z: 0 }) },
+  keycardTaken() {
+    hotbar.add('keycard', 1)
+    audio.keycardBeep(true)
+    toast('A heavy yellow staff keycard, warm from the desk lamp. The STAIRWELL door in the south wall — dead centre — wants exactly this.', 5200)
+    game.told.add('keycardTaken')
+  },
+  keycardDenied() {
+    audio.keycardBeep(false)
+    toast('The reader blinks red and holds. STAFF KEYCARD REQUIRED. Security Office — far north-east corner, a yellow card on the desk.', 4600)
+    game.told.add('exitSeen')
+  },
+  stairOpen() {
+    audio.keycardBeep(true)
+    audio.doorOpen(true)
+    toast('Green light. The stairwell exhales cold air up the steps — Level 5 weather. Down.', 4800)
+    game.told.add('stairOpen')
+  },
+  phoneRing(ev) { if (ev.dist < 17) audio.phoneRing(Math.max(0.2, 1 - ev.dist / 17), panTo(ev.x, ev.z)) },
+  phoneAnswer() {
+    hurtSanity(5)
+    toast('A dial tone. Then breathing that matches yours, cut off mid-word. Then nothing. It will ring again — some evening, on some desk.', 5200)
+  },
+  trapSpring() {
+    hurtSanity(20)
+    game.glitchSpike = Math.max(game.glitchSpike, 1.1)
+    audio.sting()
+    toast('The warm room steps out of the glass and closes around you — then thinks better of you and lets the light go out. Do not look through lit windows.', 5400)
+  },
+  dullerSeen() {
+    if (once('duller4', 'A tall grey figure is standing between the cubicles, turned to the wall. It has not moved. Do not stare at it. Keep walking.')) audio.whisper()
+  },
+  roomEnter(ev) {
+    const lines = {
+      baseomega: 'BASE OMEGA — bunks, lanterns, a noticeboard with the whole floor mapped on it. The only guarded room in the building.',
+      security: 'SECURITY OFFICE. Four screens, one clock stopped at 4:47, and a desk waiting for its keycard.',
+      executive: 'EXECUTIVE SUITE. The best desk in the building. Its occupant apparently never took the windows memo personally — mostly.',
+      meetinga: 'MEETING ROOM A. The agenda is still on the whiteboard. Item 3 is circled twice, in red.',
+      meetingb: 'MEETING ROOM B. One chair faces the wall. Nobody remembers pushing it in.',
+      breakroom: 'BREAK ROOM. The vending machines hum, the cooler gurgles, and — against every rule of the Backrooms — the Almond Water is free.',
+      serverroom: 'SERVER WING. The lights gave up hours ago. The racks did not.'
+    }
+    if (lines[ev.room]) toast(lines[ev.room], 4400)
+    if (ev.room === 'security') game.told.add('room-security')
+    if (ev.room === 'baseomega') game.told.add('room-omega')
+  }
+}
+function updateLevel4(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL4_EVENTS[ev.type]) LEVEL4_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  if (fx) hurtSanity(fx.sanity * dt)
+  const st = world.state
+  if (prox > 0.35 && world.exitState.opening) setObjective('The stairwell door is swinging open. In. Down. Now.')
+  else if (st.hasKeycard) setObjective('Swipe the staff keycard at the STAIRWELL door — south wall, dead centre.')
+  else if (game.told.has('room-security')) setObjective('The yellow staff keycard lives on the Security Office desk — far north-east.')
+  else if (game.told.has('exitSeen')) setObjective('The stairwell wants a staff keycard. Security Office, far north-east.')
+  else setObjective(LEVEL_COPY.level4.objective)
+}
+
 // ============================ helpers ============================
 function pointBlocked(x, z, pad = 0.4) {
   for (const c of world.colliders) {
@@ -1025,6 +1104,7 @@ function animate() {
       game.corridorFound = true // Level 1's corridors, or Level 2's EL3A
       if (levelName === 'level2') toast('EL3A — OFFICE SPACE. Warm light, a kettle, a map. Nothing follows you in here.', 4600)
       else if (levelName === 'level3') toast('BASE GAMMA. Warm light, a kettle, a working television — showing static. Nothing follows you in here. Mind the finger prick on your way out.', 5200)
+      else if (levelName === 'level4') toast('BASE OMEGA — M.E.G. headquarters. Bunks, lanterns, guards at the elevator. Stock up here: the Almond Water only gets rarer from here down.', 5400)
       else {
         setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
         audio.whisper()
@@ -1087,6 +1167,7 @@ function animate() {
       }
     } else if (levelName === 'level2') updateLevel2(dt, prox)
     else if (levelName === 'level3') updateLevel3(dt, prox)
+    else if (levelName === 'level4') updateLevel4(dt, prox)
     else {
       if (prox > 0.5 && !game.exitHinted) {
         game.exitHinted = true

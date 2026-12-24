@@ -525,6 +525,74 @@ export function makeTextures() {
       speckle(ctx, S, 4200, ['#666', '#aaa'], 0.15, 0.4, 2)
     }, { srgb: false, repeat: true })
   }
+  // Level 4 office shell: pale drywall with a chair rail, blue-grey carpet
+  // tiles, grey cubicle fabric. Clean at a glance, filthy up close.
+  const officeWall = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#a9aea6'; ctx.fillRect(0, 0, S, S)
+      dampBlotches(ctx, S, 8, 'rgba(120,116,100,1)', 0.16)
+      dampBlotches(ctx, S, 5, 'rgba(226,228,220,1)', 0.12)
+      // panel seams every 128px, top aligned to tile vertically
+      ctx.strokeStyle = 'rgba(70,72,68,0.35)'; ctx.lineWidth = 2
+      for (let x = 0; x <= S; x += 128) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S); ctx.stroke() }
+      // chair-rail bumper at sitting height (canvas y 62-68% of the 3.05 m wall)
+      ctx.fillStyle = '#7e847c'; ctx.fillRect(0, S * 0.62, S, S * 0.06)
+      ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(0, S * 0.62, S, 3)
+      ctx.fillStyle = 'rgba(40,42,40,0.4)'; ctx.fillRect(0, S * 0.675, S, 3)
+      // baseboard
+      ctx.fillStyle = '#4c4f4c'; ctx.fillRect(0, S * 0.94, S, S * 0.06)
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(0, S * 0.94, S, 2)
+      // scuffs, mostly low
+      for (let i = 0; i < 260; i++) {
+        const y = S * 0.35 + Math.random() * S * 0.65
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(52,52,50,0.35)' : 'rgba(210,212,204,0.25)'
+        ctx.fillRect(Math.random() * S, y, 4 + Math.random() * 22, 1.5)
+      }
+      speckle(ctx, S, 2600, ['#8f948c', '#c2c6bd'], 0.05, 0.18, 2)
+      streaks(ctx, S, 6, 'rgba(90,92,86,1)', 0.35)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#8a8a8a'; ctx.fillRect(0, 0, S, S)
+      ctx.fillStyle = '#5f5f5f'
+      ctx.fillRect(0, S * 0.62, S, S * 0.06)
+      ctx.fillRect(0, S * 0.94, S, S * 0.06)
+      for (let x = 0; x <= S; x += 128) ctx.fillRect(x - 1, 0, 3, S)
+      speckle(ctx, S, 3600, ['#6a6a6a', '#a8a8a8'], 0.12, 0.35, 2)
+    }, { srgb: false, repeat: true })
+  }
+  const officeCarpet = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#4b535c'; ctx.fillRect(0, 0, S, S)
+      const T = 128
+      for (let ty = 0; ty < S / T; ty++) for (let tx = 0; tx < S / T; tx++) {
+        if ((tx + ty) % 2) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(tx * T, ty * T, T, T) }
+        else { ctx.fillStyle = 'rgba(0,0,0,0.06)'; ctx.fillRect(tx * T, ty * T, T, T) }
+      }
+      speckle(ctx, S, 14000, ['#3c424a', '#5d6771', '#6a7480', '#333a41'], 0.15, 0.5, 2.2)
+      ctx.strokeStyle = 'rgba(24,28,33,0.7)'; ctx.lineWidth = 3
+      for (let i = 0; i <= S; i += T) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, S); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(S, i); ctx.stroke()
+      }
+      dampBlotches(ctx, S, 7, 'rgba(26,30,36,1)', 0.4) // coffee, tracked-in weather, age
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#7c7c7c'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 12000, ['#5a5a5a', '#9a9a9a'], 0.15, 0.45, 2)
+      ctx.strokeStyle = 'rgba(40,40,40,0.8)'; ctx.lineWidth = 3
+      for (let i = 0; i <= S; i += 128) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, S); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(S, i); ctx.stroke()
+      }
+    }, { srgb: false, repeat: true })
+  }
+  const cubicleFabric = canvasTex(256, (ctx, S) => {
+    ctx.fillStyle = '#68727a'; ctx.fillRect(0, 0, S, S)
+    for (let y = 0; y < S; y += 3) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, y, S, 1) }
+    for (let x = 0; x < S; x += 3) { ctx.fillStyle = 'rgba(0,0,0,0.06)'; ctx.fillRect(x, 0, 1, S) }
+    speckle(ctx, S, 1500, ['#525c63', '#7d8790'], 0.08, 0.3, 2)
+    dampBlotches(ctx, S, 5, 'rgba(38,44,50,1)', 0.3)
+  }, { repeat: true })
   // trodden floor: oil, chalk powder, grit
   const utilFloor = {
     map: canvasTex(512, (ctx, S) => {
@@ -631,6 +699,6 @@ export function makeTextures() {
   return {
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
-    utilWall, utilBrick, stationBrick, purpur, utilFloor, paintMetal, glowSpot, signs, floorMarks
+    utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks
   }
 }
