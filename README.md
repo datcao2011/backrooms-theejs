@@ -229,9 +229,12 @@ down is hot.
   **[E]** on the bell rings it. Nobody comes. The **guest register** on the
   desk can be read (it is worth the read: arrivals, no departures, and one
   entry dated tomorrow).
-- **Light.** Wall sconces — candle flames and frosted electric bulbs, some
-  of them flickering and buzzing — plus **ceiling pendants** over the
-  corridor junctions. The halls light themselves; the flashlight is for the
+- **Light.** The hall is lit from the **ceiling**: a flush milk-glass lamp in
+  every corridor cell and every guest room (a few bulbs are dead, a few buzz
+  and stutter), ornate **pendants** over the corridor junctions and the
+  lobby, and **wall sconces** — candle flames and frosted electric bulbs —
+  for warmth. The Ballroom keeps its chandelier, the Boiler Room hangs bare
+  bulbs on a flex. The halls light themselves; the flashlight is for the
   corners the house has forgotten.
 - **The Beverly Room — “The Eternal Ballroom.”** A chandelier-lit hub with
   a small fanciful table in the centre: cold glasses and an **unfinished

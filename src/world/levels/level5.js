@@ -477,6 +477,32 @@ export function generateLevel5(seed) {
     }
   }
 
+  // ---------- ceiling lamps: the halls are lit from above ----------
+  // One flush-mounted lamp per corridor cell and per guest room, plus bare bulbs
+  // strung through the Boiler Room. A deterministic per-cell hash decides which
+  // bulbs are dead or buzzing, so the generator's rng stream (and therefore the
+  // whole layout) is untouched.
+  const ceilingLamps = []
+  {
+    const hash = (x, z) => (((x + 1) * 73856093) ^ ((z + 1) * 19349663)) >>> 0
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+      if (dist[idx(x, z)] < 0) continue
+      const rt = roomTypeAtCell(x, z)
+      if (rt === 'beverly') continue                    // the chandelier lights the ballroom
+      const p = cellCenter(x, z)
+      // leave the ornate pendants their own spot
+      if (pendants.some((q) => Math.abs(q.x - p.x) < 1.3 && Math.abs(q.z - p.z) < 1.3)) continue
+      const boiler = rt === 'boiler'
+      const h = hash(x, z)
+      const dead = !boiler && h % 100 < 11
+      ceilingLamps.push({
+        x: p.x, z: p.z, boiler,
+        dead,
+        flicker: !dead && (h >> 8) % 100 < 8
+      })
+    }
+  }
+
   // ---------- deathmoth nests (dark corners) ----------
   const nests = []
   {
@@ -529,7 +555,7 @@ export function generateLevel5(seed) {
     W, H, CELL, WALL_H, rng, vWall, hWall, spawn, spawnWorld,
     rooms, roomTypeAtCell, neighborsOpen, cellCenter, wallsOf,
     guestRooms, guestRoomAt, isGuestRoomCell, reception,
-    guestDoors, speakers, nests, paintings, sconces, pendants, hallProps,
+    guestDoors, speakers, nests, paintings, sconces, pendants, ceilingLamps, hallProps,
     elevators, steamVents, furnaces,
     exit, stairUp, dist, nextRoomNum,
     boilerRoom: boiler, beverlyRoom: bev,
