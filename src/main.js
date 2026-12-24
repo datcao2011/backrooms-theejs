@@ -138,6 +138,13 @@ function applyLevelMood(name) {
     hemi.color.set(0xbcc2bc); hemi.groundColor.set(0x2e302c); hemi.intensity = 0.03
     amb.color.set(0x50534e); amb.intensity = 0.01
     overheadShadow.color.set(0xf2f0e6)
+  } else if (name === 'level154') {
+    // black stone, near-zero ambient: you live by the flashlight and the bulbs
+    scene.background.set(0x040404)
+    scene.fog.color.set(0x050505); scene.fog.density = 0.055
+    hemi.color.set(0x3a3a34); hemi.groundColor.set(0x0a0a08); hemi.intensity = 0.008
+    amb.color.set(0x14140f); amb.intensity = 0.004
+    overheadShadow.color.set(0xd8d2c0)
   } else {
     scene.background.set(0x161006)
     scene.fog.color.set(0x241b0c); scene.fog.density = 0.05
@@ -175,10 +182,15 @@ const LEVEL_COPY = {
     objectiveAlt: 'This floor is safe. The next one may not be — fill your pockets while the water is free.',
     toast: 'Level 4 — Abandoned Office. Safe, secure, minimal entities. The windows were blacked out for a reason.',
     collapse: 'You surface in a quiet office, chair tipped over, coffee still warm. You do not remember falling out of the elevator.'
+  },
+  level154: {
+    objective: 'Find a symbol door. Cross the lasers to the pendant and take it. Do not touch the beams.',
+    toast: 'Level 154 — The Laser Game. Black corridors, colored bulbs, and a door that wants to play.',
+    collapse: 'You come to on cold black stone, the smell of burnt carpet in your throat. The hum is different here.'
   }
 }
 // where each level's exit leads (null: nothing built past it yet)
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: null }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: null, level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -633,6 +645,13 @@ const TITLE_COPY = {
     quote: 'An empty office building, frozen at 4:47 PM. Almost all the windows are blacked out — and the ones that were not are traps. This is the safest floor in the building. It is also the best-stocked. Wander. Gather. Leave before the standing figures gather too.',
     obj: 'Find the <b>staff keycard</b> in the Security Office (far north-east). Swipe it at the <b>stairwell door</b> in the south wall. Then go down — and take the Almond Water with you.',
     diffNum: 1, diff: ['Safe.', 'Secure.', 'Minimal Entities.']
+  },
+  level154: {
+    h1: 'LEVEL&nbsp;154',
+    sub: '“ T H E &nbsp; L A S E R &nbsp; G A M E ”',
+    quote: 'Black stone corridors, dim colored bulbs, and a door that wants to play. Behind each symbol door is a wide room of red light and a pendant on a pedestal. Cross the beams. Take the prize. Do not touch the light.',
+    obj: 'Find a <b>symbol door</b>. Cross the <b>lasers</b> to the pedestal and take the pendant. <b>E</b> interacts.',
+    diffNum: 5, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
   }
 }
 let pickedLevel = 'level0'
@@ -646,7 +665,7 @@ function setTitleCard(name) {
   document.querySelector('.diffNum').textContent = c.diffNum
   for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4' }
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl154: 'level154' }
 for (const [id, name] of Object.entries(PICKERS)) {
   $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
 }
@@ -1122,6 +1141,39 @@ function updateLevel4(dt, prox) {
   else setObjective(LEVEL_COPY.level4.objective)
 }
 
+// ============================ Level 154 rules (The Laser Game) ============================
+const LEVEL154_EVENTS = {
+  enterRoom(ev) {
+    audio.click()
+    game.glitchSpike = Math.max(game.glitchSpike, 0.25)
+    setObjective(`${ev.name} — cross the lasers to the pedestal and take the pendant. [E]`)
+    toast(`${ev.name}. The door locks behind you.`, 3600)
+  },
+  win(ev) {
+    audio.keycardBeep(true)
+    game.glitchSpike = 0.6
+    toast(`${ev.name} — won. The pendant is warm. The light lets you go.`, 4200)
+    startNoclip('level1', { x: 0, z: 0 }) // the prize carries you back to Level 1
+  },
+  lose(ev) {
+    audio.powerDown()
+    toast(`${ev.name} — lost. The beams die. The door unlocks. Find another.`, 4200)
+    setObjective(LEVEL_COPY.level154.objective)
+  },
+  burn(ev) {
+    game.glitchSpike = Math.max(game.glitchSpike, 0.5)
+    audio.sting()
+    if (Math.random() < 0.5) toast('The beam bites. Skin remembers heat.', 1600)
+  },
+  casing(ev) { audio.powerUp(); toast('The casing lifts. Take the pendant.', 2600) },
+  prism(ev) { audio.click() }
+}
+function updateLevel154(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL154_EVENTS[ev.type]) LEVEL154_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  if (fx) hurtSanity(fx.sanity * dt)
+}
+
 // ============================ helpers ============================
 function pointBlocked(x, z, pad = 0.4) {
   for (const c of world.colliders) {
@@ -1314,6 +1366,8 @@ function animate() {
           game.glitchSpike = 1.2
           audio.sting()
           toast('It found your light.', 3200)
+        } else if (ev === 'toLevel154') {
+          startNoclip('level154', { x: 0, z: 0 })
         }
       }
       // the Smiler erodes you from a distance
@@ -1342,6 +1396,7 @@ function animate() {
     } else if (levelName === 'level2') updateLevel2(dt, prox)
     else if (levelName === 'level3') updateLevel3(dt, prox)
     else if (levelName === 'level4') updateLevel4(dt, prox)
+    else if (levelName === 'level154') updateLevel154(dt, prox)
     else {
       if (prox > 0.5 && !game.exitHinted) {
         game.exitHinted = true

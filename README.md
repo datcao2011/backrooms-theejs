@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%20%2B%201%20%2B%202%20%2B%203%20%2B%204-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%894%20%2B%20154-8ea6ff)
 
 ---
 
@@ -194,6 +194,45 @@ before the standing figures notice you.
 The title screen lets you enter any level directly; surviving an exit
 carries you (and your inventory) into the next one.
 
+### LEVEL 154 — “The Laser Game” · Survival Difficulty 5
+
+- Unsafe. Unsecure. Low Entity Count.
+
+An infinite labyrinth of identical **black-painted stone corridors**, lit
+only by dim colored bulbs. There is nothing to fight in the halls — only
+the dark, the dust, and the doors. Follow the colored lights to a door
+painted with a symbol; behind it is one of the **Laser Game** rooms, and
+the only way out of Level 154 is to win one.
+
+- **The corridor section.** Black stone in every direction, a maze that
+  twists without end. The temperature rises as you near a laser room —
+  and the bulbs tint toward that room's color, so the lights are your map.
+  No food, no water, no entities. Just find a door.
+- **Five symbol doors, five games.** Each door is a different challenge,
+  and the door **locks behind you** once the game starts:
+  - **LINE (light blue).** Static beams and a **60-second timer** on the far
+    wall. Reach the pendant before it hits zero, or the pedestal retracts
+    and the door unlocks (a loss).
+  - **CIRCLE (yellow).** Beams that **slowly rotate**, no timer. The weakest
+    beams in the level — a graze here only singes you.
+  - **TRIANGLE (red).** One sweeping beam and **seven prisms**. Activate all
+    seven prisms **[E]** to lift the pendant's casing, then take it.
+  - **SQUARE (green).** A solid floor-to-ceiling wall of light with a
+    **moving gap**. Time the gap and slip through to the pendant.
+  - **PENTAGON (pink).** A **chasing wall of light** that advances from the
+    entrance. Sprint the length of the room and grab the pendant before it
+    catches you.
+- **The beams burn.** Touching a laser costs sanity and spikes the glitch —
+  the deeper rooms hit harder. Weave, wait, and read the pattern.
+- **The way out:** reach the pedestal and **take the pendant [E]**. Winning
+  carries you back to **Level 1**, in front of the door you came through.
+  You keep the pendant.
+
+Level 154 is entered from **Level 1**: follow the colored fluorescent
+lights through the corridors to a symbol door (look for the light-blue
+**LINE** door) and step through. It is also selectable from the title
+screen for a direct run.
+
 ---
 
 ## Run it
@@ -304,6 +343,8 @@ src/
       buildLevel3.js          Level 3 meshes: valve/breaker/elevator, Hounds (BFS, gait hearing), Base Gamma, purpur
       level4.js               Level 4 gen: office grid, room blocks, cubicle partitions, dark wing, windows
       buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
+      level154.js             Level 154 gen: black corridor maze + five symbol-doored laser rooms
+      buildLevel154.js        Level 154 meshes: stone halls, colored bulbs, laser rooms + the Laser Game logic
     entities/
       Clump.js                instanced limbs with two-bone IK, hunts by sound
     props/
@@ -335,5 +376,5 @@ Lore adapted from the [Backrooms Wikidot](https://backrooms-wiki.wikidot.com/)
 — “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned
 Utility Halls”, “The Manila Room”, “Entity 5 — Clumps”, “Object 1 — Almond
 Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Entity 8 —
-Hounds” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
+Hounds”, “Level 154 — The Laser Game” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
 photograph (Bob Mazza, CC0). Fan-made prototype; not affiliated with the wiki.
