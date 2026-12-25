@@ -1418,6 +1418,7 @@ export function buildLevel9(level, tex) {
   function interact(rec) {
     if (rec.kind === 'lockedDoor') { events.push({ type: 'lockedDoor' }); return }
     if (rec.kind === 'sign') { events.push({ type: 'sign', label: rec.label, final: rec.final }); return }
+    if (rec.kind === 'fieldGate') { events.push({ type: 'fieldGate' }); return }
     if (rec.kind === 'exit') { STATE.wantExit = true; events.push({ type: 'exit' }) }
   }
 
