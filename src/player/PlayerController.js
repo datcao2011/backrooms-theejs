@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { getSettings } from '../ui/Settings.js'
 
 // Unified FPS controller: Pointer-Lock mouse look (PC) + touch look/joystick
 // fed in from main. Circle-vs-AABB collision on the maze colliders (plus
@@ -109,18 +110,20 @@ export class PlayerController {
   update(dt, colliders, opts = {}) {
     this.time += dt
     const k = this.keys
-    const fwdKey = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) + (k.has('KeyS') || k.has('ArrowDown') ? -1 : 0)
-    const strKey = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) + (k.has('KeyA') || k.has('ArrowLeft') ? -1 : 0)
+    const bindings = getSettings().keybinds
+    const pressed = (action) => bindings[action].some((code) => k.has(code))
+    const fwdKey = (pressed('forward') ? 1 : 0) + (pressed('back') ? -1 : 0)
+    const strKey = (pressed('right') ? 1 : 0) + (pressed('left') ? -1 : 0)
     let inputF = fwdKey + this.touchMove.z
     let inputS = strKey + this.touchMove.x
     const len = Math.hypot(inputF, inputS)
     if (len > 1) { inputF /= len; inputS /= len }
 
-    const wantCrouch = k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyC') || this.touchCrouch
+    const wantCrouch = pressed('crouch') || this.touchCrouch
     const targetCrouch = wantCrouch ? 1 : 0
     this.crouchAmount += (targetCrouch - this.crouchAmount) * Math.min(1, dt * 11)
 
-    const wantSprint = (k.has('ShiftLeft') || k.has('ShiftRight') || this.touchSprint) && this.crouchAmount < 0.4 && opts.staminaOk !== false
+    const wantSprint = (pressed('sprint') || this.touchSprint) && this.crouchAmount < 0.4 && opts.staminaOk !== false
     this.sprinting = wantSprint && len > 0.1
 
     const walkSpeed = 3.3, sprintSpeed = 5.7, crouchSpeed = 1.55

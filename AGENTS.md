@@ -58,16 +58,18 @@ src/
 ├── player/                      # Player physics, camera & unified input
 │   ├── PlayerController.js      # Movement, collision, gravity, jump, crouch, sprint, head-bob
 │   ├── MobileControls.js        # Touch virtual joystick (left), camera drag (right), action buttons
-│   ├── PCControls.js            # Pointer Lock, WASD, Space, Ctrl/C, Shift, E, F/Click, 1-9
+│   ├── PCControls.js            # Pointer Lock, editable keyboard actions, E/LMB interact, F/RMB use, 1-9
 │   └── PlayerStats.js           # Stamina & Sanity state, decay/regeneration logic
 ├── inventory/                   # Minecraft-style 9-slot hotbar & lore items
 │   ├── HotbarUI.js              # Bottom-center 9-slot UI rendering & selection
 │   ├── ItemRegistry.js          # Lore items catalog (Almond Water, Flashlight, Camera, Notes)
-│   └── InteractionSystem.js     # Raycast interaction (`E` key / Mobile Interact button)
+│   └── InteractionSystem.js     # Raycast interaction (editable key / LMB, Mobile Interact button)
 ├── audio/
 │   └── AudioEngine.js           # Web Audio API 60Hz hum, footsteps, ambient drones, item SFX
 └── ui/
-    └── Settings.js              # Persistent menu settings store (quality / volume / resolution scale / sensitivity)
+    ├── Settings.js              # Persistent menu settings store (quality / volume / resolution scale / sensitivity / keybinds)
+    ├── Keybinds.js              # Keyboard action definitions, defaults and key labels
+    └── KeybindSettings.js       # Settings tabs + PC keybind editor / mobile COMING SOON panel
 
 scripts/
 └── smoke.mjs                    # Headless `npm run smoke`: builds every registered level and runs the per-frame world API (update, per-frame queries, every `use`, dispose) — catches levels that throw mid-frame and therefore render black in the browser
@@ -78,8 +80,8 @@ scripts/
    * Mandatory Visuals: Do NOT disable EffectComposer, ACESFilmicToneMapping, UnrealBloomPass, PCFSoftShadowMap, or the 3-orb eye afterimage shader when adding new levels.
  * Mobile Joystick & Touch Buttons: src/player/MobileControls.js (and corresponding CSS in index.html or src/style.css).
    * Buttons required: Jump (Space), Crouch/Crawl (Ctrl), Sprint (Shift), Interact (E), Use Item (F).
- * PC Controls & Pointer Lock: src/player/PCControls.js.
- * Main Menu & Settings: src/ui/Settings.js (persisted store) + the `#titleScreen` / `.modal` markup in index.html and their styles in src/style.css. The menu is a thin Liminal/VHS overlay over the live Level 0 scene; START opens the level dossier, SETTINGS/ABOUT/CHANGE LOG open translucent modals. The CHANGE LOG is a static, concise summary of the Git milestones in `index.html`. Settings (quality/volume/resolution scale/sensitivity) are applied in main.js via `applyRenderSettings()` / `audio.setMasterVolume()` and read live by the controls (`sens` callback).
+ * PC Controls & Pointer Lock: src/player/PCControls.js. `E`/left-click interacts or picks up; `F`/right-click uses the held item; the mouse wheel cycles hotbar slots.
+ * Main Menu & Settings: src/ui/Settings.js (persisted store) + the `#titleScreen` / `.modal` markup in index.html and their styles in src/style.css. The menu is a thin Liminal/VHS overlay over the live Level 0 scene; START opens the level dossier, SETTINGS/ABOUT/CHANGE LOG open translucent modals. The CHANGE LOG is a static, concise summary of the Git milestones in `index.html`. Settings (quality/volume/resolution scale/sensitivity) are applied in main.js via `applyRenderSettings()` / `audio.setMasterVolume()` and read live by the controls (`sens` callback). PC keybinds are edited in SETTINGS → CONTROL and read live by `PCControls`/`PlayerController`; on touch devices, EDIT OVERLAYS shows COMING SOON.
    * Menu song: `src/audio/menu.mp3` (imported as a Vite asset in main.js). A plain `HTMLAudioElement` loops it behind the menu, starts on the first user gesture (autoplay policy), and `fadeOutMenuSong()` crossfades it out over ~1.6 s when ENTER is pressed. Its level tracks the Master Volume setting (`MENU_MUSIC_VOL`).
  * Hotbar & Items: src/inventory/HotbarUI.js & src/inventory/ItemRegistry.js.
  * Procedural Textures (No external assets needed): src/world/textures.js.

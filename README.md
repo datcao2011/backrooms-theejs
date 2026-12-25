@@ -442,16 +442,20 @@ breaker, barred vistas and elevator — are never in the same place twice.
 
 ## Controls
 
-| PC | Action |
+| Default PC binding | Action |
 |---|---|
 | `WASD` / arrows | Move |
 | Mouse (pointer lock) | Look |
 | `Space` | Jump |
 | `Shift` | Sprint (stamina) |
 | `Ctrl` / `C` | Crouch (fit under fallen slabs and ducts; walk quietly on Level 2) |
-| `E` | Interact / pick up / read / open doors, crates / throw breakers, turn the sludge valve |
-| `F` / left-click | Use held item (flashlight, drink, read…) |
-| `1–9` / wheel | Hotbar slot |
+| `E` / left-click | Interact / pick up / read / open doors, crates / throw breakers, turn the sludge valve |
+| `F` / right-click | Use held item (flashlight, drink, read…) |
+| `1–9` / mouse wheel | Hotbar slot |
+
+On PC, **SETTINGS → CONTROL** lets you click a binding and press a new key;
+keybinds persist in `localStorage`. On touch devices, **EDIT OVERLAYS** is
+**COMING SOON**.
 
 Mobile: left virtual joystick to move, drag right side to look, on-screen
 buttons for Jump / Crouch / Sprint / Interact / Use, tap the hotbar to switch.
@@ -500,7 +504,9 @@ hover with a crisp left highlight bar and a fluorescent flicker, and the START
 panel is a clean level dossier + seed bar. **SETTINGS** opens a translucent
 `backdrop-filter` modal with working **Graphics Quality** (Low/Med/High),
 **Master Volume**, **Resolution Scale** (50–100 %) and **Look Sensitivity**
-controls (persisted to `localStorage`); **CHANGE LOG** shows a concise,
+controls (persisted to `localStorage`). The **CONTROL** tab provides persistent
+PC keybind editing; on touch devices its **EDIT OVERLAYS** panel is **COMING SOON**.
+**CHANGE LOG** shows a concise,
 newest-first summary of the Git milestones with dates and times in UTC+7;
 **ABOUT** shows the dossier, controls and lore attribution. The **CHANGE LOG**
 is updated after every completed change with a short description and its date/time
@@ -566,7 +572,9 @@ src/
   audio/
     AudioEngine.js            procedural hum, machinery, footsteps, whispers, SFX
   ui/
-    Settings.js               persistent menu settings: quality / volume / resolution scale / sensitivity
+    Settings.js               persistent menu settings: quality / volume / resolution scale / sensitivity / keybinds
+    Keybinds.js               keyboard action definitions, defaults and key labels
+    KeybindSettings.js        Settings tabs + PC keybind editor / mobile COMING SOON panel
 ```
 
 See [AGENTS.md](AGENTS.md) for the conventions and the recipe for adding

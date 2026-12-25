@@ -1,5 +1,7 @@
+import { getKeybind } from '../ui/Settings.js'
+
 // PC input: Pointer-Lock mouse look, WASD/arrows, Space jump, Shift
-// sprint, Ctrl/C crouch, E interact, F/click use item, 1–9 + wheel
+// sprint, Ctrl/C crouch, E/LMB interact, F/RMB use item, 1–9 + wheel
 // hotbar. All game-state decisions stay in main via callbacks; this
 // class only translates raw input events. Movement keys are pushed
 // into controller.keys (the shared Set PlayerController reads).
@@ -16,6 +18,7 @@ export class PCControls {
     this.onSelectDigit = onSelectDigit
     this.onCycle = onCycle
     this.sens = typeof sens === 'function' ? sens : () => 1
+    const matches = (code, action) => getKeybind(action).includes(code)
 
     document.addEventListener('contextmenu', (e) => e.preventDefault())
     if (this.isTouch) return
@@ -29,25 +32,30 @@ export class PCControls {
       if (this.getState() === 'playing' && !this.locked) this.lockPointer()
     })
     document.addEventListener('mousedown', (e) => {
-      if (this.getState() === 'playing' && this.locked && e.button === 0) this.onUse()
+      if (this.getState() !== 'playing' || !this.locked) return
+      if (e.button === 0) this.onInteract() // left click: pick up / interact
+      else if (e.button === 2) this.onUse() // right click: use held item
     })
     document.addEventListener('wheel', (e) => {
-      if (this.getState() !== 'playing') return
-      this.onCycle(e.deltaY > 0 ? 1 : -1)
+      if (this.getState() !== 'playing' || !e.deltaY) return
+      this.onCycle(e.deltaY > 0 ? 1 : -1) // middle mouse wheel: change hotbar slot
     }, { passive: true })
 
     document.addEventListener('keydown', (e) => {
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
       const state = this.getState()
+      const jump = matches(e.code, 'jump')
+      const interact = matches(e.code, 'interact')
+      const use = matches(e.code, 'use')
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || jump) e.preventDefault()
       if (state === 'reading') {
-        if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter' || e.code === 'Escape') this.onCloseNote()
+        if (interact || use || e.code === 'Enter' || e.code === 'Escape') this.onCloseNote()
         return
       }
       if (state !== 'playing') return
       this.controller.keys.add(e.code)
-      if (e.code === 'Space') this.controller.queueJump()
-      if (e.code === 'KeyE' && !e.repeat) this.onInteract()
-      if (e.code === 'KeyF' && !e.repeat) this.onUse()
+      if (jump && !e.repeat) this.controller.queueJump()
+      if (interact && !e.repeat) this.onInteract()
+      if (use && !e.repeat) this.onUse()
       if (e.code.startsWith('Digit')) {
         const n = parseInt(e.code.slice(5), 10)
         if (n >= 1 && n <= 9) this.onSelectDigit(n)

@@ -1,9 +1,11 @@
 import * as THREE from 'three'
+import { getKeybind } from '../ui/Settings.js'
+import { formatKey } from '../ui/Keybinds.js'
 
 // Center-screen raycast targeting for pickups, level fixtures you can use
 // (doors, breakers — anything with userData.use) and the noclip wall:
-// drives the "[E] Pick up …" prompt, the pickup ring highlight and the
-// mobile Interact-button glow. Returns {type:'pickup',rec} |
+// drives the current interact-key / LMB prompt, the pickup ring highlight and
+// the mobile Interact-button glow. Returns {type:'pickup',rec} |
 // {type:'use',rec} | {type:'exit'} | null via this.targeted.
 // `use` records: { prompt: html, disabled?: bool, range?: m, … } — what they
 // do is the level's business (world.interact(rec)).
@@ -62,9 +64,11 @@ export class InteractionSystem {
     }
     if (this.promptEl) {
       if (t) {
+        const keys = getKeybind('interact').map(formatKey).join(' / ') || 'E'
+        const interactLabel = this.isTouch ? keys : `${keys} / LMB`
         this.promptEl.innerHTML = t.type === 'exit'
-          ? '[<b>E</b>] step through — <b>NOCLIP</b>'
-          : `[<b>E</b>] ${(t.type === 'use' ? t.rec.prompt : PROMPTS[t.rec.type]) || ''}`
+          ? `[<b>${interactLabel}</b>] step through — <b>NOCLIP</b>`
+          : `[<b>${interactLabel}</b>] ${(t.type === 'use' ? t.rec.prompt : PROMPTS[t.rec.type]) || ''}`
         this.promptEl.classList.toggle('hidden', this.isTouch)
       } else {
         this.promptEl.classList.add('hidden')

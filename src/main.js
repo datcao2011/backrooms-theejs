@@ -14,6 +14,8 @@ import { silenceMesh } from './world/props/propBuilders.js'
 import { BeamShader } from './shaders/volumetricLight.js'
 import { createComposer } from './postprocessing/composer.js'
 import { getSettings, setSetting, resetSettings, onSettingsChange } from './ui/Settings.js'
+import { initKeybindSettings } from './ui/KeybindSettings.js'
+import { formatKey } from './ui/Keybinds.js'
 import menuSongUrl from './audio/menu.mp3'
 import level5SongUrl from './audio/level_5_hotel_song.mp3'
 
@@ -539,9 +541,12 @@ function takePickup(rec) {
   }
   if (!ok) { rec.taken = false; rec.mesh.visible = true; rec.ring.visible = true; toast('Hotbar full!'); return }
   audio.pickup()
-  const names = { almond: 'Almond Water — Object 1', energy: 'Energy Bar', battery: 'Battery', flashlight: 'Flashlight [F to toggle]', camcorder: 'VHS Camcorder [F to toggle]', silence: 'Liquid Silence — Object 17 [F to pour]', firesalt: 'Firesalt — burn [F]' }
+  const useKeys = getSettings().keybinds.use.map(formatKey).join(' / ') || 'F'
+  const names = { almond: 'Almond Water — Object 1', energy: 'Energy Bar', battery: 'Battery', flashlight: `Flashlight [${useKeys} to toggle]`, camcorder: `VHS Camcorder [${useKeys} to toggle]`, silence: `Liquid Silence — Object 17 [${useKeys} to pour]`, firesalt: `Firesalt — burn [${useKeys}]` }
   toast(`Picked up ${names[rec.type] || rec.type}`)
-  if (rec.type === 'flashlight') setTimeout(() => toast('F / CLICK — toggle the flashlight. Batteries die. So does sanity.', 3600), 2900)
+  if (rec.type === 'flashlight') setTimeout(() => {
+    toast(`${useKeys} / RIGHT CLICK — toggle the flashlight. Batteries die. So does sanity.`, 3600)
+  }, 2900)
   refreshVM()
 }
 
@@ -770,6 +775,7 @@ const settingsModal = $('settingsModal')
 const aboutModal = $('aboutModal')
 const changelogModal = $('changelogModal')
 const menuModals = { settings: settingsModal, about: aboutModal, changelog: changelogModal }
+const keybindSettings = initKeybindSettings({ settingsModal, isTouch })
 
 function openStartPanel() {
   startPanel.classList.remove('hidden')
@@ -788,7 +794,11 @@ $('startClose').addEventListener('click', closeStartPanel)
 
 // modals fade/scale in via the .open class (see style.css)
 function openModal(el) { el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('open')) }
-function closeModal(el) { el.classList.remove('open'); setTimeout(() => el.classList.add('hidden'), 300) }
+function closeModal(el) {
+  if (el === settingsModal) keybindSettings.cancel()
+  el.classList.remove('open')
+  setTimeout(() => el.classList.add('hidden'), 300)
+}
 $('navSettings').addEventListener('click', () => { closeStartPanel(); openModal(settingsModal) })
 $('navChangelog').addEventListener('click', () => { closeStartPanel(); openModal(changelogModal) })
 $('navAbout').addEventListener('click', () => { closeStartPanel(); openModal(aboutModal) })
@@ -821,6 +831,8 @@ function syncSettingsUI() {
   volSlider.value = Math.round(s.volume * 100); volVal.textContent = `${Math.round(s.volume * 100)}%`
   resSlider.value = Math.round(s.resolutionScale * 100); resVal.textContent = `${Math.round(s.resolutionScale * 100)}%`
   sensSlider.value = Math.round(s.sensitivity * 100); sensVal.textContent = `${s.sensitivity.toFixed(1)}×`
+  const interactKeys = s.keybinds.interact.map(formatKey).join(' / ') || 'E'
+  $('noteClose').textContent = `✕  [${interactKeys}]`
 }
 qualitySeg.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-q]'); if (b) setSetting('quality', b.dataset.q)

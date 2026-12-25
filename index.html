@@ -131,34 +131,53 @@
 
     <!-- ======================= SETTINGS MODAL ======================= -->
     <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Settings">
-      <div class="modalCard">
+      <div class="modalCard settingsCard">
         <div class="modalHead">
           <span class="modalKicker">CONFIGURATION // M.E.G. TERMINAL</span>
           <button class="modalClose" data-close="settings" type="button" aria-label="Close">✕</button>
         </div>
-        <div class="settingsGrid">
-          <div class="settingRow">
-            <label class="settingLabel">GRAPHICS QUALITY</label>
-            <div class="seg" id="qualitySeg" role="group" aria-label="Graphics quality">
-              <button type="button" data-q="low">LOW</button>
-              <button type="button" data-q="med" class="active">MED</button>
-              <button type="button" data-q="high">HIGH</button>
+        <div class="settingsTabs" role="tablist" aria-label="Settings sections">
+          <button id="settingsTabGeneral" class="settingsTab active" type="button" role="tab" aria-selected="true" aria-controls="settingsGeneralPanel" data-settings-tab="general">GENERAL</button>
+          <button id="settingsTabControl" class="settingsTab" type="button" role="tab" aria-selected="false" aria-controls="settingsControlPanel" data-settings-tab="control" tabindex="-1">CONTROL</button>
+        </div>
+        <div id="settingsGeneralPanel" class="settingsPanel" role="tabpanel" aria-labelledby="settingsTabGeneral">
+          <div class="settingsGrid">
+            <div class="settingRow">
+              <label class="settingLabel">GRAPHICS QUALITY</label>
+              <div class="seg" id="qualitySeg" role="group" aria-label="Graphics quality">
+                <button type="button" data-q="low">LOW</button>
+                <button type="button" data-q="med" class="active">MED</button>
+                <button type="button" data-q="high">HIGH</button>
+              </div>
+            </div>
+            <div class="settingRow">
+              <label class="settingLabel" for="volSlider">MASTER VOLUME</label>
+              <input type="range" id="volSlider" min="0" max="100" step="1" value="90">
+              <span class="settingVal" id="volVal">90%</span>
+            </div>
+            <div class="settingRow">
+              <label class="settingLabel" for="resSlider">RESOLUTION SCALE</label>
+              <input type="range" id="resSlider" min="50" max="100" step="1" value="100">
+              <span class="settingVal" id="resVal">100%</span>
+            </div>
+            <div class="settingRow">
+              <label class="settingLabel" for="sensSlider">LOOK SENSITIVITY</label>
+              <input type="range" id="sensSlider" min="40" max="200" step="5" value="100">
+              <span class="settingVal" id="sensVal">1.0×</span>
             </div>
           </div>
-          <div class="settingRow">
-            <label class="settingLabel" for="volSlider">MASTER VOLUME</label>
-            <input type="range" id="volSlider" min="0" max="100" step="1" value="90">
-            <span class="settingVal" id="volVal">90%</span>
+        </div>
+        <div id="settingsControlPanel" class="settingsPanel hidden" role="tabpanel" aria-labelledby="settingsTabControl">
+          <div id="pcKeybindPanel">
+            <p class="settingsHelp">CLICK A KEYBIND, THEN PRESS A NEW KEY. ESC CANCELS.</p>
+            <div id="keybindGrid" class="keybindGrid"></div>
+            <p id="keybindStatus" class="keybindStatus" aria-live="polite"></p>
+            <p class="settingsHelp">MOUSE: LMB INTERACT · RMB USE · WHEEL HOTBAR<br/>1–9: DIRECT HOTBAR SLOT</p>
           </div>
-          <div class="settingRow">
-            <label class="settingLabel" for="resSlider">RESOLUTION SCALE</label>
-            <input type="range" id="resSlider" min="50" max="100" step="1" value="100">
-            <span class="settingVal" id="resVal">100%</span>
-          </div>
-          <div class="settingRow">
-            <label class="settingLabel" for="sensSlider">LOOK SENSITIVITY</label>
-            <input type="range" id="sensSlider" min="40" max="200" step="5" value="100">
-            <span class="settingVal" id="sensVal">1.0×</span>
+          <div id="mobileOverlayPanel" class="mobileOverlayPanel hidden">
+            <div class="aboutSection">EDIT OVERLAYS</div>
+            <p class="comingSoonLabel">COMING SOON</p>
+            <p class="settingsHelp">TOUCH CONTROL &amp; OVERLAY EDITOR IS NOT AVAILABLE YET.</p>
           </div>
         </div>
         <button id="settingsReset" class="resetBtn" type="button">RESET DEFAULTS</button>
@@ -178,8 +197,8 @@
           <div class="aboutSection">CONTROLS</div>
           <div class="controlsGrid" id="controlsGrid">
             <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>SPACE</b> jump</span>
-            <span><b>SHIFT</b> sprint</span><span><b>C / CTRL</b> crouch</span><span><b>E</b> interact</span>
-            <span><b>F / CLICK</b> use item</span><span><b>1–9 / WHEEL</b> hotbar</span>
+            <span><b>SHIFT</b> sprint</span><span><b>C / CTRL</b> crouch</span><span><b>E / LMB</b> interact / pick up</span>
+            <span><b>F / RMB</b> use item</span><span><b>1–9 / WHEEL</b> hotbar</span>
           </div>
           <div class="aboutSection">LORE</div>
           <div class="citation">Lore adapted from “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned Utility Halls”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Entity 5 — Clumps”, “Entity 8 — Hounds”, “Object 1 — Almond Water”, “Object 17 — Liquid Silence” &amp; “Object 56 — The Ultimate Backrooms Cookbook”, Backrooms Wikidot (CC BY-SA 3.0). Fan-made prototype — not affiliated.</div>
@@ -196,6 +215,14 @@
         </div>
         <p class="changelogIntro">Selected milestones from the Git history, newest first. Related commits are grouped; times are UTC+7.</p>
         <ol class="changelogList">
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T15:49:57+07:00">25 Dec 2026 · 15:49</time>
+            <p class="changelogText"><b>Settings</b> — Added GENERAL/CONTROL tabs, persistent PC keybind editing with live key hints, and a mobile EDIT OVERLAYS COMING SOON panel.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T15:41:09+07:00">25 Dec 2026 · 15:41</time>
+            <p class="changelogText"><b>Controls</b> — PC: mouse wheel changes hotbar slots; left-click interacts/picks up; right-click or F uses the held item.</p>
+          </li>
           <li class="changelogItem">
             <time class="changelogTime" datetime="2026-12-25T15:28:24+07:00">25 Dec 2026 · 15:28</time>
             <p class="changelogText"><b>Interface</b> — Uppercased CHANGE LOG/ABOUT labels; added the rule to log every completed change.</p>

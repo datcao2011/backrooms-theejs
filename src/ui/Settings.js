@@ -2,8 +2,11 @@
 // One small store shared by the menu UI and the game systems that must
 // obey it: master volume (AudioEngine), look sensitivity (PCControls /
 // MobileControls), resolution scale + graphics quality (renderer &
-// post-processing). Values survive reloads via localStorage and every
-// change notifies subscribers so the world can react immediately.
+// post-processing), and PC keyboard bindings. Values survive reloads via
+// localStorage and every change notifies subscribers so the world can react
+// immediately.
+
+import { KEYBIND_DEFAULTS, normalizeKeybinds } from './Keybinds.js'
 
 const KEY = 'backrooms.settings.v1'
 
@@ -11,21 +14,25 @@ export const DEFAULTS = {
   quality: 'med',        // low | med | high  -> pixel-ratio cap, bokeh, bloom, shadows
   volume: 0.9,           // 0..1 master gain
   resolutionScale: 1.0,  // 0.5..1.0 internal render scale
-  sensitivity: 1.0       // 0.4..2.0 look multiplier
+  sensitivity: 1.0,      // 0.4..2.0 look multiplier
+  keybinds: KEYBIND_DEFAULTS
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
 function coerce(next) {
-  const s = { ...DEFAULTS, ...next }
+  const input = next && typeof next === 'object' ? next : {}
+  const s = { ...DEFAULTS, ...input }
   s.quality = ['low', 'med', 'high'].includes(s.quality) ? s.quality : 'med'
   s.volume = clamp(Number(s.volume) || 0, 0, 1)
   s.resolutionScale = clamp(Number(s.resolutionScale) || 1, 0.5, 1)
   s.sensitivity = clamp(Number(s.sensitivity) || 1, 0.4, 2)
+  const savedBinds = input.keybinds && typeof input.keybinds === 'object' ? input.keybinds : {}
+  s.keybinds = normalizeKeybinds({ ...KEYBIND_DEFAULTS, ...savedBinds })
   return s
 }
 
-let state = { ...DEFAULTS }
+let state = coerce({})
 try {
   const raw = localStorage.getItem(KEY)
   if (raw) state = coerce(JSON.parse(raw))
@@ -45,6 +52,8 @@ function emit(keys) {
 
 export function getSettings() { return state }
 
+export function getKeybind(action) { return state.keybinds[action] || [] }
+
 export function setSetting(key, value) {
   const next = coerce({ ...state, [key]: value })
   if (next[key] === state[key]) return state
@@ -54,8 +63,13 @@ export function setSetting(key, value) {
   return state
 }
 
+export function setKeybind(action, codes) {
+  if (!Object.prototype.hasOwnProperty.call(KEYBIND_DEFAULTS, action)) return state
+  return setSetting('keybinds', { ...state.keybinds, [action]: codes })
+}
+
 export function resetSettings() {
-  state = { ...DEFAULTS }
+  state = coerce({})
   persist()
   emit(['reset'])
   return state
