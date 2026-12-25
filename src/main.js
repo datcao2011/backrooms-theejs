@@ -165,6 +165,14 @@ function applyLevelMood(name) {
     hemi.color.set(0x94a894); hemi.groundColor.set(0x0b100c); hemi.intensity = 0.055
     amb.color.set(0x2c3a38); amb.intensity = 0.018
     overheadShadow.color.set(0xd8e6dc)
+  } else if (name === 'level10') {
+    // flat overcast daylight: no sun, no shadow direction worth the name, a
+    // sky the colour of a tin roof and fog that never quite lifts
+    scene.background.set(0xa9aea2)
+    scene.fog.color.set(0xb3b8ab); scene.fog.density = 0.03
+    hemi.color.set(0xe2e7d8); hemi.groundColor.set(0x6e6f56); hemi.intensity = 0.62
+    amb.color.set(0xa8b0a2); amb.intensity = 0.26
+    overheadShadow.color.set(0xf2f4ea)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -228,6 +236,12 @@ const LEVEL_COPY = {
     toast: 'Level 9 — The Suburbs. Midnight on a street with no end, every door a front door, and the lamps mostly out. The mist gathers where the light fails. Do not stand in it.',
     collapse: 'You come to face-down on a wet lawn, dew and dead leaves on your cheek. The street is the same street. The mist has come a little closer.'
   },
+  level10: {
+    objective: 'Find a dirt track and walk it north. The boards count the metres down to a LEVEL 11 gate. [E] digs, drinks, reads.',
+    objectiveAlt: 'Endless wheat under a sky that never changes. The road is the only thing here that goes anywhere.',
+    toast: 'Level 10 — Bumper Crop. A pasture to the horizon, split by hedgerows, under one flat overcast. No power, no night, no hostile thing you can name. The soil is a metre deep and then it is worms.',
+    collapse: 'You come to face-down in the wheat, soil in your teeth and a taste of iron under it. The sky has not moved. The crop has, a little.'
+  },
   level154: {
     objective: 'Find a symbol door. Cross the lasers to the pendant and take it. Do not touch the beams.',
     toast: 'Level 154 — The Laser Game. Black corridors, colored bulbs, and a door that wants to play.',
@@ -237,7 +251,7 @@ const LEVEL_COPY = {
 // where each level's exit leads (null: nothing built past it yet)
 // Level 69 is a side level: it hangs off the unmarked door in Level 3, so
 // Level 3's own way on is still the elevator, and the road ends in nothing yet.
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level9: null, level69: null, level154: 'level1' }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level9: null, level10: null, level69: null, level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -723,6 +737,13 @@ const TITLE_COPY = {
     obj: 'Follow the <b>arrow signs</b> north — every street leaves the suburb, all of them, a hundred miles of them. The <b>houses are open</b>. The <b>mist</b> gathers where the light fails — stand in it long enough and <b>The Mangled</b> comes apart out of it. <b>E</b> interacts.',
     diffNum: 5, diff: ['Unsafe.', 'Unsecure.', 'Moderate Entity Count.']
   },
+  level10: {
+    h1: 'LEVEL&nbsp;10',
+    sub: '“ B U M P E R &nbsp; C R O P ”',
+    quote: 'An endless pasture of wheat and barley, cut into plots by lines of trees and shrubbery. The sky is a flat leaden lid that never opens: brief rain, drifting fog, and a daylight that does not move. The barns are empty and the lakes are clean. There are no hostile entities here. There are worms under the soil.',
+    obj: 'Find a <b>dirt track</b> and follow it north — the boards count the metres down to a <b>LEVEL 11</b> gate. <b>E</b> digs the soil mounds, drinks at the lakes, reads the boards. Digging <b>past a metre</b> is how people get hurt.',
+    diffNum: 1, diff: ['Low Environmental Risk.', 'Unsecure.', 'No Hostile Entities.']
+  },
   level154: {
     h1: 'LEVEL&nbsp;154',
     sub: '“ T H E &nbsp; L A S E R &nbsp; G A M E ”',
@@ -742,7 +763,7 @@ function setTitleCard(name) {
   document.querySelector('.diffNum').textContent = c.diffNum
   for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl9: 'level9', pickLvl69: 'level69', pickLvl154: 'level154' }
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl9: 'level9', pickLvl10: 'level10', pickLvl69: 'level69', pickLvl154: 'level154' }
 for (const [id, name] of Object.entries(PICKERS)) {
   $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
 }
@@ -988,6 +1009,10 @@ const SOON_COPY = {
   level9: {
     kicker: 'THE GANTRY SAYS LEVEL 11 AND THE ROAD KEEPS GOING. THE LAMPS GO OUT ONE BY ONE BEHIND YOU.',
     sub: 'Level 11 — north under a LEVEL 11 gantry, on any street in the suburb — is under construction'
+  },
+  level10: {
+    kicker: 'THE TRACK RUNS UNDER THE BOARD AND THE CROP CLOSES OVER IT. THE MIST PAST THE GATE IS NOT WEATHER.',
+    sub: 'Level 11 — north up the dirt track, past the LEVEL 11 board, out of the pasture — is under construction'
   }
 }
 function showComingSoon() {
@@ -1446,6 +1471,14 @@ const LEVEL9_EVENTS = {
     hurtSanity(2)
     toast('Two houses share a wall here. The siding runs through the siding, the windows through the windows, and the porch light on both of them is the same porch light. It is not possible. It is standing there anyway.', 7200)
   },
+  fieldGate() {
+    // the walkway out: a stile, and wheat standing on the far side of it
+    audio.doorOpen(true)
+    audio.wind?.(1)
+    game.glitchSpike = Math.max(game.glitchSpike, 0.3)
+    toast('You put a hand on the top rail and step over the stile. On this side of it: a lot in a suburb, a streetlamp two houses down, midnight. On the other side: wheat, standing crop to the horizon, under a grey lid of sky that has no moon in it at all. The air smells of cut straw after rain.', 7200)
+    setTimeout(() => startNoclip('level10', { x: 0, z: 1 }), 700)
+  },
   powerline() {
     audio.click()
     toast('The wires run north with the road, sagging between the poles, humming at a frequency the lamps do not. Follow them far enough and the wiki says you reach Level 113. They are not offering.', 6000)
@@ -1473,6 +1506,129 @@ function updateLevel9(dt, prox) {
   else if (st.inFog > 0.15) setObjective('Mist. It gathers where the lamps are out. Do not stand in it.')
   else setObjective('Follow the arrow signs north. Every street leads out; the houses are open; the street is not safe.')
   if (Math.random() < dt * 0.05) toast(L9_WHISPERS[(Math.random() * L9_WHISPERS.length) | 0], 3600)
+}
+
+// ============================ Level 10 rules (Bumper Crop) ============================
+const L10_WHISPERS = [
+  'The wind goes over the crop in one long wave, and then the field is still again.',
+  'Somewhere off past the hedgerow, a screen door. There is no house to put it on.',
+  'The rain starts without the sky changing, and it will stop the same way.',
+  'A line of trees, a plot of barley, a line of trees. The same plot, or another one.',
+  'Under the soil something turns over, and the ground is level again.',
+  'The track behind you is the same width as the track ahead of it. So is the sky.'
+]
+// The soil gives up what somebody buried in it. There is no pickup mesh to
+// walk over — the level hands the item straight to you.
+function l10Give(type, noteId) {
+  if (type === 'note') {
+    hotbar.add('note', 1)
+    openNote(noteId || 'l10-field')
+    return 'a page'
+  }
+  if (!hotbar.add(type, 1)) { toast('Both hands full — the soil keeps it.'); return null }
+  const names = { almond: 'Almond Water', energy: 'Energy Bar', battery: 'Battery' }
+  toast(`Out of the soil: ${names[type] || type}. Whoever buried it meant to come back for it.`, 4000)
+  return names[type]
+}
+const LEVEL10_EVENTS = {
+  sign(ev) {
+    audio.click()
+    const m = Math.max(0, Math.round(ev.metres || 0))
+    game.told.add('l10sign')
+    toast(`A plank sign on two posts, painted and repainted: <b>LEVEL 11</b>, an arrow pointing north, and "KEEP TO THE TRACK". ${m} m, if the board is being honest. The wiki says following a road here eventually hands you on — this is the first proof of it.`, 6200)
+    setObjective(`${m} m up this track to a LEVEL 11 gate. Keep to the track — the boards only ever point north.`)
+  },
+  shedDoor() {
+    audio.doorRattle()
+    toast('The shed is padlocked from the outside, and the padlock is older than the shed. Through the gaps: nails in a coffee tin, a coil of wire, nothing you can reach.', 4800)
+  },
+  drink() {
+    audio.drink()
+    audio.burst({ rate: 0.8, type: 'lowpass', f0: 700, f1: 200, q: 0.7, v: 0.1, dur: 0.5, attack: 0.05 })
+    stats.sanity = Math.min(100, stats.sanity + 9)
+    toast('The water is clear to the bottom, cold enough to hurt your teeth, and tastes of wet soil. The wiki tested it: safe to drink, no algae, nothing living in it but microbes. You feel steadier for it.', 5600)
+  },
+  found(ev) { l10Give(ev.loot.type, ev.loot.noteId) },
+  nothing() {
+    audio.burst({ rate: 0.7, type: 'lowpass', f0: 900, f1: 260, q: 0.7, v: 0.1, dur: 0.35, attack: 0.02 })
+    toast('A hand\'s depth of cold soil, a stone, and the tail end of something pale going down. Nothing worth carrying.', 3600)
+  },
+  worms(ev) {
+    audio.skitter(1, panTo(ev.x, ev.z))
+    audio.sting()
+    game.glitchSpike = Math.max(game.glitchSpike, 1.0)
+    hurtSanity(14)
+    // thrown back off the hole by the sheer volume of them
+    const dx = controller.pos.x - ev.x, dz = controller.pos.z - ev.z
+    const d = Math.hypot(dx, dz) || 1
+    controller.pos.x += (dx / d) * 1.4
+    controller.pos.z += (dz / d) * 1.4
+    toast('The soil opens. Past a metre there is no more soil — only worms, a mass of them, and they come up all at once, over your boots and your hands, looking for skin. You are on your back in the wheat before you decide to move. The wiki warns about this. The wiki can go on warning.', 7200)
+    setObjective('Do not dig past a metre. Get up, get back on the track, keep walking north.')
+  },
+  spent() {
+    toast('That hole has given up everything it had. The rest went down into the dark with the rest of them.', 3400)
+  },
+  barn(ev) {
+    game.told.add('l10barn')
+    if (ev.first) toast('A barn: board walls, a stone sill, a hay loft and someone\'s ladder still against it. Empty the way an empty building is — swept, not abandoned — with a lantern on a beam that has never had oil in it.', 6400)
+    else toast('Another barn, laid out exactly like the last one. Same loft, same ladder, same cold lantern.', 4200)
+    audio.doorOpen(true)
+  },
+  canolaNear() {
+    audio.click()
+    setObjective('A patch of yellow in all this gold. The wiki says walking into canola leads to Level 184 — this build does not go there, but the patch is real.')
+    toast('Yellow flowers, waist high, in a field of wheat and barley. A patch of canola, exactly where the wiki says one turns up. The way it is described, you are supposed to walk into it.', 6200)
+  },
+  canola() {
+    audio.whisper()
+    game.glitchSpike = Math.max(game.glitchSpike, 0.4)
+    hurtSanity(3)
+    toast('You push in up to your shoulders. The flowers close over your head and the light goes yellow, and then it goes ordinary again: you are standing in the patch with the field exactly where you left it. Level 184 is not built yet. Nothing came for you.', 6200)
+  },
+  gateNear(ev) {
+    audio.click()
+    game.glitchSpike = Math.max(game.glitchSpike, 0.25)
+    toast(`The track straightens and the hedgerows fall away: a pair of posts, a board across them, and mist standing under it like a curtain with nothing behind it. ${Math.round(ev.metres)} m. This is what the boards have been counting.`, 6000)
+    setObjective('Walk under the LEVEL 11 board. That is the way on.')
+  },
+  exit() { audio.click() },
+  back() {
+    toast('You climb back over the stile. The wheat gives way to a lot, a sidewalk, a street with no lights on it, and midnight. You do not remember the walk, but the suburb is exactly where you left it.', 5600)
+    setTimeout(() => startNoclip('level9', { x: 0, z: -1 }), 600)
+  },
+  rainStart() {
+    audio.rain(1, 3.0)
+    if (once('l10rain', 'Rain: light, brief, and it does not change the colour of the sky at all. The wiki says it does this every so often. It will do it for ever.', 5600)) audio.wind(0.8)
+  },
+  rainEnd() { audio.wind(0.6) },
+  gust() {
+    audio.wind(1)
+    if (Math.random() < 0.4) toast('A gust goes through the crop, lays it all one way, and lets it back up.', 3200)
+  },
+  arrive() { game.glitchSpike = Math.max(game.glitchSpike, 0.2) }
+}
+function updateLevel10(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL10_EVENTS[ev.type]) LEVEL10_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  if (fx) {
+    if (fx.sanity) hurtSanity(fx.sanity * dt)
+    if (fx.slow < 1) stats.staminaDelay = Math.max(stats.staminaDelay, 0.25)
+  }
+  const st = world.near
+  // the weather owns the fog: it thickens in the rain and lets go again
+  scene.fog.density = 0.03 + st.rain * 0.014
+  scene.fog.color.setHex(st.rain > 0.45 ? 0xa4aa9e : 0xb3b8ab)
+  // the hiss of it on the crop, re-armed while it lasts
+  game.rainSfxT = (game.rainSfxT || 0) - dt
+  if (st.rain > 0.25 && game.rainSfxT <= 0) { game.rainSfxT = 2.4; audio.rain(1, 3.2) }
+  const toGo = Math.max(0, Math.round(world.exit.z - controller.pos.z))
+  if (prox > 0.55) setObjective('The LEVEL 11 board is over the track, the mist is under it. Walk on.')
+  else if (st.inWater) setObjective('You are standing in a lake. It is clean, cold and safe to drink — and the wiki says swimming into one of them leads to somewhere else entirely.')
+  else if (st.progress > 0.01) setObjective(`The track runs north under the crop. ${toGo} m to the LEVEL 11 board — keep walking.`)
+  else if (st.rain > 0.4) setObjective('Rain: light, brief, cold. Any dirt track north leaves this level — follow one and keep to it.')
+  else setObjective(LEVEL_COPY.level10.objective)
+  if (Math.random() < dt * 0.035) toast(L10_WHISPERS[(Math.random() * L10_WHISPERS.length) | 0], 3600)
 }
 
 // ============================ Level 154 rules (The Laser Game) ============================
@@ -1667,6 +1823,7 @@ function animate() {
       else if (levelName === 'level4') toast('BASE OMEGA — M.E.G. headquarters. Bunks, lanterns, guards at the elevator. Stock up here: the Almond Water only gets rarer from here down.', 5400)
       else if (levelName === 'level69') toast('A CAR. The fog pulls back a few metres and stays there, sulking. Inside this bubble nothing comes down out of the dark. Do not wander far.', 5600)
       else if (levelName === 'level9') toast('A HOUSE. Four walls, a sofa, a dead television, and no lamp you have to thank for it. Nothing in the mist can reach you past a threshold.', 5200)
+      else if (levelName === 'level10') toast('A BARN. Boards, beams, a hay loft, and daylight coming through the gaps in it. Nothing out here hunts you, but a barn is the only place on this level with a roof over your head — stand in it and the rain cannot get at you.', 5400)
       else {
         setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
         audio.whisper()
@@ -1734,6 +1891,7 @@ function animate() {
     else if (levelName === 'level4') updateLevel4(dt, prox)
     else if (levelName === 'level5') updateLevel5(dt, prox)
     else if (levelName === 'level9') updateLevel9(dt, prox)
+    else if (levelName === 'level10') updateLevel10(dt, prox)
     else if (levelName === 'level69') updateLevel69(dt, prox)
     else if (levelName === 'level154') updateLevel154(dt, prox)
     else {

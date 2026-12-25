@@ -55,7 +55,10 @@ export class AudioEngine {
       level69: { hum: 0.004, drone: 29, rumble: 0.115, whirr: 0.005 },
       // the suburb: no mains gave this street power. Night air, a distant road,
       // and a drone low enough that you feel it more than hear it
-      level9: { hum: 0.002, drone: 26, rumble: 0.075, whirr: 0.003 }
+      level9: { hum: 0.002, drone: 26, rumble: 0.075, whirr: 0.003 },
+      // the pasture: no mains at all. Wind in the crop, a low bed under it, and
+      // nothing else — the quietest level in the game by design
+      level10: { hum: 0.001, drone: 33, rumble: 0.06, whirr: 0.002 }
     }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
     this.humBase = mood.hum
     this.whirrBase = mood.whirr
@@ -453,6 +456,18 @@ export class AudioEngine {
       g.connect(p); p.connect(this.master)
     } else g.connect(this.master)
     s.stop(t + dur + 0.05)
+  }
+
+  // ===================== Level 10 weather =====================
+  wind(v = 1, pan = 0) { // a gust going over standing crop
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 0.5, type: 'lowpass', f0: 760, f1: 230, q: 0.6, v: 0.16 * v, attack: 0.7, dur: 2.8, pan })
+    this.burst({ rate: 1.2, type: 'bandpass', f0: 900, f1: 1600, q: 0.7, v: 0.045 * v, attack: 0.5, dur: 2.1, pan: pan * -0.6 })
+  }
+  rain(v = 1, dur = 3) { // light rain on wheat, no thunder, no drama
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 1.5, type: 'highpass', f0: 2800, f1: 2200, q: 0.5, v: 0.05 * v, attack: 0.6, dur })
+    this.burst({ rate: 0.9, type: 'bandpass', f0: 1500, f1: 1150, q: 0.8, v: 0.04 * v, attack: 0.7, dur: dur * 0.9 })
   }
 
   steam(v = 1, pan = 0, dur = 2.2) { // a joint letting go
