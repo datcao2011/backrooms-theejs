@@ -134,7 +134,7 @@ export function buildCell(seed, kx, kz) {
     nsX: x0 + NS_TRACK_OFF,
     ewZ: z0 + EW_TRACK_OFF,
     crop: null, trees: [], shrubs: [], barn: null, lake: null,
-    mounds: [], canola: null, sign: null, fog: [], loot: [], reeds: []
+    mounds: [], canola: null, sign: null, fog: [], loot: [], reeds: [], weeds: []
   }
 
   // ---- what the cell is growing ----
@@ -183,8 +183,8 @@ export function buildCell(seed, kx, kz) {
       const open = kind !== 'shed' || rng() < 0.5
       const barn = {
         kind, cx, cz, w, d,
-        h: kind === 'shed' ? 2.5 : rand(3.9, 4.6),
-        ridge: kind === 'shed' ? 0.9 : rand(1.8, 2.6),
+        h: kind === 'shed' ? 2.5 : rand(4.8, 5.4),   // a hay loft at 2.42 and a ceiling over it
+        ridge: kind === 'shed' ? 0.9 : rand(2.0, 2.8),
         doorW: kind === 'shed' ? 1.2 : rand(2.2, 3.0),
         doorT: kind === 'shed' ? 0 : rand(-1.4, 1.4),
         woodHex: pick(WOOD),
@@ -321,6 +321,59 @@ export function buildCell(seed, kx, kz) {
       ? { type: rng() < 0.5 ? 'almond' : rng() < 0.6 ? 'energy' : 'battery', id: key + ':mound' + i }
       : (h0 + i) % 7 === 0 ? { type: 'note', noteId: NOTES[(h0 + i) % NOTES.length], id: key + ':mound' + i + ':note' } : null
     cell.mounds.push({ x, z, r: rand(0.55, 0.95), loot, dug: 0 })
+  }
+
+  // ---- tall grass ----
+  // The rough margins the plough never reaches: a strip along each hedgerow and,
+  // most plots, a patch of it out in the crop where the ground is low. This is
+  // the one place on the level where something grows over your head — the wiki's
+  // pasture is not lawn, and a field you can hide in is a field that hides you.
+  const WEED_HEX = [0x93a75e, 0x9fb06a, 0x849750, 0xa9b474]
+  const weedPatch = (cx, cz, rx, rz, hMin, hMax) => {
+    cell.weeds.push({ cx, cz, rx, rz, h: rand(hMin, hMax), hex: pick(WEED_HEX) })
+  }
+  // The margins follow the hedges, and stop clear of a track where one cuts
+  // through — a strip of tall grass is not allowed to stand in the road.
+  const edgeSpan = (a, b, cut) => {
+    if (cut === null || cut <= a || cut >= b) return [[a, b]]
+    return [[a, cut - TRACK_HALF - 1.2], [cut + TRACK_HALF + 1.2, b]].filter(([p, q]) => q - p > 2.4)
+  }
+  for (const [a, b] of edgeSpan(x0 + 3, x1 - 3, nsTrack ? cell.nsX : null)) {
+    weedPatch((a + b) / 2, z1 - HEDGE - 1.15, (b - a) / 2, 1.25, 0.85, 1.2)
+  }
+  for (const [a, b] of edgeSpan(z0 + 3, z1 - 3, ewTrack ? cell.ewZ : null)) {
+    weedPatch(x1 - HEDGE - 1.15, (a + b) / 2, 1.25, (b - a) / 2, 0.85, 1.2)
+  }
+  // patches out in the field: the arrival plot always has one, right where you
+  // come over the stile, so the first thing the level shows you is something to
+  // stand in. A patch only has to keep out of the road, the buildings, the water
+  // and the mounds — it is allowed inside the arrival's clear space, which is
+  // reserved for *structures*.
+  const weedClear = (cx, cz, r) => {
+    if (cx - r < x0 + 1.2 || cx + r > x1 - 1.2 || cz - r < z0 + 1.2 || cz + r > z1 - 1.2) return false
+    if (nsTrack && Math.abs(cx - cell.nsX) < TRACK_HALF + r + 0.8) return false
+    if (ewTrack && Math.abs(cz - cell.ewZ) < TRACK_HALF + r + 0.8) return false
+    const b = cell.barn
+    if (b && cx + r > b.cx - b.w / 2 - 1 && cx - r < b.cx + b.w / 2 + 1 &&
+        cz + r > b.cz - b.d / 2 - 1 && cz - r < b.cz + b.d / 2 + 1) return false
+    const lk = cell.lake
+    if (lk && Math.hypot(cx - lk.cx, cz - lk.cz) < Math.max(lk.rx, lk.rz) + r + 1.5) return false
+    if (cell.canola && Math.hypot(cx - cell.canola.cx, cz - cell.canola.cz) < cell.canola.r + r + 1) return false
+    for (const m of cell.mounds) if (Math.hypot(m.x - cx, m.z - cz) < m.r + r + 0.6) return false
+    return true
+  }
+  const nPatches = isArrival ? 2 : (rng() < 0.74 ? 1 : 0) + (rng() < 0.28 ? 1 : 0)
+  for (let i = 0; i < nPatches; i++) {
+    const rx = isArrival && i === 0 ? 4.6 : rand(2.6, 5.4)
+    const rz = isArrival && i === 0 ? 3.4 : rand(2.2, 4.6)
+    let cx = 0, cz = 0, ok = false
+    for (let t = 0; t < 12 && !ok; t++) {
+      cx = isArrival && i === 0 ? SPAWN.x + 8.5 + rand(-1.5, 1.5) : x0 + rand(6, CELL - 6)
+      cz = isArrival && i === 0 ? z0 + 15 + rand(-1.5, 1.5) : z0 + rand(6, CELL - 6)
+      ok = weedClear(cx, cz, Math.max(rx, rz))
+    }
+    if (!ok) continue
+    weedPatch(cx, cz, rx, rz, 1.05, 1.85)
   }
 
   // ---- mile boards along the tracks ----

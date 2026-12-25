@@ -160,10 +160,16 @@ export class PlayerController {
         if (this.onJump) this.onJump()
       }
     }
-    if (!this.grounded || this.pos.y > 0) {
+    // the floor is normally y=0, but a level may put platforms under you (Level
+    // 10's barn lofts and their stairs). `groundAt(x, z, y)` returns the height
+    // of the highest surface you are standing on or can step up onto, so a
+    // 0.3 m stair riser is walked up and a 2.4 m loft edge is not.
+    const gy = opts.groundAt ? (opts.groundAt(this.pos.x, this.pos.z, this.pos.y) || 0) : 0
+    if (this.grounded && this.pos.y < gy) this.pos.y = gy          // step up
+    if (!this.grounded || this.pos.y > gy) {
       this.velY -= 11.5 * dt
       this.pos.y += this.velY * dt
-      if (this.pos.y <= 0) { this.pos.y = 0; this.velY = 0; this.grounded = true }
+      if (this.pos.y <= gy) { this.pos.y = gy; this.velY = 0; this.grounded = true }
     }
 
     // head bob + footsteps

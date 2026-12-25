@@ -1162,6 +1162,71 @@ export function makeTextures() {
     }
   })
 
+  // Tall wild grass: the rough margins the plough never reaches — tall blades,
+  // a couple of broad leaves and nodding seed heads, so a patch of it reads as
+  // waist-high grass and not as more wheat. Same sprite contract as cropSprig
+  // (crossed quads, alpha-tested), drawn greener and much taller in the mesh.
+  const wildGrass = canvasTex(256, (ctx, S) => {
+    ctx.clearRect(0, 0, S, S)
+    const baseX = S * 0.5, baseY = S * 0.995
+    // blades: long, thin, leaning out of a common root
+    for (let i = 0; i < 30; i++) {
+      const t = (i / 29) * 2 - 1
+      const topX = baseX + t * S * 0.42 + (Math.random() - 0.5) * 22
+      const topY = S * (0.02 + Math.random() * 0.4)
+      const bend = (Math.random() - 0.5) * 46
+      const g = 150 + Math.random() * 55
+      ctx.strokeStyle = `rgba(${(g * 0.72) | 0},${(g * 1.02) | 0},${(g * 0.52) | 0},0.95)`
+      ctx.lineWidth = 1.8 + Math.random() * 2.2
+      ctx.beginPath()
+      ctx.moveTo(baseX + t * 10, baseY)
+      ctx.quadraticCurveTo(baseX + t * S * 0.2 + bend, (baseY + topY) * 0.55, topX, topY)
+      ctx.stroke()
+    }
+    // broad leaves: a few, and low down
+    for (let i = 0; i < 5; i++) {
+      const a = -0.9 + i * 0.42
+      const g = 130 + Math.random() * 40
+      ctx.fillStyle = `rgba(${(g * 0.78) | 0},${(g * 1.05) | 0},${(g * 0.56) | 0},0.9)`
+      ctx.beginPath()
+      ctx.moveTo(baseX + (Math.random() - 0.5) * 20, baseY)
+      ctx.quadraticCurveTo(
+        baseX + Math.sin(a) * 90, baseY - S * (0.16 + Math.random() * 0.2),
+        baseX + Math.sin(a) * 150, baseY - S * (0.3 + Math.random() * 0.22))
+      ctx.quadraticCurveTo(
+        baseX + Math.sin(a) * 80, baseY - S * (0.1 + Math.random() * 0.1),
+        baseX + (Math.random() - 0.5) * 16, baseY)
+      ctx.fill()
+    }
+    // seed heads: thin stems with a nodding spray at the tip
+    for (let i = 0; i < 9; i++) {
+      const x0 = baseX + (Math.random() - 0.5) * S * 0.5
+      const y0 = S * (0.08 + Math.random() * 0.3)
+      ctx.strokeStyle = 'rgba(206,204,158,0.9)'
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.moveTo(x0, y0 + 26)
+      ctx.quadraticCurveTo(x0 + 8, y0 + 12, x0 + 4, y0)
+      ctx.stroke()
+      for (let k = 0; k < 6; k++) {
+        ctx.fillStyle = `rgba(${214 + Math.random() * 30 | 0},${206 + Math.random() * 30 | 0},${160 + Math.random() * 40 | 0},${0.6 + Math.random() * 0.4})`
+        ctx.beginPath()
+        ctx.ellipse(x0 + 4 + (Math.random() - 0.5) * 12, y0 + k * 4, 1.8, 3.6, (Math.random() - 0.5) * 0.9, 0, 7)
+        ctx.fill()
+      }
+    }
+    // a couple of bleached, dead stems so the patch is not a lawn
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = 'rgba(196,186,144,0.85)'
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      const x = S * (0.2 + Math.random() * 0.6)
+      ctx.moveTo(x, baseY)
+      ctx.quadraticCurveTo(x + 26, S * 0.6, x + 52, S * 0.42)
+      ctx.stroke()
+    }
+  })
+
   // Field soil: bare, stubbled earth between the drills — the crop ground the
   // whole level is tinted from.
   const fieldSoil = {
@@ -1262,7 +1327,7 @@ export function makeTextures() {
   })
 
   return {
-    cropSprig, fieldSoil, fieldGrass, lakeWater, fieldSigns,
+    cropSprig, wildGrass, fieldSoil, fieldGrass, lakeWater, fieldSigns,
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
     utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,

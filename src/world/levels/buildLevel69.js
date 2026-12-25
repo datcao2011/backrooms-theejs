@@ -556,12 +556,23 @@ export function buildLevel69(level, tex) {
 
   // ---------- line of sight: never offer a pickup through a car ----------
   const eyeP = { x: level.spawn.x, z: level.spawn.z }
+  // A pickup sitting *on* a car is inside that car's blocker box, so the box it
+  // belongs to has to be excused — otherwise every rooftop water bottle and
+  // every note under a wiper counts as "through the car" and the whole level
+  // refuses to hand you anything.
   function blockedTo(ax, az, bx, bz) {
+    let own = null
+    for (const c of blockers) {
+      if (bx > c.minX && bx < c.maxX && bz > c.minZ && bz < c.maxZ) { own = c; break }
+    }
     const d = Math.hypot(bx - ax, bz - az)
     const steps = Math.max(1, Math.ceil(d / 0.3))
-    for (let i = 1; i < steps; i++) {
+    // stop a step short of the target: you are allowed to reach the last hand's
+    // width into whatever the thing is resting on
+    for (let i = 1; i < steps - 1; i++) {
       const x = ax + (bx - ax) * i / steps, z = az + (bz - az) * i / steps
       for (const c of blockers) {
+        if (c === own) continue
         if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return true
       }
     }
