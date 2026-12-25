@@ -350,7 +350,7 @@ export function buildLevel11(level) {
           if (d < best) best = d
         }
       }
-      return { dist: best, state: best < 45 ? 'on' : 'off', hum: 0 }
+      return { dist: best, fixture: { value: best < 45 ? 1 : 0 }, state: best < 45 ? 'on' : 'off', hum: 0 }
     },
     exitProximity(x, z) {
       let best = 0
