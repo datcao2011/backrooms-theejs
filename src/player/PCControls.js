@@ -5,6 +5,22 @@ import { getKeybind } from '../ui/Settings.js'
 // hotbar. All game-state decisions stay in main via callbacks; this
 // class only translates raw input events. Movement keys are pushed
 // into controller.keys (the shared Set PlayerController reads).
+//
+// Anything typed into a text field (the START panel's level search, settings
+// inputs) is NOT game input: those events are dropped before the movement
+// keys, the hotbar digits and the Space/arrow preventDefault run, so "level 2"
+// can be typed with a space and the arrow keys still move the caret.
+
+// real text entry surfaces — a focused <input type=range> is not one
+function isTextEntry(target) {
+  if (!target) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true
+  if (tag !== 'INPUT') return false
+  const type = (target.getAttribute('type') || 'text').toLowerCase()
+  return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'].includes(type)
+}
 
 export class PCControls {
   constructor({ canvas, controller, isTouch, getState, onUse, onInteract, onCloseNote, onSelectDigit, onCycle, sens }) {
@@ -42,6 +58,7 @@ export class PCControls {
     }, { passive: true })
 
     document.addEventListener('keydown', (e) => {
+      if (isTextEntry(e.target)) return
       const state = this.getState()
       const jump = matches(e.code, 'jump')
       const interact = matches(e.code, 'interact')

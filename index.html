@@ -95,38 +95,52 @@
         </button>
       </nav>
 
-      <!-- START panel: level dossier + seed bar -->
+      <!-- START panel: level picker (search + class filter) → list → dossier → seed/ENTER.
+           Rows, chips and the dossier text are rendered by src/ui/LevelSelect.js from
+           src/ui/levelCatalog.js; the search bar stays on top and the seed + ENTER bar
+           stays pinned at the bottom while the level list scrolls on its own. -->
       <div id="startPanel" class="sidePanel hidden" aria-hidden="true">
         <div class="panelHead">
           <span class="panelKicker">ENTRY POINT // SELECT LEVEL</span>
           <button id="startClose" class="panelClose" type="button" aria-label="Close">✕</button>
         </div>
-        <div class="diffCard">
-          <div class="diffHead">SURVIVAL DIFFICULTY</div>
-          <div class="diffNum">1</div>
-          <ul id="diffList"></ul>
+
+        <div class="pickSearch">
+          <input id="lvlSearch" class="pickSearchInput" type="search" inputmode="search" enterkeyhint="search"
+                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                 placeholder="SEARCH — “2”, “level 2”, “hotel”" aria-label="Search levels by number or name" />
+          <button id="lvlSearchClear" class="pickSearchClear hidden" type="button" aria-label="Clear search">✕</button>
         </div>
-        <h2 class="lvlTitle" id="titleH1">LEVEL&nbsp;0</h2>
-        <div class="titleSub" id="titleSub">“ T H R E S H O L D ”</div>
-        <p class="quote" id="titleQuote">You awaken to the grating sound of buzzing fluorescent lights and the rancid stench of soggy carpet. A barren, sprawling maze stretches before you, insidiously yellow, frustratingly random.</p>
-        <p class="objectiveLine" id="titleObj">Find the <b>Manila Room</b>. Stay sane. Then find a wall that flickers — and throw yourself through it.</p>
-        <div class="levelPick" id="levelPick">
-          <button id="pickLvl0" class="lvlBtn active" type="button">LEVEL 0</button>
-          <button id="pickLvl1" class="lvlBtn" type="button">LEVEL 1</button>
-          <button id="pickLvl2" class="lvlBtn" type="button">LEVEL 2</button>
-          <button id="pickLvl3" class="lvlBtn" type="button">LEVEL 3</button>
-          <button id="pickLvl4" class="lvlBtn" type="button">LEVEL 4</button>
-          <button id="pickLvl5" class="lvlBtn" type="button">LEVEL 5</button>
-          <button id="pickLvl9" class="lvlBtn" type="button">LEVEL 9</button>
-          <button id="pickLvl10" class="lvlBtn" type="button">LEVEL 10</button>
-          <button id="pickLvl69" class="lvlBtn" type="button">LEVEL 69</button>
-          <button id="pickLvl154" class="lvlBtn" type="button">LEVEL 154</button>
+
+        <div class="classChips" id="classChips" role="group" aria-label="Filter levels by survival class"></div>
+
+        <div class="lvlList" id="lvlList" role="group" aria-label="Levels">
+          <div class="lvlEmpty hidden" id="lvlEmpty">
+            <p id="lvlEmptyMsg">NO LEVEL MATCHES</p>
+            <button id="lvlResetFilters" class="miniBtn" type="button">↻ CLEAR SEARCH &amp; CLASS</button>
+          </div>
+          <div class="lvlClassSource" id="lvlClassSource"></div>
         </div>
-        <div class="titleMeta">
-          <span id="seedLabel">SEED —</span>
-          <button id="newSeedBtn" class="miniBtn" type="button">↻ new seed</button>
+
+        <div class="pickDossier">
+          <div class="dossierTop">
+            <h2 class="lvlTitle" id="titleH1">LEVEL&nbsp;0</h2>
+            <span class="classBadge" id="classBadge">CLASS 1</span>
+          </div>
+          <div class="titleSub" id="titleSub">“ T H R E S H O L D ”</div>
+          <p class="quote" id="titleQuote">You awaken to the grating sound of buzzing fluorescent lights and the rancid stench of soggy carpet. A barren, sprawling maze stretches before you, insidiously yellow, frustratingly random.</p>
+          <p class="objectiveLine" id="titleObj">Find the <b>Manila Room</b>. Stay sane. Then find a wall that flickers — and throw yourself through it.</p>
+          <div class="dossierMeta">
+            <span class="diffLine" id="diffList"></span>
+            <a class="lvlWikiLink" id="lvlWiki" href="https://backrooms-wiki.wikidot.com/level-0" target="_blank" rel="noopener noreferrer">WIKIDOT ↗</a>
+          </div>
+          <div class="titleMeta">
+            <span id="seedLabel">SEED —</span>
+            <span class="seedHint">EVERY RUN RESHAPES THE MAZE</span>
+            <button id="newSeedBtn" class="miniBtn" type="button">↻ new seed</button>
+          </div>
+          <button id="enterBtn" class="enterBtn" type="button">▶ &nbsp;ENTER</button>
         </div>
-        <button id="enterBtn" class="enterBtn" type="button">▶ &nbsp;ENTER</button>
       </div>
     </div>
 
@@ -216,6 +230,10 @@
         </div>
         <p class="changelogIntro">Selected milestones from the Git history, newest first. Related commits are grouped; times are UTC+7.</p>
         <ol class="changelogList">
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T18:40:00+07:00">25 Dec 2026 · 18:40</time>
+            <p class="changelogText"><b>Level picker</b> — START is now a proper level browser: live search by number or name (“2”, “level 2”, “hotel”), survival-class filter chips with colour-coded CLASS 1–5 / UNKNOWN badges, and one scrolling list with the dossier, seed bar and ENTER pinned underneath. Every level is one entry in <code>src/ui/levelCatalog.js</code>, so a new level is one data entry. Classes come from the Backrooms Wikidot, credited in the list. Typing in the search never triggers the game controls, the input is 16 px so iOS does not zoom, and the whole panel fits an iPhone held sideways.</p>
+          </li>
           <li class="changelogItem">
             <time class="changelogTime" datetime="2026-12-25T16:59:00+07:00">25 Dec 2026 · 16:59</time>
             <p class="changelogText"><b>Level 10 fixes</b> — The sky dome follows you again (it used to sit at the origin and show up as a bubble on the horizon); poplars keep their leaves to the top instead of waving a bare pole; barns get a real staircase up to a walkable hay loft (the ladder went nowhere) and a sliding door that leaves the doorway visibly open; straw bales and stable bedding are straw, not grass growing indoors; cart wheels have spokes. New: waist-high wild grass along every hedgerow, with patches out in the crop and one beside the spawn. <b>Level 69 fix</b> — pickups can be taken again: the line-of-sight check was refusing everything that rested on a car (every bottle and every wiper note).</p>

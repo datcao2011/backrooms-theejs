@@ -15,6 +15,8 @@ import { BeamShader } from './shaders/volumetricLight.js'
 import { createComposer } from './postprocessing/composer.js'
 import { getSettings, setSetting, resetSettings, onSettingsChange } from './ui/Settings.js'
 import { initKeybindSettings } from './ui/KeybindSettings.js'
+import { LEVEL_COPY, DEFAULT_LEVEL_ID } from './ui/levelCatalog.js'
+import { initLevelSelect } from './ui/LevelSelect.js'
 import { formatKey } from './ui/Keybinds.js'
 import menuSongUrl from './audio/menu.mp3'
 import level5SongUrl from './audio/level_5_hotel_song.mp3'
@@ -26,7 +28,7 @@ if (!Number.isFinite(seed)) {
   seed = (Math.random() * 1e9) | 0
   history.replaceState(null, '', `${location.pathname}?seed=${seed}`)
 }
-document.getElementById('seedLabel').textContent = `SEED #${seed} — every run reshapes the maze`
+document.getElementById('seedLabel').textContent = `SEED #${seed}`
 
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0
 if (isTouch) document.body.classList.add('touch')
@@ -189,65 +191,8 @@ function applyLevelMood(name) {
   }
 }
 
-const LEVEL_COPY = {
-  level0: {
-    objective: 'Find the Manila Room — or a flickering wall. [E] picks things up',
-    objectiveAlt: 'Find the Manila Room — or a flickering wall.',
-    toast: 'You are alone here. The Isolation makes sure of it.',
-    collapse: 'You don\'t remember the walk back. Your throat tastes of carpet.'
-  },
-  level1: {
-    objective: 'Find the others — or at least their supplies. Green EXIT lights mark safe corridors.',
-    objectiveAlt: 'Green EXIT lights mark corridor doors — the only safe dark.',
-    toast: 'Level 1 — The Habitable Zone. The silence is yours now. The rest of it is not.',
-    collapse: 'You come to under a pipe that shouldn\'t be dripping. Your head is pounding.'
-  },
-  level2: {
-    objective: 'Follow the tram rails. They end at EL3A — the only room down here with good light.',
-    toast: 'Level 2 — Abandoned Utility Halls. Unsafe. Unsecure. Walk softly.',
-    collapse: 'You wake on concrete with someone else\'s handprints up both your arms.'
-  },
-  level3: {
-    objective: 'The elevator needs main power. Boiler first, Generator Hall second — and nothing down here hunts by sight alone.',
-    toast: 'Level 3 — Electrical Station. Mind the gates. Mind the dark. Mind what\'s listening.',
-    collapse: 'You come to in a brick hall, hands cleaner than you left them. That\'s worse.'
-  },
-  level4: {
-    objective: 'Stock up, then find the staff keycard in the Security Office (far north-east). The way down is the locked stairwell, south wall centre.',
-    objectiveAlt: 'This floor is safe. The next one may not be — fill your pockets while the water is free.',
-    toast: 'Level 4 — Abandoned Office. Safe, secure, minimal entities. The windows were blacked out for a reason.',
-    collapse: 'You surface in a quiet office, chair tipped over, coffee still warm. You do not remember falling out of the elevator.'
-  },
-  level5: {
-    objective: 'Cross the hotel to the Boiler Room and take the deep door down. Mind the heat, the steam, and the moths.',
-    objectiveAlt: 'Smooth jazz, mahogany halls, and a ballroom that wants you to stay. The way down is hot.',
-    toast: 'Level 5 — Terror Hotel. An endless 1930s hotel. The jazz plays by itself. Do not press 13.',
-    collapse: 'You come to on a red carpet, a cold glass sweating in your hand, the jazz still playing. You do not remember sitting down.'
-  },
-  level69: {
-    objective: 'Stay close to the parked cars. Walk the road car to car, and follow the hazard lights to the service tunnel.',
-    objectiveAlt: 'The fog will not come near a car. You will not last long away from one.',
-    toast: 'Level 69 — The Road Trip of Affliction. You come to in the open door of a car you do not remember parking. Do not leave it for long.',
-    collapse: 'You come to in the driver\'s seat, engine off, hands on the wheel. The fog outside has not moved an inch.'
-  },
-  level9: {
-    objective: 'Follow the arrow signs north on any street until a LEVEL 11 gantry will take you. Stay out of the mist. [E] opens doors.',
-    objectiveAlt: 'The houses are open. The mist is not weather. It is a mouth.',
-    toast: 'Level 9 — The Suburbs. Midnight on a street with no end, every door a front door, and the lamps mostly out. The mist gathers where the light fails. Do not stand in it.',
-    collapse: 'You come to face-down on a wet lawn, dew and dead leaves on your cheek. The street is the same street. The mist has come a little closer.'
-  },
-  level10: {
-    objective: 'Find a dirt track and walk it north. The boards count the metres down to a LEVEL 11 gate. [E] digs, drinks, reads.',
-    objectiveAlt: 'Endless wheat under a sky that never changes. The road is the only thing here that goes anywhere.',
-    toast: 'Level 10 — Bumper Crop. A pasture to the horizon, split by hedgerows, under one flat overcast. No power, no night, no hostile thing you can name. The soil is a metre deep and then it is worms.',
-    collapse: 'You come to face-down in the wheat, soil in your teeth and a taste of iron under it. The sky has not moved. The crop has, a little.'
-  },
-  level154: {
-    objective: 'Find a symbol door. Cross the lasers to the pendant and take it. Do not touch the beams.',
-    toast: 'Level 154 — The Laser Game. Black corridors, colored bulbs, and a door that wants to play.',
-    collapse: 'You come to on cold black stone, the smell of burnt carpet in your throat. The hum is different here.'
-  }
-}
+// HUD copy (objective / toast / collapse) for every level now lives in the
+// catalogue with the rest of the level data — imported at the top.
 // where each level's exit leads (null: nothing built past it yet)
 // Level 69 is a side level: it hangs off the unmarked door in Level 3, so
 // Level 3's own way on is still the elevator, and the road ends in nothing yet.
@@ -680,94 +625,21 @@ document.addEventListener('pointerlockchange', () => {
 })
 
 // ============================ game flow ============================
-const TITLE_COPY = {
-  level0: {
-    h1: 'LEVEL&nbsp;0',
-    sub: '“ T H R E S H O L D ”',
-    quote: 'You awaken to the grating sound of buzzing fluorescent lights and the rancid stench of soggy carpet. A barren, sprawling maze stretches before you, insidiously yellow, frustratingly random.',
-    obj: 'Find the <b>Manila Room</b>. Stay sane. Then find a wall that flickers — and throw yourself through it.',
-    diffNum: 1, diff: ['Safe.', 'Secure.', 'Unconfirmed Entities.']
-  },
-  level1: {
-    h1: 'LEVEL&nbsp;1',
-    sub: '“ H A B I T A B L E &nbsp; Z O N E ”',
-    quote: 'An endless chimera between an underground parking lot and an abandoned warehouse. The hum is gone. The dark is not empty. Distances here lie to you.',
-    obj: 'Follow the <b>colored cloth</b> to the others. Survive the <b>Flickering</b>. Then walk until the pipes appear.',
-    diffNum: 1, diff: ['Safe.', 'Secure.', 'Presence of Anomalous Resources.']
-  },
-  level2: {
-    h1: 'LEVEL&nbsp;2',
-    sub: '“ U T I L I T Y &nbsp; H A L L S ”',
-    quote: 'Miles of maintenance tunnel, pipes on every wall, machines that grew back after they were stripped. Most of the doors are locked. Some of the lights are violet. Nothing down here needs to see you to find you.',
-    obj: 'Follow the <b>tram rails</b> to EL3A. Throw breakers <b>A, B and C</b>. Then find the door marked <b>3</b> — quietly.',
-    diffNum: 3, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
-  },
-  level3: {
-    h1: 'LEVEL&nbsp;3',
-    sub: '“ E L E C T R I C A L &nbsp; S T A T I O N ”',
-    quote: 'An old electrical facility that never got the memo about being abandoned. The machinery runs itself, the pipes carry something black and hot, and behind the indestructible bars, something tall is learning your habits. The supplies are endless. So is the attention.',
-    obj: 'Open the <b>sludge valve</b> in the Boiler Room. Let the pressure build. Throw the <b>main breaker</b> in the Generator Hall. Then take the <b>elevator</b> down — quietly.',
-    diffNum: 5, diff: ['Extreme Danger.', 'Unsecure.', 'High Entity Count.']
-  },
-  level4: {
-    h1: 'LEVEL&nbsp;4',
-    sub: '“ A B A N D O N E D &nbsp; O F F I C E ”',
-    quote: 'An empty office building, frozen at 4:47 PM. Almost all the windows are blacked out — and the ones that were not are traps. This is the safest floor in the building. It is also the best-stocked. Wander. Gather. Leave before the standing figures gather too.',
-    obj: 'Find the <b>staff keycard</b> in the Security Office (far north-east). Swipe it at the <b>stairwell door</b> in the south wall. Then go down — and take the Almond Water with you.',
-    diffNum: 1, diff: ['Safe.', 'Secure.', 'Minimal Entities.']
-  },
-  level5: {
-    h1: 'LEVEL&nbsp;5',
-    sub: '“ T E R R O R &nbsp; H O T E L ”',
-    quote: 'An endless hotel, built in the 1930s and furnished with 1920s antiques. Mahogany halls, gold-ornate wallpaper, and smooth jazz that plays by itself from turntables nobody wound. The doors are numbered. The numbers mean nothing. Something is always just behind you.',
-    obj: 'Cross the <b>Main Hall</b> to the <b>Boiler Room</b> and take the deep door down. Mind the <b>heat</b>, the <b>steam</b>, and the <b>moths</b>. <b>E</b> interacts.',
-    diffNum: 2, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
-  },
-  level69: {
-    h1: 'LEVEL&nbsp;69',
-    sub: '“ T H E &nbsp; R O A D &nbsp; T R I P &nbsp; O F &nbsp; A F F L I C T I O N ”',
-    quote: 'A deserted interstate pinned between two concrete walls, fog so thick it has a taste, and no light on the road except the one you brought. You come to behind the wheel of a car you do not remember parking. The fog will not come near a car. The things that live above the fog are not so particular, and they have all the time in the world.',
-    obj: 'Stay near the <b>parked cars</b>. Walk the road car to car, following the <b>hazard lights</b>, to the <b>service tunnel</b> in the east wall. Away from a car, the <b>Beings From Above</b> come down. <b>E</b> interacts.',
-    diffNum: '?', diff: ['Unsafe.', 'Unsecure.', 'Unknown Entity Count.']
-  },
-  level9: {
-    h1: 'LEVEL&nbsp;9',
-    sub: '“ T H E &nbsp; S U B U R B S ”',
-    quote: 'An infinite suburb at midnight. Identical streets of small furnished houses, lawns nobody mows, and wet black asphalt that has never been painted. The darkness here is the darkness of Level 6 — but the neighbourhood is quiet, and the houses are warm, and the mist only comes for what stands in the road.',
-    obj: 'Follow the <b>arrow signs</b> north — every street leaves the suburb, all of them, a hundred miles of them. The <b>houses are open</b>. The <b>mist</b> gathers where the light fails — stand in it long enough and <b>The Mangled</b> comes apart out of it. <b>E</b> interacts.',
-    diffNum: 5, diff: ['Unsafe.', 'Unsecure.', 'Moderate Entity Count.']
-  },
-  level10: {
-    h1: 'LEVEL&nbsp;10',
-    sub: '“ B U M P E R &nbsp; C R O P ”',
-    quote: 'An endless pasture of wheat and barley, cut into plots by lines of trees and shrubbery. The sky is a flat leaden lid that never opens: brief rain, drifting fog, and a daylight that does not move. The barns are empty and the lakes are clean. There are no hostile entities here. There are worms under the soil.',
-    obj: 'Find a <b>dirt track</b> and follow it north — the boards count the metres down to a <b>LEVEL 11</b> gate. <b>E</b> digs the soil mounds, drinks at the lakes, reads the boards. Digging <b>past a metre</b> is how people get hurt.',
-    diffNum: 1, diff: ['Low Environmental Risk.', 'Unsecure.', 'No Hostile Entities.']
-  },
-  level154: {
-    h1: 'LEVEL&nbsp;154',
-    sub: '“ T H E &nbsp; L A S E R &nbsp; G A M E ”',
-    quote: 'Black stone corridors, dim colored bulbs, and a door that wants to play. Behind each symbol door is a wide room of red light and a pendant on a pedestal. Cross the beams. Take the prize. Do not touch the light.',
-    obj: 'Find a <b>symbol door</b>. Cross the <b>lasers</b> to the pedestal and take the pendant. <b>E</b> interacts.',
-    diffNum: 5, diff: ['Unsafe.', 'Unsecure.', 'Low Entity Count.']
+// The level picker owns the START panel: search, survival-class filter, the
+// scrolling level list and the dossier of whatever is selected. It renders
+// itself from src/ui/levelCatalog.js; picking a level swaps the live world
+// behind the menu exactly like the old LEVEL 0…154 buttons did.
+let pickedLevel = DEFAULT_LEVEL_ID
+initLevelSelect({
+  initial: pickedLevel,
+  // 'pick' = the player tapped a row → swap the world behind the menu now;
+  // 'sync' = the search/class filter moved the selection → just remember it,
+  // the world is rebuilt on ENTER (no churn while typing).
+  onSelect: (name, reason) => {
+    pickedLevel = name
+    if (reason === 'pick' && game.state === 'title') activateLevel(name)
   }
-}
-let pickedLevel = 'level0'
-function setTitleCard(name) {
-  const c = TITLE_COPY[name]
-  $('titleH1').innerHTML = c.h1
-  $('titleSub').innerHTML = c.sub
-  $('titleQuote').textContent = c.quote
-  $('titleObj').innerHTML = c.obj
-  $('diffList').innerHTML = c.diff.map((li) => `<li>${li}</li>`).join('')
-  document.querySelector('.diffNum').textContent = c.diffNum
-  for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
-}
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl9: 'level9', pickLvl10: 'level10', pickLvl69: 'level69', pickLvl154: 'level154' }
-for (const [id, name] of Object.entries(PICKERS)) {
-  $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
-}
-setTitleCard('level0')
+})
 
 $('enterBtn').addEventListener('click', () => {
   audio.init()
@@ -802,11 +674,13 @@ function openStartPanel() {
   startPanel.classList.remove('hidden')
   startPanel.setAttribute('aria-hidden', 'false')
   mainNav.classList.add('dim')
+  titleScreen.classList.add('panel-open') // fades the brand out from under it
 }
 function closeStartPanel() {
   startPanel.classList.add('hidden')
   startPanel.setAttribute('aria-hidden', 'true')
   mainNav.classList.remove('dim')
+  titleScreen.classList.remove('panel-open')
 }
 $('navStart').addEventListener('click', () => {
   if (startPanel.classList.contains('hidden')) openStartPanel(); else closeStartPanel()
@@ -835,6 +709,10 @@ for (const m of Object.values(menuModals)) {
 }
 document.addEventListener('keydown', (e) => {
   if (e.code !== 'Escape') return
+  // Escape inside a text field belongs to the field (the level search clears
+  // itself first and only then lets the panel close)
+  const t = e.target
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
   const openModalEl = Object.values(menuModals).find((modal) => modal.classList.contains('open'))
   if (openModalEl) closeModal(openModalEl)
   else if (!startPanel.classList.contains('hidden')) closeStartPanel()
