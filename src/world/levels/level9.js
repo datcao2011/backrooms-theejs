@@ -12,8 +12,16 @@ import { mulberry32 } from './level0.js'
 // You arrive through a dark oak door in Level 5, stepping out of the front door
 // of a house you have never lived in, and the door shuts behind you.
 //
-// The layout is a grid: NB × NB blocks of four lots each, separated by roads.
-// One north–south road is the avenue; its signs lead north, out.
+// ---------- the infinite part ----------
+// There is no level extent any more. The world is a grid of square *cells*, one
+// per block: cell (kx, kz) owns the block whose south-west corner is
+// (kx·PITCH + ROAD, kz·PITCH + ROAD) plus the two road bands on its south and
+// west edges. Everything inside a cell is a pure function of (seed, kx, kz) —
+// its own `mulberry32` stream, no globals, no ordering — so the builder can
+// stream cells in and out around the player in any order and every cell always
+// comes back identical. buildLevel9.js keeps a ring of full-detail tiles around
+// the player, a cheaper silhouette ring beyond it, and the fog closes over the
+// rest.
 //
 // Cluster contents (buildLevel9.js) own meshes, colliders and behaviour;
 // consequences (sanity, toasts, sound) belong to main.js via `events`.
@@ -21,23 +29,40 @@ import { mulberry32 } from './level0.js'
 export const BLOCK = 26          // block side, sidewalk to sidewalk
 export const ROAD = 10           // asphalt width, kerb to kerb
 export const PITCH = BLOCK + ROAD
-export const NB = 4              // blocks per axis
 export const SIDEWALK = 2.2      // stone strip inside every block edge
 export const LOT = (BLOCK - SIDEWALK * 2) / 2 // 10.8 m square lots
-export const WORLD = NB * PITCH + ROAD        // 154 m across
 export const HOUSE_H1 = 3.0      // single-storey wall height
 export const HOUSE_H2 = 5.2      // two-storey wall height
 export const WALL_H = 9.0        // main.js hangs the overhead shadow light here
-export const AVENUE = 2          // the north–south road out
-export const AVENUE_X = AVENUE * PITCH + ROAD / 2
-export const EXIT_Z = WORLD - 4.0 // crossing this on the avenue leads to Level 11
-export const FOG_SPAWN = 6.5      // seconds of standing in a patch before the Mangled has a shape
+export const FOG_SPAWN = 6.5     // seconds of standing in a patch before the Mangled has a shape
+
+// Streaming geometry (buildLevel9.js): one tile per cell, in Chebyshev rings.
+export const TILE = PITCH
+export const NEAR_R = 1          // full detail: the 3×3 tiles you can actually see
+export const FAR_R = 2           // silhouettes only, out to the edge of the fog
+
+// The exits: a gantry over *every* north–south street, every EXIT_EVERY cells
+// going north, starting EXIT_FIRST cells north of the arrival block. The arrows
+// only ever point north (the wiki's rule: the signs lead to Level 11), so a
+// hundred miles of suburb opens south and every street north is a way out.
+export const EXIT_FIRST = 5
+export const EXIT_EVERY = 5
+
+// The arrival block. Fixed, always generated, always the same street.
+export const ARRIVAL_KX = 1
+export const ARRIVAL_KZ = 1
 
 // Siding / roof tints. Deliberately pale and washed out: at midnight, in fog,
 // with a torch, a house is a grey-green shape and a dark roof.
 const SIDING = [0x9aa094, 0xa89c8a, 0x8b9298, 0xb0a894, 0x7d8a78, 0xa08e88, 0x8f8b84, 0xb4b0a4, 0x9c8f7c]
 const ROOFS = [0x56544e, 0x504740, 0x4a4f54, 0x4c443c, 0x4e4648]
 const TRIMS = [0xaeaa9e, 0x9c988c, 0x3c3a36]
+const DOORS = [0x4a3524, 0x3a2c20, 0x2f2a26, 0x584232]
+const TREE_KINDS = ['leafy', 'leafy', 'leafy', 'bare', 'bare', 'pine']
+
+// Journal entries a house can hold. Only ever these ids (ItemRegistry owns the
+// text), so an infinite world cannot invent a note nobody wrote.
+const NOTES = ['l9-arrival', 'l9-pantry', 'l9-window', 'l9-school']
 
 const DIRS = [
   { x: -1, z: 0, yaw: Math.PI / 2 },   // faces the west street
@@ -46,73 +71,104 @@ const DIRS = [
   { x: 0, z: 1, yaw: Math.PI }         // north
 ]
 
-export function generateLevel9(seed) {
-  const rng = mulberry32(seed)
+// ---------- cell maths ----------
+
+export function cellKey(kx, kz) { return kx + ',' + kz }
+
+// A cheap, well-mixed 32-bit hash of (seed, kx, kz) — the only thing a cell is
+// allowed to know about the rest of the world.
+export function hash2(seed, kx, kz) {
+  let h = (seed ^ 0x9e3779b9) >>> 0
+  h = Math.imul(h ^ (kx + 0x85ebca6b), 0xcc9e2d51) >>> 0
+  h = Math.imul(h ^ (kz + 0xc2b2ae35), 0x1b873593) >>> 0
+  h ^= h >>> 15; h = Math.imul(h, 0x2545f491) >>> 0
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0
+  h ^= h >>> 16
+  return h >>> 0
+}
+
+/** Is there an exit gantry across the south road of this cell row? */
+export function isExitLine(kz) {
+  return kz >= EXIT_FIRST && (kz - EXIT_FIRST) % EXIT_EVERY === 0
+}
+/** World z of that gantry. */
+export function exitLineZ(kz) { return kz * PITCH + ROAD / 2 }
+/** z of the first exit line strictly north of z (never behind the arrival). */
+export function nextExitZ(z) {
+  const kz = Math.floor(z / PITCH)
+  if (kz < EXIT_FIRST) return exitLineZ(EXIT_FIRST)
+  const k = EXIT_FIRST + EXIT_EVERY * Math.ceil((kz - EXIT_FIRST) / EXIT_EVERY)
+  return exitLineZ(Math.max(EXIT_FIRST, k))
+}
+/** Distance in metres along z to the next exit north of z. */
+export function distanceToExit(z) { return nextExitZ(z) - z }
+
+/** Which road band is x in? Returns the road centre, or null when off-road. */
+export function roadCentreX(x) {
+  const local = ((x % PITCH) + PITCH) % PITCH
+  if (local > ROAD) return null
+  return x - local + ROAD / 2
+}
+
+// ---------- one cell ----------
+
+/**
+ * Build every record that belongs to cell (kx, kz). Pure: same (seed, kx, kz)
+ * always gives the same cell, which is what makes streaming safe.
+ */
+export function buildCell(seed, kx, kz) {
+  const rng = mulberry32(hash2(seed, kx, kz))
   const rand = (a, b) => a + rng() * (b - a)
   const pick = (arr) => arr[(rng() * arr.length) | 0]
+  const h0 = hash2(seed ^ 0x51ed270b, kx, kz)
 
-  // ---------- the grid ----------
-  const roads = []
-  for (let k = 0; k <= NB; k++) {
-    const c = k * PITCH + ROAD / 2
-    roads.push({ axis: 'z', centre: c, i: k, avenue: k === AVENUE }) // runs along z at x = c
-    roads.push({ axis: 'x', centre: c, i: k, avenue: false })        // runs along x at z = c
+  const x0 = kx * PITCH + ROAD, z0 = kz * PITCH + ROAD
+  const x1 = kx * PITCH + PITCH, z1 = kz * PITCH + PITCH
+  const key = cellKey(kx, kz)
+  const cell = {
+    kx, kz, key, x0, z0, x1, z1,
+    lots: [], houses: [], lamps: [], trees: [], poles: [], wires: [],
+    puddles: [], leaves: [], drifts: [], fog: [], hydrants: [], signs: [],
+    exits: [], loot: [], lit: []
   }
-  const blocks = []
-  for (let kz = 0; kz < NB; kz++) {
-    for (let kx = 0; kx < NB; kx++) {
-      blocks.push({
-        kx, kz,
-        x0: kx * PITCH + ROAD, z0: kz * PITCH + ROAD,
-        x1: kx * PITCH + PITCH, z1: kz * PITCH + PITCH
+  const isArrival = kx === ARRIVAL_KX && kz === ARRIVAL_KZ
+
+  // ---------- lots ----------
+  for (let lz = 0; lz < 2; lz++) {
+    for (let lx = 0; lx < 2; lx++) {
+      const cx = x0 + SIDEWALK + (lx + 0.5) * LOT
+      const cz = z0 + SIDEWALK + (lz + 0.5) * LOT
+      // Which way the lot faces: each corner lot fronts one of its two street
+      // edges, picked at random, so every street ends up with front doors on
+      // BOTH sides and a run of side yards in between — a real block, not a
+      // row of gables all pointing the same way.
+      const faceZ = rng() < 0.42
+      const dirIdx = faceZ ? (lz === 0 ? 2 : 3) : (lx === 0 ? 0 : 1)
+      const dir = DIRS[dirIdx]
+      cell.lots.push({
+        key, lx, lz, cx, cz,
+        dir: dirIdx, nx: dir.x, nz: dir.z,
+        x0: cx - LOT / 2, x1: cx + LOT / 2, z0: cz - LOT / 2, z1: cz + LOT / 2,
+        fence: null, hedge: false, bushes: [], mailbox: false, house: null, drive: 0
       })
     }
   }
-
-  // ---------- lots and houses ----------
-  const lots = []
-  const houses = []
-  for (const b of blocks) {
-    for (let lz = 0; lz < 2; lz++) {
-      for (let lx = 0; lx < 2; lx++) {
-        const cx = b.x0 + SIDEWALK + (lx + 0.5) * LOT
-        const cz = b.z0 + SIDEWALK + (lz + 0.5) * LOT
-        // Which way the lot faces: each corner lot fronts one of its two street
-        // edges, picked at random, so every street ends up with front doors on
-        // BOTH sides and a run of side yards in between — a real block, not a
-        // row of gables all pointing the same way.
-        const faceZ = rng() < 0.42
-        const dirIdx = faceZ ? (lz === 0 ? 2 : 3) : (lx === 0 ? 0 : 1)
-        const dir = DIRS[dirIdx]
-        const lot = {
-          i: lots.length, block: b, lx, lz, cx, cz,
-          dir: dirIdx, nx: dir.x, nz: dir.z,
-          x0: cx - LOT / 2, x1: cx + LOT / 2, z0: cz - LOT / 2, z1: cz + LOT / 2,
-          fence: null, hedge: false, tree: null, bushes: [], mailbox: false, house: null,
-          drive: 0, treeCount: 0
-        }
-        lots.push(lot)
-      }
-    }
+  const arrivalLot = isArrival ? cell.lots[0] : null
+  if (arrivalLot) {
+    // the street you step out onto has to be the one on the wiki page: lamps
+    // receding down it, trees over the kerb, front doors either side
+    arrivalLot.dir = 0; arrivalLot.nx = -1; arrivalLot.nz = 0
+  }
+  // and the houses you will be looking at get their front doors on the far kerb
+  if (kx === ARRIVAL_KX - 1 && kz === ARRIVAL_KZ) {
+    for (const l of cell.lots) if (l.lx === 1) { l.dir = 1; l.nx = 1; l.nz = 0 }
   }
 
-  // The arrival house sits on a street with houses on BOTH sides — the street
-  // you step out onto has to be the one on the wiki page: lamps receding down
-  // it, trees over the kerb, front doors either side. Block (1,1) faces west
-  // onto the x = 41 road, which block (0,*) fronts from the other side.
-  const arrivalLot = lots.find((l) => l.block.kx === 1 && l.block.kz === 1 && l.lx === 0 && l.lz === 0)
-  const faceWest = (l) => { l.dir = 0; l.nx = -1; l.nz = 0 }
-  const faceEast = (l) => { l.dir = 1; l.nx = 1; l.nz = 0 }
-  faceWest(arrivalLot)
-  // the houses you will actually be looking at: front doors on the far kerb
-  for (const l of lots) {
-    if (l.block.kx === 0 && l.block.kz === 1 && l.lx === 1) faceEast(l)
-  }
-
-  const acrossLots = lots.filter((l) => l.block.kx === 0 && l.block.kz === 1 && l.lx === 1)
-  // the arrival block is never a field of empty lots: you step out onto a street
-  const occupied = lots.filter((l) => rng() < 0.8 || l === arrivalLot || acrossLots.includes(l))
-  for (const lot of occupied) {
+  // ---------- houses ----------
+  const pOccupy = isArrival ? 1 : 0.8
+  for (const lot of cell.lots) {
+    const forced = lot === arrivalLot || (kx === ARRIVAL_KX - 1 && kz === ARRIVAL_KZ && lot.lx === 1)
+    if (!forced && rng() >= pOccupy) continue
     const n = { x: lot.nx, z: lot.nz }
     const t = { x: -n.z, z: n.x }        // along the front, left to right
     const twoStorey = rng() < 0.34
@@ -124,10 +180,10 @@ export function generateLevel9(seed) {
       z: lot.cz + n.z * (LOT / 2 - setback - d / 2)
     }
     const house = {
-      i: houses.length,
+      i: cell.houses.length,
+      key, cell: cell,
       lot,
-      cx: centre.x, cz: centre.z,
-      w, d,
+      cx: centre.x, cz: centre.z, w, d,
       h: twoStorey ? HOUSE_H2 : HOUSE_H1,
       storeys: twoStorey ? 2 : 1,
       nx: n.x, nz: n.z, tx: t.x, tz: t.z,
@@ -139,15 +195,15 @@ export function generateLevel9(seed) {
       ridge: rand(1.5, 2.3),
       porch: rng() < 0.62,
       porchW: rand(2.6, 3.6),
-      doorT: rand(-1.1, 1.1),        // door offset along the front
+      doorT: rand(-1.1, 1.1),
       doorW: 0.92,
-      doorHex: pick([0x4a3524, 0x3a2c20, 0x2f2a26, 0x584232]),
+      doorHex: pick(DOORS),
       doorOpen: false,
       boarded: rng() < 0.22,
-      litWindow: false,
       porchLit: false,
       enterable: false,
       clipped: false,
+      arrival: false,
       windows: []
     }
     // windows on the front and on both flanks
@@ -160,179 +216,140 @@ export function generateLevel9(seed) {
     for (const s of [-1, 1]) {
       house.windows.push({ face: s < 0 ? 'left' : 'right', t: rand(-d / 4, d / 4), y: 1.6, w: 1.0, h: 1.2 })
     }
+    if (lot === arrivalLot) { house.porch = true; house.arrival = true; house.porchLit = true }
+    else house.porchLit = house.porch && h0 % 7 === 0
     lot.house = house
-    houses.push(house)
+    cell.houses.push(house)
 
     // front-yard dressing
     lot.mailbox = rng() < 0.8
     lot.fence = rng() < 0.42 ? 'picket' : rng() < 0.5 ? 'chain' : null
     lot.hedge = !lot.fence && rng() < 0.4
-    // a driveway down one flank of the house: concrete, empty, waiting
     if (rng() < 0.55) lot.drive = rng() < 0.5 ? -1 : 1
     const bushes = 1 + ((rng() * 3) | 0)
     for (let k = 0; k < bushes; k++) {
-      lot.bushes.push({ x: house.cx + t.x * rand(-w / 2, w / 2) + n.x * (d / 2 + rand(0.3, 1.1)), z: house.cz + t.z * rand(-w / 2, w / 2) + n.z * (d / 2 + rand(0.3, 1.1)), r: rand(0.34, 0.62) })
+      lot.bushes.push({
+        x: house.cx + t.x * rand(-w / 2, w / 2) + n.x * (d / 2 + rand(0.3, 1.1)),
+        z: house.cz + t.z * rand(-w / 2, w / 2) + n.z * (d / 2 + rand(0.3, 1.1)),
+        r: rand(0.34, 0.62)
+      })
     }
   }
 
   // ---------- the anomaly: two houses clipped into each other ----------
-  {
-    const host = houses.find((h) => h.lot.block.kx >= 2 && h.lot.block.kz >= 2 && !h.enterable)
+  // On the page it only turns up when you have been walking too long, so it
+  // never generates near the arrival and turns up in roughly one block in nine.
+  if (Math.abs(kx - ARRIVAL_KX) + Math.abs(kz - ARRIVAL_KZ) > 3 && h0 % 9 === 0) {
+    const host = cell.houses.find((h) => !h.enterable && !h.arrival)
     if (host) {
       host.clipped = true
       const twin = {
         ...host,
-        i: houses.length,
+        i: cell.houses.length,
         cx: host.cx + host.tx * 2.6 + host.nx * 1.4,
         cz: host.cz + host.tz * 2.6 + host.nz * 1.4,
         paint: pick(SIDING),
         roofHex: pick(ROOFS),
-        clipTwin: host.i
+        windows: host.windows.map((w) => ({ ...w })),
+        lot: null,
+        clipWith: host.i
       }
-      twin.lot = null
-      winner(host, twin)
-      houses.push(twin)
-    }
-  }
-  function winner(a, b) {
-    // keep the pair mutually referenced so the builder can dress both
-    a.clipWith = b.i
-    b.clipWith = a.i
-  }
-
-  // ---------- five houses you can walk into ----------
-  // Spread them out: nobody wants the only loot in one cul-de-sac.
-  {
-    const cands = houses
-      .filter((h) => h.lot && !h.clipped && h.lot !== arrivalLot)
-      .map((h) => ({ h, d: Math.hypot(h.cx - arrivalLot.cx, h.cz - arrivalLot.cz) }))
-      .filter((c) => c.d > 26)
-      .sort((a, b) => b.d - a.d)
-    const picked = []
-    for (const c of cands) {
-      if (picked.length >= 5) break
-      if (picked.some((p) => Math.hypot(p.cx - c.h.cx, p.cz - c.h.cz) < 32)) continue
-      picked.push(c.h)
-    }
-    // the doors you can walk through are wider than the ones you cannot:
-    // 0.92 m is a poster of a door, not a gap a person fits through in a hurry
-    for (const h of picked) { h.enterable = true; h.doorOpen = true; h.doorW = 1.16 }
-    // one of them has the light on that nobody pays for (the witness window)
-    if (picked[1]) picked[1].litWindow = true
-  }
-
-  // ---------- porch lights ----------
-  // "Every porch light on this block is the same porch light." A handful of them
-  // are on, and none of them are wired to anything.
-  {
-    const cands = houses
-      .filter((h) => h.lot && h.porch && !h.clipped)
-      .map((h) => ({ h, d: Math.hypot(h.cx - arrivalLot.cx, h.cz - arrivalLot.cz) }))
-      .sort((a, b) => a.d - b.d)
-    // the three nearest to where you arrive, then a few out along the avenue
-    for (const c of cands.slice(0, 3)) c.h.porchLit = true
-    for (const h of houses) {
-      if (h.porchLit || !h.lot || !h.porch) continue
-      if (Math.abs(h.cx - AVENUE_X) < 26 && (h.i % 5 === 0)) h.porchLit = true
+      host.clipWith = twin.i
+      cell.houses.push(twin)
     }
   }
 
-  // ---------- the arrival ----------
-  const arrival = arrivalLot.house
-  arrival.porch = true          // the porch light is the first thing you see
-  // house-local +x is −t (rotateY(yaw) sends it there), so the door offset
-  // along the front reads as −t * doorT
-  const doorWorld = {
-    x: arrival.cx - arrival.tx * arrival.doorT + arrival.nx * (arrival.d / 2),
-    z: arrival.cz - arrival.tz * arrival.doorT + arrival.nz * (arrival.d / 2)
-  }
-  // Step off the porch and look DOWN the street, not across it: the first frame
-  // of the level has to be the wiki's photograph — wet asphalt, a line of lamps,
-  // trees over the kerb, front doors either side. (Lamps and trees are picked
-  // after this, so the exact spot is settled further down, once they exist.)
-  const spawn = {
-    x: doorWorld.x + arrival.nx * 2.05,
-    z: doorWorld.z + arrival.nz * 2.05,
-    yaw: Math.atan2(0.48, -0.88)   // north-north-west, down the street
+  // ---------- doors you can walk through ----------
+  // At most one per block, never the arrival house, and it is wider than the
+  // ones you cannot: 0.92 m is a poster of a door, not a gap a person fits
+  // through in a hurry.
+  const enterable = cell.houses.find((h) => h.lot && !h.arrival && !h.clipped)
+  if (enterable && h0 % 3 !== 1) {
+    enterable.enterable = true
+    enterable.doorOpen = true
+    enterable.doorW = 1.16
+    if (h0 % 5 === 0) enterable.litWindow = true
   }
 
-  // ---------- street lamps ----------
+  // ---------- lamps ----------
   // Mostly dead. A handful still flicker, and a rarer handful are simply ON,
   // which nothing in this level can explain.
-  const lamps = []
-  for (const r of roads) {
-    for (let d = 8, i = 0; d < WORLD - 6; d += 17, i++) {
-      const s = i % 2 === 0 ? -1 : 1
-      const off = ROAD / 2 + 1.15
-      const x = r.axis === 'z' ? r.centre + s * off : d
-      const z = r.axis === 'z' ? d : r.centre + s * off
-      if (x < 1 || z < 1 || x > WORLD - 1 || z > WORLD - 1) continue
+  const SIDES = [
+    { nx: -1, nz: 0, axis: 'z', fixed: x0 + 1.15, from: z0, to: z1 },
+    { nx: 1, nz: 0, axis: 'z', fixed: x1 - 1.15, from: z0, to: z1 },
+    { nx: 0, nz: -1, axis: 'x', fixed: z0 + 1.15, from: x0, to: x1 },
+    { nx: 0, nz: 1, axis: 'x', fixed: z1 - 1.15, from: x0, to: x1 }
+  ]
+  for (const s of SIDES) {
+    const len = s.to - s.from
+    const phase = 2.5 + rng() * 6
+    for (let d = phase; d < len - 2; d += 17) {
+      const x = s.axis === 'z' ? s.fixed : s.from + d
+      const z = s.axis === 'z' ? s.from + d : s.fixed
       const roll = rng()
       const state = roll < 0.19 ? 'flicker' : roll < 0.31 ? 'on' : 'dead'
-      lamps.push({ x, z, h: rand(6.2, 7.0), arm: 1.5, face: r.axis === 'z' ? -s : -s, axis: r.axis, state, seed: rng() * 10 })
+      cell.lamps.push({
+        x, z, h: rand(6.2, 7.0), arm: 1.5,
+        ax: -s.nx, az: -s.nz,           // the arm reaches out over the road
+        state, seed: rng() * 10
+      })
     }
-  }
-  // One lamp on the arrival street is always burning: the level has to give you
-  // something to walk toward before it takes anything away.
-  {
-    let best = null, bd = Infinity
-    for (const L of lamps) {
-      const d = Math.hypot(L.x - spawn.x, L.z - spawn.z)
-      if (d < 26 || d > 44) continue
-      // north of the porch, on the far kerb
-      if (L.z < spawn.z + 10) continue
-      if (d < bd) { bd = d; best = L }
-    }
-    if (best) { best.state = 'on'; best.guaranteed = true }
-  }
-  // and a second one further up, flickering, so the street has depth
-  {
-    let best = null, bd = Infinity
-    for (const L of lamps) {
-      if (L.guaranteed) continue
-      const d = Math.hypot(L.x - spawn.x, L.z - spawn.z)
-      if (d < 52 || d > 92) continue
-      if (L.z < spawn.z) continue
-      if (d < bd) { bd = d; best = L }
-    }
-    if (best) { best.state = 'flicker'; best.guaranteed = true }
   }
 
-  // ---------- trees ----------
+  // ---------- power poles ----------
+  // On one side of every second north–south street: poles every 29 m with a
+  // wire from each to the next, so the line is continuous across cells without
+  // any cell needing to see its neighbour. "Follow them and the wiki says you
+  // get Level 113."
+  if (kx % 2 === 0) {
+    const px = x0 + 1.8
+    const step = 29, phase = 12
+    const first = Math.ceil((kz * PITCH - phase) / step)
+    const last = Math.floor(((kz + 1) * PITCH - phase) / step)
+    const mine = []
+    for (let n = first; n <= last; n++) {
+      const z = phase + n * step
+      const p = { x: px, z, h: rand(8.4, 9.2), along: 'z', side: 1, cross: 1.7 }
+      cell.poles.push(p)
+      mine.push(p)
+    }
+    for (const p of mine) {
+      // each span is generated exactly once: by the cell that owns its
+      // southern pole, even though it hangs into the next cell
+      cell.wires.push({ along: 'z', x0: px, z0: p.z, x1: px, z1: p.z + step, y: p.h - 0.3 })
+    }
+  }
+
+  // ---------- street trees ----------
   // The street trees stand in pits cut into the sidewalk a metre or so inside
   // the kerb, the way they do on every street like this one; the yards keep
   // their own, half of them dead, because on the wiki page there are "dead
   // trees everywhere".
-  const trees = []
-  const TREE_KINDS = ['leafy', 'leafy', 'leafy', 'bare', 'bare', 'pine']
-  const lampClear = (x, z) => lamps.every((L) => Math.hypot(L.x - x, L.z - z) > 3.2)
-  for (const r of roads) {
-    for (const s of [-1, 1]) {
-      const stagger = s > 0 ? 4.8 : 0
-      for (let d = 8.5 + stagger, i = 0; d < WORLD - 8; d += 9.6, i++) {
-        // keep the crossings clear (the x-roads sit every PITCH at +ROAD/2)
-        let nearCross = false
-        for (let k = 0; k <= NB; k++) if (Math.abs(d - (k * PITCH + ROAD / 2)) < 7.5) nearCross = true
-        if (nearCross) continue
-        const off = ROAD / 2 + 1.35
-        const x = r.axis === 'z' ? r.centre + s * off : d
-        const z = r.axis === 'z' ? d : r.centre + s * off
-        if (x < 2 || z < 2 || x > WORLD - 2 || z > WORLD - 2) continue
-        if (!lampClear(x, z)) continue
-        const kind = TREE_KINDS[(rng() * TREE_KINDS.length) | 0]
-        trees.push({
-          x, z, kind,
-          h: kind === 'pine' ? rand(8.5, 12.5) : rand(7.4, 11.6),
-          spread: kind === 'pine' ? rand(1.7, 2.5) : rand(3.0, 4.8),
-          lean: rand(-0.06, 0.06),
-          seed: rng() * 100,
-          pit: true, street: true
-        })
-      }
+  const treeClear = (x, z) => cell.lamps.every((L) => Math.hypot(L.x - x, L.z - z) > 3.2) &&
+    cell.poles.every((p) => Math.hypot(p.x - x, p.z - z) > 2.4)
+  for (const s of SIDES) {
+    const len = s.to - s.from
+    const phase = 1.5 + rng() * 5
+    const stagger = s.nx > 0 || s.nz > 0 ? 4.8 : 0
+    for (let d = phase + stagger; d < len - 1.6; d += 9.6) {
+      const off = 1.35
+      const x = s.axis === 'z' ? (s.nx < 0 ? x0 + off : x1 - off) : s.from + d
+      const z = s.axis === 'z' ? s.from + d : (s.nz < 0 ? z0 + off : z1 - off)
+      if (!treeClear(x, z)) continue
+      const kind = TREE_KINDS[(rng() * TREE_KINDS.length) | 0]
+      cell.trees.push({
+        x, z, kind,
+        h: kind === 'pine' ? rand(8.5, 12.5) : rand(7.4, 11.6),
+        spread: kind === 'pine' ? rand(1.7, 2.5) : rand(3.0, 4.8),
+        lean: rand(-0.06, 0.06),
+        seed: rng() * 100,
+        pit: true, street: true
+      })
     }
   }
-  // yard trees: beside the house and out the back
-  for (const lot of lots) {
+
+  // ---------- yard trees ----------
+  for (const lot of cell.lots) {
     const h = lot.house
     if (!h) continue
     const n = { x: lot.nx, z: lot.nz }
@@ -342,175 +359,210 @@ export function generateLevel9(seed) {
       const back = rng() < 0.5
       let a, b
       if (back) {
-        // behind the house, in the back yard
         a = rand(-h.w / 2 + 1.0, h.w / 2 - 1.0)
-        b = -(h.d / 2 + rand(0.8, 1.5))   // measured from the house centre, away from the street
-        const wx = h.cx + t.x * a + n.x * b
-        const wz = h.cz + t.z * a + n.z * b
-        // stay inside the lot
-        if (wx < lot.x0 + 0.55 || wx > lot.x1 - 0.55 || wz < lot.z0 + 0.55 || wz > lot.z1 - 0.55) continue
-        trees.push({ x: wx, z: wz, kind: TREE_KINDS[(rng() * TREE_KINDS.length) | 0], h: rand(7.2, 11.0), spread: rand(2.8, 4.4), lean: rand(-0.07, 0.07), seed: rng() * 100, pit: false, street: false })
+        b = -(h.d / 2 + rand(0.8, 1.5))
       } else {
-        // down one flank, between this house and the neighbour's fence
         const side = rng() < 0.5 ? -1 : 1
         a = side * rand(h.w / 2 + 0.55, h.w / 2 + 1.05)
         b = rand(-h.d / 2 + 0.5, h.d / 2 - 0.5)
-        const wx = h.cx + t.x * a + n.x * b
-        const wz = h.cz + t.z * a + n.z * b
-        if (wx < lot.x0 + 0.5 || wx > lot.x1 - 0.5 || wz < lot.z0 + 0.5 || wz > lot.z1 - 0.5) continue
-        trees.push({ x: wx, z: wz, kind: TREE_KINDS[(rng() * TREE_KINDS.length) | 0], h: rand(6.8, 10.4), spread: rand(2.6, 4.0), lean: rand(-0.08, 0.08), seed: rng() * 100, pit: false, street: false })
       }
-      lot.treeCount++
-    }
-    // a dead one standing in the front yard on some lots, going nowhere
-    if (rng() < 0.3) {
-      const a = rand(-LOT / 2 + 1.1, LOT / 2 - 1.1)
-      const b = LOT / 2 - rand(1.0, 1.8)
-      const wx = lot.cx + t.x * a + n.x * b
-      const wz = lot.cz + t.z * a + n.z * b
-      // never on top of the walkway between the porch and the street
-      const alongPath = Math.abs((wx - doorWorld.x) * t.x + (wz - doorWorld.z) * t.z)
-      if (alongPath > 1.2 || Math.hypot(wx - doorWorld.x, wz - doorWorld.z) > 4) {
-        trees.push({ x: wx, z: wz, kind: 'bare', h: rand(5.5, 8.5), spread: rand(2.0, 3.2), lean: rand(-0.12, 0.12), seed: rng() * 100, pit: false, street: false, dead: true })
-        lot.treeCount++
-      }
+      const wx = h.cx + t.x * a + n.x * b
+      const wz = h.cz + t.z * a + n.z * b
+      if (wx < lot.x0 + 0.5 || wx > lot.x1 - 0.5 || wz < lot.z0 + 0.5 || wz > lot.z1 - 0.5) continue
+      cell.trees.push({
+        x: wx, z: wz, kind: TREE_KINDS[(rng() * TREE_KINDS.length) | 0],
+        h: rand(6.8, 11.0), spread: rand(2.6, 4.4), lean: rand(-0.08, 0.08),
+        seed: rng() * 100, pit: false, street: false
+      })
     }
   }
-  // keep the porch approach clear
-  for (let i = trees.length - 1; i >= 0; i--) {
-    if (Math.hypot(trees[i].x - spawn.x, trees[i].z - spawn.z) < 2.6) trees.splice(i, 1)
-  }
-
-  // ---------- the exact spot you arrive on ----------
-  // Out of the door, down your own walkway, and into the street at the gate —
-  // the frame the wiki page opens with. Nudge it along the kerb until no lamp
-  // post and no tree is close enough to sit in your face on the first frame.
-  {
-    const along = { x: -arrival.nz, z: arrival.nx }   // along the frontage
-    let best = null
-    for (const d of [4.6, 4.2, 3.8, 5.0, 3.4]) {
-      for (const off of [0, 1.6, -1.6, 3.0, -3.0, 4.4, -4.4]) {
-        const x = doorWorld.x + arrival.nx * d + along.x * off
-        const z = doorWorld.z + arrival.nz * d + along.z * off
-        if (x < 1 || z < 1 || x > WORLD - 1 || z > WORLD - 1) continue
-        let clear = 9
-        for (const L of lamps) clear = Math.min(clear, Math.hypot(L.x - x, L.z - z))
-        for (const tr of trees) clear = Math.min(clear, Math.hypot(tr.x - x, tr.z - z))
-        if (!best || clear > best.clear + 0.25) best = { x, z, clear, d }
-        if (clear > 3.0) break
-      }
-      if (best && best.clear > 3.0) break
-    }
-    if (best) { spawn.x = best.x; spawn.z = best.z }
-    // north-north-west: down the street, with your own kerb running away on the
-    // right and the far kerb's trees closing over the road on the left
-    spawn.yaw = Math.atan2(0.44, -0.9)
-  }
-
-  // ---------- power poles along the avenue ----------
-  // "Following the electric powerlines has a chance to bring you to Level 113."
-  // Nothing to follow here but the sag of them over the road.
-  const poles = []
-  const wires = []
-  function poleRun(fixed, along, side) {
-    // `along` is 'z' (a pole line down a north-south street) or 'x'
-    const list = []
-    for (let v = 12; v < WORLD - 6; v += 29) {
-      const p = along === 'z'
-        ? { x: fixed, z: v, h: rand(8.4, 9.2), side, along }
-        : { x: v, z: fixed, h: rand(8.2, 9.0), side, along }
-      poles.push(p); list.push(p)
-    }
-    for (let i = 0; i + 1 < list.length; i++) {
-      const a = list[i], b = list[i + 1]
-      for (let k = -1; k <= 1; k++) {
-        wires.push(along === 'z'
-          ? { z: 1, x0: a.x, z0: a.z, x1: b.x, z1: b.z, y: a.h - 0.3, off: k * 0.55 }
-          : { z: 0, x0: a.x, z0: a.z, x1: b.x, z1: b.z, y: a.h - 0.3, off: k * 0.55 })
-      }
-    }
-  }
-  poleRun(AVENUE_X - (ROAD / 2 + 1.8), 'z', -1)
-  poleRun(AVENUE_X + (ROAD / 2 + 1.8), 'z', 1)
-  // the cross-street line that cuts over the avenue at the first intersection
-  for (const s of [-1, 1]) poleRun(PITCH + ROAD / 2 + s * (ROAD / 2 + 1.9), 'x', 0)
-
-  // ---------- the arrow signs: the only way out ----------
-  const signs = []
-  for (let k = 1; k <= NB; k++) {
-    const z = k * PITCH - 1.5
-    signs.push({
-      kind: 'arrow', x: AVENUE_X + ROAD / 2 + 0.7, z,
-      yaw: Math.PI,                 // face south, at whoever is walking north
-      label: k === NB ? '11' : `${(NB - k) * 40 + 60}`,
-      final: k === NB
-    })
-  }
-  signs.push({ kind: 'name', x: AVENUE_X - ROAD / 2 - 0.6, z: 12, yaw: Math.PI / 2, label: 'OAK ST' })
-  signs.push({ kind: 'name', x: 24, z: PITCH * 2 - 0.9, yaw: 0, label: 'MAPLE AVE' })
-  signs.push({ kind: 'name', x: AVENUE_X - ROAD / 2 - 0.6, z: PITCH * 3 + 8, yaw: Math.PI / 2, label: 'OAK ST' })
 
   // ---------- litter, standing water, mist ----------
-  const puddles = []
-  for (let i = 0; i < 46; i++) {
-    const r = roads[(rng() * roads.length) | 0]
-    // the water gathers against the kerb, where the road is lowest
-    const edge = rng() < 0.72
-    const off = edge
-      ? (rng() < 0.5 ? -1 : 1) * rand(ROAD / 2 - 2.0, ROAD / 2 - 0.3)
-      : rand(-ROAD / 2 + 0.8, ROAD / 2 - 0.8)
-    puddles.push(r.axis === 'z'
-      ? { x: r.centre + off, z: rand(4, WORLD - 4), rx: rand(0.9, 3.2), rz: rand(0.7, 2.4), rot: rand(0, 3.14) }
-      : { x: rand(4, WORLD - 4), z: r.centre + off, rx: rand(0.9, 3.2), rz: rand(0.7, 2.4), rot: rand(0, 3.14) })
+  // The cell owns its south and west road bands; the other two belong to the
+  // neighbours, so nothing is scattered twice along a street.
+  const roadPoint = (spread = 0) => {
+    const onZ = rng() < 0.5
+    const cx = kx * PITCH + ROAD / 2
+    const cz = kz * PITCH + ROAD / 2
+    const off = (rng() < 0.72 ? (rng() < 0.5 ? -1 : 1) * rand(ROAD / 2 - 2.0, ROAD / 2 - 0.3) : rand(-ROAD / 2 + 0.8, ROAD / 2 - 0.8))
+    const along = rand(-ROAD / 2 - spread, PITCH + ROAD / 2 + spread)
+    return onZ
+      ? { x: cx + off, z: cz - ROAD / 2 + along }
+      : { x: cx - ROAD / 2 + along, z: cz + off }
   }
-  const leaves = []
-  for (let i = 0; i < 620; i++) {
-    const r = roads[(rng() * roads.length) | 0]
-    const off = rand(-ROAD / 2 - 2.0, ROAD / 2 + 2.0)
-    leaves.push(r.axis === 'z'
-      ? { x: r.centre + off, z: rand(2, WORLD - 2), rot: rand(0, 6.28), s: rand(0.09, 0.24) }
-      : { x: rand(2, WORLD - 2), z: r.centre + off, rot: rand(0, 6.28), s: rand(0.09, 0.24) })
+  for (let i = 0; i < 3; i++) {
+    const p = roadPoint()
+    cell.puddles.push({ x: p.x, z: p.z, rx: rand(0.9, 3.2), rz: rand(0.7, 2.4), rot: rand(0, 3.14) })
   }
-  // leaves drift into the gutters and pile under the trees
-  const drifts = []
-  for (const tr of trees) {
+  for (let i = 0; i < 40; i++) {
+    const p = roadPoint(2)
+    cell.leaves.push({ x: p.x, z: p.z, rot: rand(0, 6.28), s: rand(0.09, 0.24) })
+  }
+  for (const tr of cell.trees) {
     const n = 3 + ((rng() * 5) | 0)
     for (let i = 0; i < n; i++) {
       const a = rng() * 6.28, rr = rng() * (tr.spread || 2) * 0.9
-      drifts.push({ x: tr.x + Math.cos(a) * rr, z: tr.z + Math.sin(a) * rr, rot: rng() * 6.28, s: rand(0.09, 0.22) })
+      cell.drifts.push({ x: tr.x + Math.cos(a) * rr, z: tr.z + Math.sin(a) * rr, rot: rng() * 6.28, s: rand(0.09, 0.22) })
     }
   }
-  // the mist comes in patches, and the patches are where the Mangled lives.
-  // Never on the porch you arrive on: that one is the whole point of the porch.
-  const fog = []
-  for (let i = 0; i < 22; i++) {
-    let x, z, tries = 0
-    do {
-      x = rand(6, WORLD - 6); z = rand(6, WORLD - 6); tries++
-    } while (Math.hypot(x - spawn.x, z - spawn.z) < 20 && tries < 12)
-    fog.push({ x, z, r: rand(3.6, 7.2), h: rand(0.45, 1.15), drift: rng() * 10 })
+  // the mist comes in patches, and the patches are where the Mangled lives
+  {
+    const n = 1 + ((rng() * 2) | 0)
+    for (let i = 0; i < n; i++) {
+      const p = roadPoint(4)
+      cell.fog.push({ x: p.x, z: p.z, r: rand(3.6, 7.2), h: rand(0.45, 1.15), drift: rng() * 10 })
+    }
   }
-  fog.push({ x: AVENUE_X, z: EXIT_Z - 8, r: 7.4, h: 0.9, drift: rng() * 10 }) // the mist you have to walk into
-  // hydrants at the corners you would expect them
-  const hydrants = []
-  for (let i = 0; i < 12; i++) {
-    const r = roads[(rng() * roads.length) | 0]
-    hydrants.push(r.axis === 'z'
-      ? { x: r.centre + (rng() < 0.5 ? -1 : 1) * (ROAD / 2 + 1.5), z: rand(6, WORLD - 6) }
-      : { x: rand(6, WORLD - 6), z: r.centre + (rng() < 0.5 ? -1 : 1) * (ROAD / 2 + 1.5) })
+  if (h0 % 2 === 0) {
+    cell.hydrants.push({
+      x: kx * PITCH + ROAD + 1.2,
+      z: kz * PITCH + ROAD + 1.2
+    })
   }
 
-  const exit = { x: AVENUE_X, z: EXIT_Z, halfW: ROAD / 2 - 0.7, nx: 0, nz: 1 }
-  // the grass fields past the last sidewalk: step off the walkway, and Level 10
-  // takes you (flavour only — nothing past the fog is built)
-  const field = { x0: WORLD + 2.5, x1: WORLD + 40, z0: -6, z1: WORLD + 6 }
+  // ---------- signs ----------
+  const signX = x0 + 1.35                       // on our own west sidewalk
+  const signZ = z0 + 1.2
+  // the countdown to the next gantry north: 180 → 140 → 100 miles, the numbers
+  // the wiki page actually gives (a hundred miles of them, maybe two hundred)
+  if (h0 % 3 !== 0) {
+    const dz = nextExitZ(z0) - signZ
+    if (dz > 0) {
+      const miles = dz > 160 ? 0 : dz > 110 ? 1 : 2
+      cell.signs.push({
+        kind: 'arrow', atlas: 'arrow', tile: miles,
+        x: signX, z: signZ, yaw: Math.PI,
+        label: ['180 MILES', '140 MILES', '100 MILES'][miles]
+      })
+    }
+  }
+  // the street names, the same two streets for a hundred miles
+  if (h0 % 4 === 0) {
+    const maple = h0 % 8 === 0
+    cell.signs.push({
+      kind: 'name', atlas: 'street', tile: maple ? 2 : 1,
+      x: x0 + 1.4, z: z1 - 1.0, yaw: Math.PI / 2,
+      label: maple ? 'MAPLE AVE' : 'OAK ST'
+    })
+  }
+
+  // ---------- the exit, if this row has one ----------
+  // Every north–south street leaves the suburb here. The gantry is the same
+  // gantry on all of them: LEVEL 11, one arrow, and a curtain of mist under it.
+  if (isExitLine(kz)) {
+    const ez = exitLineZ(kz)
+    const ex = kx * PITCH + ROAD / 2
+    cell.exits.push({ x: ex, z: ez, w: ROAD, kx, kz })
+    // the mist you have to walk into, and the reason the gantry is dim from
+    // a distance
+    cell.fog.push({ x: ex, z: ez - 7, r: 7.4, h: 0.95, drift: rng() * 10 })
+    cell.fog.push({ x: ex, z: ez + 6, r: 8.0, h: 1.1, drift: rng() * 10 })
+    cell.signs.push({ kind: 'arrow', atlas: 'arrow', tile: 3, x: ex + ROAD / 2 + 1.2, z: ez - 1.0, yaw: Math.PI, label: 'LEVEL 11' })
+  }
+
+  // ---------- what the houses you can enter are holding ----------
+  if (enterable && h0 % 4 === 0) {
+    const note = h0 % 5 === 0 ? NOTES[h0 % NOTES.length] : null
+    cell.loot.push({ house: enterable, type: ['almond', 'energy', 'battery'][h0 % 3], note })
+  }
+
+  cell.anomaly = cell.houses.find((h) => h.clipWith !== undefined) || null
+  return cell
+}
+
+// ---------- the arrival ----------
+// Where the door is, and the exact spot on the street you step into: down your
+// own walkway, into the street at the gate, and looking north-north-west down
+// the road so the first frame is the wiki's photograph.
+const spawnCache = new Map()
+
+export function arrivalOf(seed) {
+  const cached = spawnCache.get(seed)
+  if (cached) return cached
+  const cell = buildCell(seed, ARRIVAL_KX, ARRIVAL_KZ)
+  const arrival = cell.houses.find((h) => h.arrival)
+  const doorWorld = {
+    x: arrival.cx - arrival.tx * arrival.doorT + arrival.nx * (arrival.d / 2),
+    z: arrival.cz - arrival.tz * arrival.doorT + arrival.nz * (arrival.d / 2)
+  }
+  const west = buildCell(seed, ARRIVAL_KX - 1, ARRIVAL_KZ)
+  const near = [cell, west]
+  const spawn = { x: doorWorld.x + arrival.nx * 2.05, z: doorWorld.z + arrival.nz * 2.05, yaw: Math.atan2(0.44, -0.9) }
+  // slide along the kerb until no lamp post and no tree is sitting in your face
+  const along = { x: -arrival.nz, z: arrival.nx }
+  let best = null
+  for (const d of [4.6, 4.2, 3.8, 5.0, 3.4]) {
+    for (const off of [0, 1.6, -1.6, 3.0, -3.0, 4.4, -4.4]) {
+      const x = doorWorld.x + arrival.nx * d + along.x * off
+      const z = doorWorld.z + arrival.nz * d + along.z * off
+      let clear = 9
+      for (const c of near) {
+        for (const L of c.lamps) clear = Math.min(clear, Math.hypot(L.x - x, L.z - z))
+        for (const tr of c.trees) clear = Math.min(clear, Math.hypot(tr.x - x, tr.z - z))
+      }
+      if (!best || clear > best.clear + 0.25) best = { x, z, clear }
+      if (clear > 3.0) break
+    }
+    if (best && best.clear > 3.0) break
+  }
+  if (best) { spawn.x = best.x; spawn.z = best.z }
+  const out = { spawn, doorWorld, arrival, arrivalLot: arrival.lot }
+  spawnCache.set(seed, out)
+  return out
+}
+
+/**
+ * One lamp on the arrival street is always burning: the level has to give you
+ * something to walk toward before it takes anything away. And a second one
+ * further up flickering, so the street has depth. Applied per cell from the
+ * spawn position, so it survives the cell being streamed out and back in.
+ */
+function applyLampGuarantees(cell, spawn) {
+  if (Math.abs(cell.kx - ARRIVAL_KX) > 2 || Math.abs(cell.kz - ARRIVAL_KZ) > 2) return
+  let on = null, onD = Infinity
+  let flick = null, flickD = Infinity
+  for (const L of cell.lamps) {
+    if (L.z < spawn.z + 8) continue
+    const d = Math.hypot(L.x - spawn.x, L.z - spawn.z)
+    if (d > 24 && d < 48 && d < onD) { onD = d; on = L }
+    if (d > 50 && d < 96 && d < flickD) { flickD = d; flick = L }
+  }
+  if (on) { on.state = 'on'; on.guaranteed = true }
+  if (flick) { flick.state = 'flicker'; flick.guaranteed = true }
+}
+
+// ---------- the layout ----------
+
+export function generateLevel9(seed) {
+  const { spawn, doorWorld, arrival, arrivalLot } = arrivalOf(seed)
+  const arrivalRoadX = Math.floor(doorWorld.x / PITCH) * PITCH + ROAD / 2
+
+  const cellCache = new Map()
+  function cell(kx, kz) {
+    const k = cellKey(kx, kz)
+    let c = cellCache.get(k)
+    if (c) return c
+    c = buildCell(seed, kx, kz)
+    applyLampGuarantees(c, spawn)
+    // one-shot state that has to survive a cell streaming out and back in
+    for (const l of c.loot) l.id = k + ':' + l.type
+    cellCache.set(k, c)
+    return c
+  }
 
   return {
-    seed, rng, BLOCK, ROAD, PITCH, NB, SIDEWALK, LOT, WORLD, WALL_H, AVENUE_X, EXIT_Z,
-    spawn, spawnWorld: { x: spawn.x, z: spawn.z, yaw: spawn.yaw },
-    roads, blocks, lots, houses, lamps, signs, puddles, leaves, drifts, fog, hydrants,
-    trees, poles, wires,
-    arrival, arrivalLot, doorWorld, exit, field
+    seed, cell, cellKey,
+    BLOCK, ROAD, PITCH, SIDEWALK, LOT, TILE, NEAR_R, FAR_R, WALL_H, FOG_SPAWN,
+    EXIT_FIRST, EXIT_EVERY,
+    isExitLine, exitLineZ, nextExitZ, distanceToExit, roadCentreX, hash2,
+    spawn,
+    spawnWorld: { x: spawn.x, z: spawn.z, yaw: spawn.yaw },
+    doorWorld, arrival, arrivalLot,
+    arrivalRoadX,
+    taken: new Set(),     // pickup ids already collected (streaming must not respawn them)
+    entered: new Set(),   // houses already walked into
+    seen: new Set(),      // one-shot beats (anomaly, powerline) already fired
+    exit: { x: arrivalRoadX, z: exitLineZ(EXIT_FIRST), halfW: ROAD / 2, nx: 0, nz: 1 }
   }
 }
 

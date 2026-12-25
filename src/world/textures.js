@@ -952,6 +952,53 @@ export function makeTextures() {
     })
   })
 
+  // Level 9's exit gantries: the arrow boards that count the miles down to
+  // Level 11. Four tiles in a row (u = i/4) drawn wide, so a 3:1 plate reads,
+  // and pale enough that its own emissive map lights it out of the dark.
+  const arrowSigns = (() => {
+    const W = 2048, H = 256
+    const c = document.createElement('canvas')
+    c.width = W; c.height = H
+    const ctx = c.getContext('2d')
+    const board = (i, label, sub, arrow) => {
+      const x0 = i * 512
+      ctx.save()
+      ctx.beginPath(); ctx.rect(x0, 0, 512, 256); ctx.clip()
+      ctx.translate(x0, 0)  // draw every board in the same 512×256 local box
+      ctx.fillStyle = '#20452f'; ctx.fillRect(0, 0, 512, 256)
+      ctx.strokeStyle = 'rgba(226,232,224,0.9)'; ctx.lineWidth = 8
+      ctx.strokeRect(12, 12, 488, 232)
+      speckle(ctx, 512, 420, ['#00000055', '#ffffff22'], 0.05, 0.2, 3)
+      ctx.fillStyle = '#e6ece4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = 'bold 84px Arial, Helvetica, sans-serif'
+      ctx.fillText(label, 256, arrow ? 176 : sub ? 92 : 128)
+      if (sub) {
+        ctx.font = 'bold 38px Arial, Helvetica, sans-serif'
+        ctx.fillText(sub, 256, arrow ? 216 : 176)
+      }
+      if (arrow) {
+        // straight-up arrow above the wordmark: this is the board you walk under
+        const cx = 256
+        ctx.beginPath()
+        ctx.moveTo(cx, 40); ctx.lineTo(cx - 46, 96); ctx.lineTo(cx - 17, 96)
+        ctx.lineTo(cx - 17, 120); ctx.lineTo(cx + 17, 120); ctx.lineTo(cx + 17, 96)
+        ctx.lineTo(cx + 46, 96)
+        ctx.closePath(); ctx.fill()
+      }
+      ctx.restore()
+    }
+    board(0, '180 MILES', 'TO LEVEL 11')
+    board(1, '140 MILES', 'KEEP NORTH')
+    board(2, '100 MILES', 'NO SERVICES')
+    // the last board before the gantry: LEVEL 11, pointing up at nothing
+    board(3, 'LEVEL 11', null, true)
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return t
+  })()
+
   // soft round mist puff: white with a real alpha falloff, so it can be blended
   // normally (a glow sprite, filled to its edges, would read as a grey square)
   const mistSpot = canvasTex(128, (ctx, S) => {
@@ -1078,6 +1125,6 @@ export function makeTextures() {
     utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,
     hotelWall, hotelWallGreen, hotelWallBlue, hotelWood, hotelMarble, hotelCarpet, boilerWall,
     highwayAsphalt, highwayWall,
-    siding, shingle, lawn, sidewalk, streetSigns, mistSpot
+    siding, shingle, lawn, sidewalk, streetSigns, arrowSigns, mistSpot
   }
 }
