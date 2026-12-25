@@ -221,7 +221,7 @@ const LEVEL_COPY = {
     collapse: 'You come to in the driver\'s seat, engine off, hands on the wheel. The fog outside has not moved an inch.'
   },
   level9: {
-    objective: 'Follow the lit lamps to the arrow sign at the end of the avenue. Stay out of the mist. [E] opens doors.',
+    objective: 'Follow the arrow signs north on any street until a LEVEL 11 gantry will take you. Stay out of the mist. [E] opens doors.',
     objectiveAlt: 'The houses are open. The mist is not weather. It is a mouth.',
     toast: 'Level 9 — The Suburbs. Midnight on a street with no end, every door a front door, and the lamps mostly out. The mist gathers where the light fails. Do not stand in it.',
     collapse: 'You come to face-down on a wet lawn, dew and dead leaves on your cheek. The street is the same street. The mist has come a little closer.'
@@ -256,9 +256,15 @@ function activateLevel(name) {
   spawnPos.set(sp.x, 0, sp.z)
   controller.pos.copy(spawnPos)
   controller.yaw = sp.yaw; controller.pitch = 0
-  const roots = world.pickups.map((p) => p.mesh)
-  if (world.exitPlane) roots.push(world.exitPlane)
-  if (world.uses) roots.push(...world.uses)
+  // A streamed level hands over a *live* array (Level 9 builds its world in
+  // 36 m tiles around you, so its uses and pickups come and go while you play);
+  // a fixed level keeps the old snapshot.
+  let roots = world.interactionRoots
+  if (!roots) {
+    roots = world.pickups.map((p) => p.mesh)
+    if (world.exitPlane) roots.push(world.exitPlane)
+    if (world.uses) roots.push(...world.uses)
+  }
   interaction.roots = roots
   interaction.canReach = world.canReach || null
   audio.setAmbience(name)
@@ -709,7 +715,7 @@ const TITLE_COPY = {
     h1: 'LEVEL&nbsp;9',
     sub: '“ T H E &nbsp; S U B U R B S ”',
     quote: 'An infinite suburb at midnight. Identical streets of small furnished houses, lawns nobody mows, and wet black asphalt that has never been painted. The darkness here is the darkness of Level 6 — but the neighbourhood is quiet, and the houses are warm, and the mist only comes for what stands in the road.',
-    obj: 'Follow the <b>lit lamps</b> down the avenue to the <b>arrow sign</b> that points off the street. The <b>houses are open</b>. The <b>mist</b> gathers where the light fails — stand in it long enough and <b>The Mangled</b> comes apart out of it. <b>E</b> interacts.',
+    obj: 'Follow the <b>arrow signs</b> north — every street leaves the suburb, all of them, a hundred miles of them. The <b>houses are open</b>. The <b>mist</b> gathers where the light fails — stand in it long enough and <b>The Mangled</b> comes apart out of it. <b>E</b> interacts.',
     diffNum: 5, diff: ['Unsafe.', 'Unsecure.', 'Moderate Entity Count.']
   },
   level154: {
@@ -964,8 +970,8 @@ const SOON_COPY = {
     sub: 'Level 11 — at the end of the service tunnel, where the fog finally gives out — is under construction'
   },
   level9: {
-    kicker: 'THE ARROW POINTS OFF THE STREET. A HUNDRED MILES OF SUBURB, AND THE LAMPS GO OUT ONE BY ONE.',
-    sub: 'Level 11 — down the avenue, past the sign that says OAK ST, 100 MILES — is under construction'
+    kicker: 'THE GANTRY SAYS LEVEL 11 AND THE ROAD KEEPS GOING. THE LAMPS GO OUT ONE BY ONE BEHIND YOU.',
+    sub: 'Level 11 — north under a LEVEL 11 gantry, on any street in the suburb — is under construction'
   }
 }
 function showComingSoon() {
@@ -1402,8 +1408,8 @@ const LEVEL9_EVENTS = {
     audio.click()
     const label = ev.label || 'LEVEL 11'
     game.told.add('l9sign')
-    toast(`An arrow on a plank, nailed high on a pole: <b>${label}</b> — 100 MILES. It points at a street that is not there.`, 5200)
-    setObjective(`Follow the arrow. <b>${label}</b> is a hundred miles of suburb the other way.`)
+    toast(`An arrow on a plank, bolted above the kerb: <b>${label}</b>. It points north, at a street that is not there, and it is not the first board to say so.`, 5200)
+    setObjective(`Follow the arrows north. <b>${label}</b> — and then the next board, and the next.`)
   },
   lockedDoor() {
     audio.doorRattle()
@@ -1436,7 +1442,7 @@ const LEVEL9_EVENTS = {
     controller.pos.copy(spawnPos)
     controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
     toast('It comes apart out of the mist — too many joints, all of them bending the same way — and then you are standing at your own gate with the porch light on behind you, heart slamming, the street exactly as you left it.', 6400)
-    setObjective('Stay out of the mist. Follow the lit lamps to the arrow sign.')
+    setObjective('Stay out of the mist. Follow the arrow signs north — any street, any of them.')
   }
 }
 function updateLevel9(dt, prox) {
@@ -1446,10 +1452,10 @@ function updateLevel9(dt, prox) {
   if (fx.slow < 1) stats.staminaDelay = Math.max(stats.staminaDelay, 0.3)
   if (world.mothNear && once('l9moth', 'Deathmoths — a slow grey snow around a lamp that still has power. They come for the light. Do not let them mistake you for it.')) audio.whisper()
   const st = world.near
-  if (prox > 0.45) setObjective('The arrow sign at the end of the avenue. Level 11 is a hundred miles that way — keep walking.')
+  if (prox > 0.45) setObjective('A LEVEL 11 gantry, over the road, in the mist. Walk north under it and keep walking.')
   else if (st.inFog > 0.5) setObjective('The mist is in your lungs. GET OUT — a porch, a lawn, any lit door.')
   else if (st.inFog > 0.15) setObjective('Mist. It gathers where the lamps are out. Do not stand in it.')
-  else setObjective('Follow the lit lamps to the arrow sign. The houses are open; the street is not safe.')
+  else setObjective('Follow the arrow signs north. Every street leads out; the houses are open; the street is not safe.')
   if (Math.random() < dt * 0.05) toast(L9_WHISPERS[(Math.random() * L9_WHISPERS.length) | 0], 3600)
 }
 

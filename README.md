@@ -273,10 +273,12 @@ also selectable from the title screen for a direct run.
 
 - Unsafe. Unsecure. Moderate Entity Count.
 
-An infinite suburb at midnight. Identical streets of small furnished houses,
-lawns nobody has ever mowed, chain-link and picket fences — and **wet black
-asphalt that has never been painted**, going on past the point where the fog
-takes it. **Every street is lined with trees**: leafy canopies closing over the
+An infinite suburb at midnight — and it really is infinite: the streets are
+built in 36 m tiles around you as you walk and taken down again behind you, so
+there is no edge to find in any direction, only the fog. Identical streets of
+small furnished houses, lawns nobody has ever mowed, chain-link and picket
+fences — and **wet black asphalt that has never been painted**, going on past
+the point where the fog takes it. **Every street is lined with trees**: leafy canopies closing over the
 kerbs, bare winter branches, the odd pine, all of them throwing their shapes
 across the road the way a street does at night. **Power lines sag from pole to
 pole** overhead, humming at a frequency the lamps do not. There is no moon over
@@ -289,10 +291,15 @@ few lamps still burning and the porches of houses nobody is in.
   few porch lights on the block are on for nobody — all of them the same porch
   light. Wet asphalt, puddles that hold the light, **dead leaves in the
   gutters**, stone sidewalks with an edge you can follow in the dark.
-- **The houses.** **The front doors are not locked.** Five of them you can
-  walk into — carpet, a sofa, a bed, a fridge that is cold with no power
-  behind it, a television that has never had a picture, a clock stopped at
-  twelve. Everything is new and nobody has ever lived in it. Some doors are
+- **No edge, and no end of the block.** The suburb streams: detail out to
+  about 40 m, silhouettes beyond it, then the mist. Walk far enough in any
+  direction and the houses behind you are taken down again — including, on
+  paper, the one you came out of. Nothing you have already done is undone:
+  a note you read stays read, a house you emptied stays empty.
+- **The houses.** **The front doors are not locked.** About one house in every
+  block stands open — carpet, a sofa, a bed, a fridge that is cold with no
+  power behind it, a television that has never had a picture, a clock stopped
+  at twelve. Everything is new and nobody has ever lived in it. Some doors are
   locked, and knocking only gets you the sound of somebody deciding not to
   answer. Out past the end of the block, if you walk far enough, **two houses
   are clipped inside each other** — physically impossible and exactly as
@@ -308,10 +315,15 @@ few lamps still burning and the porches of houses nobody is in.
   room with four walls — inside a house you are safe, and the mist cannot
   follow. Use them. **Deathmoths** drift around the lamps that still work,
   grey and slow, and they come for the light.
-- **The way out:** watch the **arrow signs** nailed to the utility poles.
-  They count down as you walk the avenue — 180, 140, 100 — and the last one,
-  past the end of the block, reads **LEVEL 11** and points off the street.
-  Take it: **Level 11** is a hundred miles of suburb the other way.
+- **The way out: north, on any street.** Watch the **arrow boards** bolted
+  above the kerb. They only ever point north, and they count the miles down as
+  you walk — **180 MILES**, **140 MILES**, **100 MILES**. Every north–south
+  street gets there: **every 180 m the street ends under a LEVEL 11 gantry**, a
+  board across the road with a curtain of mist hanging under it. Walk north
+  under one — on the road or on either sidewalk — and you are out. That is the
+  whole trick of the level, and it is the same trick on every street in it:
+  there are as many ways out as there are streets, and a hundred miles of them
+  going north. Walking back south over the same line does nothing at all.
   **Coming soon.** *(The wiki's walkways out into the grass fields — to
   Level 9.1 and, off the path, Level 10 — are not built yet.)*
 
@@ -525,8 +537,8 @@ src/
       buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
       level5.js               Level 5 gen: hotel corridor maze + Beverly Room + Boiler Room, guest doors, speakers, moth nests
       buildLevel5.js          Level 5 meshes: mahogany halls, ballroom chandelier + Mahjong, boiler machinery, steam, deathmoths, jazz
-      level9.js               Level 9 gen: block grid + avenue, ~50 houses (gable/hip/flat), ~175 street/yard trees, power line, lamp ring, mist patches, arrow signs
-      buildLevel9.js          Level 9 meshes: suburbs at midnight, procedural trees, lit/dead lamps + haloes + wet pools, poles/wires, sky dome, enterable interiors, drifting mist + The Mangled
+      level9.js               Level 9 gen: an INFINITE suburb — pure per-cell generator (hash(seed,kx,kz)) for blocks, houses, trees, lamps, poles, mist, arrow boards and the LEVEL 11 exit rows
+      buildLevel9.js          Level 9 meshes: 36 m tiles streamed around the player (detail ring + silhouette ring), per-tile colour bins, instanced ground patch, lamps + haloes + wet pools, mist + The Mangled, interiors, gantries
       level69.js              Level 69 gen: the highway, nine abandoned cars, lamp standards, the service tunnel
       buildLevel69.js         Level 69 meshes: road/walls/cars in the fog, hazard lights, the Beings From Above, tunnel
       level154.js             Level 154 gen: black corridor maze + five symbol-doored laser rooms
