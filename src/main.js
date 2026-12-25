@@ -175,6 +175,14 @@ function applyLevelMood(name) {
     hemi.color.set(0xe2e7d8); hemi.groundColor.set(0x6e6f56); hemi.intensity = 0.62
     amb.color.set(0xa8b0a2); amb.intensity = 0.26
     overheadShadow.color.set(0xf2f4ea)
+  } else if (name === 'level11') {
+    // quiet empty metropolis: cool overcast slate daylight with soft urban haze
+    // so skyscrapers read cleanly down the avenues while streetlamps stay warm
+    scene.background.set(0x8894a0)
+    scene.fog.color.set(0x8e9aa6); scene.fog.density = 0.011
+    hemi.color.set(0xcfd9e3); hemi.groundColor.set(0x45494f); hemi.intensity = 0.58
+    amb.color.set(0x7c8792); amb.intensity = 0.24
+    overheadShadow.color.set(0xf0f4f8)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -196,7 +204,7 @@ function applyLevelMood(name) {
 // where each level's exit leads (null: nothing built past it yet)
 // Level 69 is a side level: it hangs off the unmarked door in Level 3, so
 // Level 3's own way on is still the elevator, and the road ends in nothing yet.
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level9: null, level10: null, level69: null, level154: 'level1' }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level9: 'level11', level10: 'level11', level11: null, level69: 'level11', level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -891,6 +899,10 @@ const SOON_COPY = {
   level10: {
     kicker: 'THE TRACK RUNS UNDER THE BOARD AND THE CROP CLOSES OVER IT. THE MIST PAST THE GATE IS NOT WEATHER.',
     sub: 'Level 11 — north up the dirt track, past the LEVEL 11 board, out of the pasture — is under construction'
+  },
+  level11: {
+    kicker: 'THE BARRICADE OPENS ON AN UNMAPPED STREET. THE SPRAY PAINT STOPS AT THE KERB.',
+    sub: 'Beyond Level 11 — past the barricaded avenue — is under construction'
   }
 }
 function showComingSoon() {
@@ -1513,6 +1525,23 @@ function updateLevel10(dt, prox) {
   if (Math.random() < dt * 0.035) toast(L10_WHISPERS[(Math.random() * L10_WHISPERS.length) | 0], 3600)
 }
 
+// ============================ Level 11 rules (The City That Never Sleeps) ============================
+const LEVEL11_EVENTS = {
+  exit() {
+    audio.click()
+    startNoclip(NEXT_LEVEL.level11, world.exitPush)
+  }
+}
+function updateLevel11(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL11_EVENTS[ev.type]) LEVEL11_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  if (fx && fx.sanity) hurtSanity(fx.sanity * dt)
+  const toGo = Math.max(0, Math.round(world.exit.z - controller.pos.z))
+  if (prox > 0.55) setObjective('The exit barricade is ahead across the avenue. Walk through or press [E].')
+  else if (world.near.progress > 0.15) setObjective(`Avenue runs north. ${toGo} m to the next exit barricade.`)
+  else setObjective(LEVEL_COPY.level11.objective)
+}
+
 // ============================ Level 154 rules (The Laser Game) ============================
 const LEVEL154_EVENTS = {
   enterRoom(ev) {
@@ -1708,6 +1737,7 @@ function animate() {
       else if (levelName === 'level69') toast('A CAR. The fog pulls back a few metres and stays there, sulking. Inside this bubble nothing comes down out of the dark. Do not wander far.', 5600)
       else if (levelName === 'level9') toast('A HOUSE. Four walls, a sofa, a dead television, and no lamp you have to thank for it. Nothing in the mist can reach you past a threshold.', 5200)
       else if (levelName === 'level10') toast('A BARN. Boards, beams, a hay loft, and daylight coming through the gaps in it. Nothing out here hunts you, but a barn is the only place on this level with a roof over your head — stand in it and the rain cannot get at you.', 5400)
+      else if (levelName === 'level11') toast('A LIT LOBBY. Quiet, dry, and safe enough to catch your breath.', 4200)
       else {
         setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
         audio.whisper()
@@ -1776,6 +1806,7 @@ function animate() {
     else if (levelName === 'level5') updateLevel5(dt, prox)
     else if (levelName === 'level9') updateLevel9(dt, prox)
     else if (levelName === 'level10') updateLevel10(dt, prox)
+    else if (levelName === 'level11') updateLevel11(dt, prox)
     else if (levelName === 'level69') updateLevel69(dt, prox)
     else if (levelName === 'level154') updateLevel154(dt, prox)
     else {

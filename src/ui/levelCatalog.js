@@ -185,6 +185,22 @@ export const LEVEL_CATALOG = [
     wiki: 'https://backrooms-wiki.wikidot.com/level-10'
   },
   {
+    id: 'level11',
+    num: 11,
+    name: 'The City That Never Sleeps',
+    cls: 2,
+    summary: 'An endless empty metropolis of skyscrapers, parked cars, and quiet streets.',
+    aliases: ['city', 'metropolis', 'urban', 'skyscrapers', 'hub'],
+    quote: 'An endless Western metropolis, empty of traffic and people, aligned in quiet grid blocks of concrete and glass. A third of the buildings are solid cliffs behind black-tinted mirrors. The cars have no fuel. The city moves its roadworks and billboards only when nobody is looking.',
+    objective: 'Explore the <b>city grid</b>. Follow any avenue north to an <b>exit barricade</b>. Mind the quiet streets — and do not cross what is not mapped.',
+    hudObjective: 'Explore the city grid. Follow any avenue north to an exit barricade. [E] interacts.',
+    hudObjectiveAlt: 'An endless empty city. The lights still work. The cars have no fuel.',
+    toast: 'Level 11 — The City That Never Sleeps. An empty metropolis stretching to the haze. The unofficial hub of the Backrooms.',
+    collapse: 'You come to on a cool concrete sidewalk beside a parked car that was not there a moment ago. The city has not noticed you.',
+    rating: ['Safe.', 'Unsecure.', 'Low Entity Count.'],
+    wiki: 'https://backrooms-wiki.wikidot.com/level-11'
+  },
+  {
     id: 'level69',
     num: 69,
     name: 'The Road Trip of Affliction',
