@@ -1571,9 +1571,13 @@ const LEVEL10_EVENTS = {
   },
   barn(ev) {
     game.told.add('l10barn')
-    if (ev.first) toast('A barn: board walls, a stone sill, a hay loft and someone\'s ladder still against it. Empty the way an empty building is — swept, not abandoned — with a lantern on a beam that has never had oil in it.', 6400)
-    else toast('Another barn, laid out exactly like the last one. Same loft, same ladder, same cold lantern.', 4200)
+    if (ev.first) toast('A barn: board walls, a stone sill, a hay loft with a stair up to it, bales stacked under the roof. Empty the way an empty building is — swept, not abandoned — with a lantern on a beam that has never had oil in it.', 6400)
+    else toast('Another barn, laid out exactly like the last one. Same stair, same loft, same cold lantern.', 4200)
     audio.doorOpen(true)
+  },
+  weeds() {
+    audio.wind(0.7)
+    toast('The grass here is over your head, and when the wind gets under it the whole patch moves as one body. Nothing in it. Nothing under it but soil the plough never turned — and seed heads catching in your sleeves as you push through.', 5600)
   },
   canolaNear() {
     audio.click()
@@ -1802,7 +1806,9 @@ function animate() {
     game.levelRunTime += dt
     controller.update(dt, world.colliders, {
       staminaOk: stats.stamina > 1,
-      slowFactor: world.playerEffect ? world.playerEffect.slow : 1
+      slowFactor: world.playerEffect ? world.playerEffect.slow : 1,
+      // levels with raised floors (Level 10's barn lofts) hand in a height probe
+      groundAt: world.groundAt || null
     })
     if (controller.moving) game.distance += controller.speedNow * dt
     camera.getWorldDirection(camDir)

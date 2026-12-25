@@ -43,6 +43,8 @@ const BIN_DEFS = {
   shore: { cast: false, receive: true },
   water: { cast: false, receive: true },
   crop: { cast: false, receive: true },
+  weed: { cast: false, receive: true },
+  hay: { cast: true, receive: true },
   hedge: { cast: true, receive: true },
   bark: { cast: true, receive: true },
   canopy: { cast: true, receive: true },
@@ -54,6 +56,14 @@ const BIN_DEFS = {
   paper: { cast: false, receive: false },
   sign: { cast: false, receive: false }
 }
+
+// The hay loft is a walkable floor, so it has to sit under the boarded ceiling
+// with a head's worth of room, and the stair has to fit inside the building.
+const LOFT_Y = 2.42
+const STAIR_STEPS = 8
+const STAIR_RUN = 0.36
+// how far up a surface can be and still be walked onto (a riser, not a wall)
+const STEP_UP = 0.42
 
 const MAX_MIST = 26
 const MAX_WORMS = 40
@@ -108,6 +118,13 @@ export function buildLevel10(level, tex) {
     map: tex.cropSprig, alphaTest: 0.42, side: THREE.DoubleSide,
     roughness: 0.94, metalness: 0
   })
+  MAT.weed = stdVC({
+    map: tex.wildGrass, alphaTest: 0.38, side: THREE.DoubleSide,
+    roughness: 0.96, metalness: 0
+  })
+  // Straw, not grass: the bales and the stable bedding were reading as bushes
+  // growing indoors, because they were drawn with the field-grass texture.
+  MAT.hay = stdVC({ map: tex.fieldSoil.map, roughness: 1, metalness: 0, flatShading: true })
   MAT.hedge = stdVC({ map: tex.fieldGrass, roughness: 1, metalness: 0, flatShading: true })
   MAT.bark = stdVC({ roughness: 0.95, metalness: 0 })
   MAT.canopy = stdVC({ roughness: 1, metalness: 0, flatShading: true })
@@ -119,25 +136,30 @@ export function buildLevel10(level, tex) {
   MAT.paper = stdVC({ map: tex.paper, roughness: 0.94, side: THREE.DoubleSide })
   MAT.sign = stdVC({ map: tex.fieldSigns, roughness: 0.7, metalness: 0.15, side: THREE.DoubleSide })
 
-  // the wind, injected into the crop material's vertex shader
+  // the wind, injected into the crop and tall-grass vertex shaders (the taller
+  // the blade above the soil, the further it leans)
   const windU = { uTime: { value: 0 }, uWind: { value: WIND_BASE } }
-  MAT.crop.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = windU.uTime
-    shader.uniforms.uWind = windU.uWind
-    shader.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + shader.vertexShader
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-      {
-        float wH = max(transformed.y - 0.04, 0.0);
-        float wPh = position.x * 0.31 + position.z * 0.23;
-        float wG = sin(uTime * 1.6 + wPh) * 0.6 + sin(uTime * 2.7 + wPh * 1.7) * 0.22;
-        transformed.x += wG * wH * wH * 0.12 * uWind;
-        transformed.z += cos(uTime * 1.2 + wPh * 1.3) * wH * wH * 0.07 * uWind;
-      }`
-    )
+  function addWind(mat, key) {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = windU.uTime
+      shader.uniforms.uWind = windU.uWind
+      shader.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + shader.vertexShader
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        {
+          float wH = max(transformed.y - 0.04, 0.0);
+          float wPh = position.x * 0.31 + position.z * 0.23;
+          float wG = sin(uTime * 1.6 + wPh) * 0.6 + sin(uTime * 2.7 + wPh * 1.7) * 0.22;
+          transformed.x += wG * wH * wH * 0.12 * uWind;
+          transformed.z += cos(uTime * 1.2 + wPh * 1.3) * wH * wH * 0.07 * uWind;
+        }`
+      )
+    }
+    mat.customProgramCacheKey = () => key
   }
-  MAT.crop.customProgramCacheKey = () => 'l10:crop'
+  addWind(MAT.crop, 'l10:crop')
+  addWind(MAT.weed, 'l10:weed')
 
   // ---------- the sink: whatever cell is being built right now ----------
   const warnedBins = new Set()
@@ -221,6 +243,23 @@ export function buildLevel10(level, tex) {
     }
   }
 
+  // A clump of tall wild grass: three crossed quads (so it has volume from any
+  // angle), base on the soil, leaning with the same shader wind as the crop.
+  function pweed(x, z, w, h, rot, lean, r, g, bl) {
+    const b = B('weed')
+    const hw = w / 2
+    for (let k = 0; k < 3; k++) {
+      const a = rot + k * (Math.PI / 3)
+      const ux = Math.cos(a) * hw, uz = Math.sin(a) * hw
+      const lx = lean * (k === 1 ? -1 : 1)
+      const v0 = b.vert(x - ux, 0.02, z - uz, 0, 1, 0, 0, 0, r, g, bl)
+      const v1 = b.vert(x + ux, 0.02, z + uz, 0, 1, 0, 1, 0, r, g, bl)
+      const v2 = b.vert(x + ux + lx, h, z + uz + lx * 0.6, 0, 1, 0, 1, 1, r, g, bl)
+      const v3 = b.vert(x - ux + lx, h, z - uz + lx * 0.6, 0, 1, 0, 0, 1, r, g, bl)
+      b.quad(v0, v1, v2, v3)
+    }
+  }
+
   // ---------- shared pick-up meshes ----------
   const useBox = track(new THREE.BoxGeometry(1, 1, 1), 'geo')
   const useMat = basic({ color: 0xffffff })
@@ -257,11 +296,13 @@ export function buildLevel10(level, tex) {
         setTransform(B('canopy'), null)
       }
     } else if (tr.kind === 'poplar') {
-      // a column of leaves, the way they plant a shelter belt
-      pcyl('bark', tr.barkHex, tr.r, tr.r * 0.35, tr.h, tr.x, 0, tr.z, 'y', 5, false)
-      for (let i = 0; i < 5; i++) {
+      // A column of leaves, the way they plant a shelter belt. The canopy has to
+      // run the *whole* height of the tree: crowd it into the bottom half and a
+      // poplar becomes a bare pole with a bush stuck on it.
+      pcyl('bark', tr.barkHex, tr.r, tr.r * 0.35, tr.h * 0.8, tr.x, 0, tr.z, 'y', 5, false)
+      for (let i = 0; i < 6; i++) {
         const f = i / 5
-        pblob('canopy', tr.leafHex, spread * (0.62 - f * 0.24), tr.x, tr.h * (0.32 + f * 0.16), tr.z, 0.8)
+        pblob('canopy', tr.leafHex, spread * (0.7 - f * 0.3), tr.x, tr.h * (0.34 + f * 0.32), tr.z, 0.8)
       }
     } else {
       const lean = (rnd() - 0.5) * 0.12
@@ -374,13 +415,26 @@ export function buildLevel10(level, tex) {
       for (const sx of [-1, 1]) pbox('wood', 0x4a3524, 0.14, h + 0.6, 0.14, cx + sx * (w / 2), (h + 0.6) / 2, cz + d / 2 + 1.9, 0, 1.6)
     }
 
-    // ---- the door, swung back against the wall ----
-    const leafZ = southZ - 0.02
-    _m3.makeRotationY(-1.35).multiply(_m2.makeTranslation(-b.doorW / 2, 0, 0))
-    _m3.premultiply(_m2.makeTranslation(doorX + doorHalf, 1.24, leafZ))
-    setTransform(B('wood'), _m3)
-    box(B('wood'), b.doorW, 2.44, 0.08, tintOf(b.woodHex).r, tintOf(b.woodHex).g, tintOf(b.woodHex).b, 2.2)
-    setTransform(B('wood'), null)
+    // ---- the door: a sliding leaf, run back along the outside of the wall ----
+    // A barn door is slid, not swung: the leaf hangs from a rail over the
+    // doorway and is pushed clear of it, so the opening stays *open* — before,
+    // the leaf hung on a rotation and either floated in the yard or filled the
+    // doorway from inside, and the barn read as sealed.
+    const railY = 2.62
+    pbox('metal', 0x4a443a, b.doorW * 2.3, 0.09, 0.09, doorX, railY, southZ - t / 2 - 0.09, 0, 2)
+    // slide it to whichever side of the opening has a wall to park it against
+    const roomEast = (cx + w / 2) - (doorX + doorHalf)
+    const leafX = roomEast > b.doorW + 0.25
+      ? doorX + doorHalf + b.doorW / 2 + 0.06
+      : doorX - doorHalf - b.doorW / 2 - 0.06
+    pbox('wood', 0x9c6e42, b.doorW, 2.46, 0.08, leafX, 1.24, southZ - t / 2 - 0.13, 0, 2.2)
+    // two ledges and a Z brace, because a barn door is boards and bracing
+    for (const y of [0.55, 1.95]) pbox('wood', 0x6f4d2e, b.doorW * 0.94, 0.12, 0.03, leafX, y, southZ - t / 2 - 0.19, 0, 1.6)
+    for (const s2 of [-1, 1]) {   // strap hinges, hanging off the rail
+      pbox('metal', 0x4a443a, b.doorW * 0.78, 0.05, 0.03, leafX, 1.24 + s2 * 0.78, southZ - t / 2 - 0.18)
+      pbox('metal', 0x4a443a, 0.05, 0.42, 0.05, leafX + s2 * b.doorW * 0.36, railY - 0.24, southZ - t / 2 - 0.13)
+    }
+    pbox('metal', 0x3b352c, 0.1, 0.1, 0.06, leafX - b.doorW * 0.42, 1.15, southZ - t / 2 - 0.2)
     // a chalked board over the doorway
     pquad('paper', 0xb8ae94, 1.9, 0.5, doorX, 3.0, southZ - 0.16, Math.PI)
 
@@ -402,29 +456,68 @@ export function buildLevel10(level, tex) {
           const px = cx + sx * (w / 2 - 1.6)
           pbox('wood', 0x53402c, 0.12, 1.3, stepZ - 0.25, px, 0.75, z, 0, 1.4)
           pbox('wood', 0x53402c, 0.12, 1.3, 0.12, px, 0.75, z + stepZ / 2, 0, 1.4)
-          if (i % 2 === 0) pbox('grass', 0xe2d79c, 0.7, 0.5, 0.9, px + sx * 0.7, 0.3, z, 0, 1.2)
+          if (i % 2 === 0) pbox('hay', 0xdcc07a, 0.7, 0.5, 0.9, px + sx * 0.7, 0.3, z, 0, 1.2)
         }
       }
       pbox('wood', 0x3f3020, w - 1.6, 0.1, 0.1, cx, 2.2, cz + d / 2 - 3.0, 0, 1.4)
     } else {
-      // a barn: a hay loft, two bales, a cart wheel somebody left
-      pbox('wood', 0x3f3020, w - 0.6, 0.16, d * 0.32, cx, h * 0.62, cz + d * 0.2, 0, 1.6)
-      pbox('wood', 0x3a2a1a, 0.18, h * 0.62, 0.18, cx - w / 2 + 0.7, h * 0.31, cz + d * 0.36, 0, 1.6)
-      pbox('wood', 0x3a2a1a, 0.18, h * 0.62, 0.18, cx + w / 2 - 0.7, h * 0.31, cz + d * 0.36, 0, 1.6)
+      // ---- a barn with a hay loft you can actually get into ----
+      // The loft is a floor at LOFT_Y with a real staircase up to it (a ladder
+      // was decoration nobody could climb). Both hand their tops to the level as
+      // platforms, which is what `world.groundAt` reads: the risers are stepped
+      // up, and the loft edge is not.
+      // the loft runs from a little south of the barn's middle right up to the
+      // north wall, so there is no slot behind it to fall into
+      const loftZ0 = cz + d * 0.04, loftZ1 = cz + d / 2 - 0.16
+      const loftW = w - 0.6
+      pbox('wood', 0x3f3020, loftW, 0.16, loftZ1 - loftZ0, cx, LOFT_Y - 0.08, (loftZ0 + loftZ1) / 2, 0, 1.6)
+      for (const sx of [-1, 1]) {
+        pbox('wood', 0x3a2a1a, 0.18, LOFT_Y - 0.16, 0.18, cx + sx * (w / 2 - 0.7), (LOFT_Y - 0.16) / 2, cz + d * 0.28, 0, 1.6)
+      }
+      // bales on the loft floor, and a stack of them at the bottom of the stairs
+      for (let i = 0; i < 3; i++) {
+        pbox('hay', 0xdcc07a, 1.2, 0.58, 0.76, cx + w * 0.12 + i * 0.9, LOFT_Y + 0.29, cz + d * 0.34, 0, 1.2)
+      }
       for (let i = 0; i < 4; i++) {
         const bx = cx - w / 2 + 1.1 + i * 0.95
-        pbox('grass', 0xe6dca4, 1.3, 0.62, 0.8, bx, 0.36, cz - d / 2 + 1.2, 0, 1.4)
+        pbox('hay', 0xdcc07a, 1.3, 0.62, 0.8, bx, 0.36, cz - d / 2 + 1.2, 0, 1.4)
       }
-      pbox('wood', 0x4a3524, w - 1.4, 0.12, 0.12, cx, 2.6, cz - d / 2 + 1.9, 0, 1.6)
-      pcyl('metal', 0x8a857a, 0.5, 0.5, 0.1, cx + 1.0, 0.6, cz + 1.6, 'x', 12)
+      pbox('wood', 0x4a3524, w - 1.4, 0.12, 0.12, cx, LOFT_Y - 0.3, cz - d / 2 + 1.9, 0, 1.6)
+      // ---- the stair: eight risers up the west wall to the loft's south edge ----
+      const stepW = 1.12
+      const sX0 = cx - w / 2 + t + 0.02
+      const sZ0 = loftZ0 - STAIR_STEPS * STAIR_RUN
+      for (let i = 0; i < STAIR_STEPS; i++) {
+        const top = (LOFT_Y / STAIR_STEPS) * (i + 1)
+        const zc = sZ0 + STAIR_RUN * (i + 0.5)
+        pbox('wood', 0x8a6a44, stepW, top, STAIR_RUN + 0.02, sX0 + stepW / 2, top / 2, zc, 0, 1.4)
+        ctx.platforms.push({ x0: sX0, x1: sX0 + stepW, z0: sZ0 + STAIR_RUN * i, z1: sZ0 + STAIR_RUN * (i + 1), y: top })
+      }
+      ctx.platforms.push({ x0: cx - loftW / 2, x1: cx + loftW / 2, z0: loftZ0, z1: loftZ1, y: LOFT_Y })
+      // a hand rail up the open side of the stair (dressing: the level's
+      // colliders are 2D, so a rail cannot be a wall as well)
+      for (let i = 1; i < STAIR_STEPS; i++) {
+        const top = (LOFT_Y / STAIR_STEPS) * (i + 1)
+        pbox('wood', 0x6e5436, 0.07, 0.9, 0.07, sX0 + stepW, top + 0.45, sZ0 + STAIR_RUN * (i + 0.5), 0, 1.2)
+      }
+      // ---- a cart wheel somebody left, hub and spokes and all ----
+      // (a bare 12-sided disc read as a boulder; a rim, six spokes and a hub
+      // read as a wheel)
+      const wx = cx + 1.0, wy = 0.62, wz = cz + d * 0.1
+      pcyl('metal', 0x8a857a, 0.52, 0.52, 0.09, wx, wy, wz, 'x', 16)
+      pcyl('wood', 0x6a5136, 0.1, 0.1, 0.2, wx - 0.06, wy, wz, 'x', 7)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU
+        _m1.makeRotationX(-a)
+        _m1.setPosition(wx, wy + Math.sin(a) * 0.18, wz + Math.cos(a) * 0.18)
+        setTransform(B('wood'), _m1)
+        box(B('wood'), 0.05, 0.05, 0.42, tintOf(0x6a5136).r, tintOf(0x6a5136).g, tintOf(0x6a5136).b, 1.2)
+        setTransform(B('wood'), null)
+      }
     }
     // a boarded ceiling, so standing inside a barn is standing under a roof and
     // not looking straight through the shingles into the overcast
     pbox('wood', 0x7a5c3c, w - 0.5, 0.1, d - 0.5, cx, h - 0.06, cz, 0, 1.8)
-    // a ladder up to the loft, still against the post it was left on
-    const ladX = cx - w / 2 + 0.55
-    for (const s2 of [-1, 1]) pbox('wood', 0x9a7148, 0.07, h * 0.66, 0.07, ladX + s2 * 0.22, h * 0.33, cz + d * 0.3, 0, 1.2)
-    for (let i = 0; i < 7; i++) pbox('wood', 0x9a7148, 0.5, 0.04, 0.05, ladX, 0.5 + i * 0.36, cz + d * 0.3, 0, 1.2)
     // a lantern on a beam: no power out here, and nothing to burn
     pcyl('metal', 0x3a3630, 0.02, 0.02, 0.6, cx, h - 0.5, cz + 0.4, 'y', 4, false)
     pbox('metal', 0x2e2a24, 0.2, 0.28, 0.2, cx, h - 0.85, cz + 0.4)
@@ -487,6 +580,14 @@ export function buildLevel10(level, tex) {
           const d = Math.hypot(x - cell.canola.cx, z - cell.canola.cz)
           if (d > cell.canola.r) continue
         }
+        // the tall-grass patches are the plough's gaps: no crop under them
+        let inWeeds = false
+        for (const wd of cell.weeds) {
+          if (wd.rx < 2.2) continue     // the hedge margins sit in the hedge anyway
+          const dx = (x - wd.cx) / wd.rx, dz = (z - wd.cz) / wd.rz
+          if (dx * dx + dz * dz < 1.08) { inWeeds = true; break }
+        }
+        if (inWeeds) continue
         if (!dense && rng() < 0.55) continue
         const jx = x + (rng() - 0.5) * plantStep * 0.7
         const jz = z + (rng() - 0.5) * rowStep * 0.6
@@ -494,6 +595,48 @@ export function buildLevel10(level, tex) {
         const v = 0.82 + rng() * 0.36
         ptuft(jx, jz, 0.66 + rng() * 0.34, h, rng() * TAU, (rng() - 0.5) * 0.12,
           tint.r * base[0] * v, tint.g * base[1] * v, tint.b * base[2] * v)
+      }
+    }
+  }
+
+  // ============================ tall grass ============================
+  // Waist-high stuff the plough never reached: a margin along each hedgerow and
+  // whatever patches the plot rolled. Three crossed quads a clump, the same wind
+  // shader as the crop, and a skip list so it never stands in a road, a barn, a
+  // lake, a mound or a board.
+  function buildWeeds(cell, rng) {
+    if (!cell.weeds.length) return
+    const barnRect = cell.barn
+      ? { x0: cell.barn.cx - cell.barn.w / 2, x1: cell.barn.cx + cell.barn.w / 2, z0: cell.barn.cz - cell.barn.d / 2, z1: cell.barn.cz + cell.barn.d / 2 }
+      : null
+    for (const wd of cell.weeds) {
+      const tint = new THREE.Color(wd.hex)
+      const stepX = 0.74, stepZ = 0.68
+      for (let z = wd.cz - wd.rz; z <= wd.cz + wd.rz; z += stepZ) {
+        for (let x = wd.cx - wd.rx; x <= wd.cx + wd.rx; x += stepX) {
+          const dx = (x - wd.cx) / wd.rx, dz = (z - wd.cz) / wd.rz
+          const e = dx * dx + dz * dz
+          if (e > 1) continue
+          if (e > 0.62 && rng() < 0.45) continue       // ragged edge, not a lawn
+          if (rng() < 0.16) continue
+          if (x < cell.x0 + 0.4 || x > cell.x1 - 0.4 || z < cell.z0 + 0.4 || z > cell.z1 - 0.4) continue
+          if (cell.nsTrack && Math.abs(x - cell.nsX) < TRACK_HALF + 0.45) continue
+          if (cell.ewTrack && Math.abs(z - cell.ewZ) < TRACK_HALF + 0.45) continue
+          if (barnRect && x > barnRect.x0 - 0.45 && x < barnRect.x1 + 0.45 && z > barnRect.z0 - 0.45 && z < barnRect.z1 + 0.45) continue
+          if (cell.lake) {
+            const lx = (x - cell.lake.cx) / cell.lake.rx, lz = (z - cell.lake.cz) / cell.lake.rz
+            if (lx * lx + lz * lz < 1.04) continue
+          }
+          if (cell.sign && Math.hypot(x - cell.sign.x, z - cell.sign.z) < 1.5) continue
+          let nearMound = false
+          for (const m of cell.mounds) if (Math.hypot(m.x - x, m.z - z) < m.r + 0.7) { nearMound = true; break }
+          if (nearMound) continue
+          const h = wd.h * (0.72 + rng() * 0.5)
+          const v = 0.85 + rng() * 0.3
+          pweed(x + (rng() - 0.5) * stepX * 0.8, z + (rng() - 0.5) * stepZ * 0.8,
+            0.52 + rng() * 0.3, h, rng() * TAU, (rng() - 0.5) * 0.16,
+            tint.r * v, tint.g * v, tint.b * v)
+        }
       }
     }
   }
@@ -535,7 +678,7 @@ export function buildLevel10(level, tex) {
     const rng = mulberry32(level.hash2(level.seed ^ 0x5f2c81, cell.kx, cell.kz) >>> 0)
     const ctx = {
       colliders: [], uses: [], pickups: [], barns: [], lakes: [], mounds: [],
-      fog: [], wantPickup: []
+      fog: [], wantPickup: [], platforms: []
     }
     const far = detail === 'far'
     const cropTint = new THREE.Color(cell.crop.hex)
@@ -600,8 +743,9 @@ export function buildLevel10(level, tex) {
       })
     }
 
-    // ---- crop ----
+    // ---- crop, then the tall grass standing over its margins ----
     buildCrop(cell, rng)
+    buildWeeds(cell, rng)
 
     // ---- loot: barns and the things already dug out of the soil ----
     for (const l of cell.barn ? cell.barn.loot : []) {
@@ -785,6 +929,7 @@ export function buildLevel10(level, tex) {
   let barnsNow = []
   let lakesNow = []
   let mistBase = []
+  let platformsNow = []
   let staticUseMeshes = []
 
   const SHARED_GEO = new Set([useBox, noteGeo, ringGeo, ringMat, noteMat])
@@ -844,7 +989,8 @@ export function buildLevel10(level, tex) {
     const t = {
       key: cell.key, kx: cell.kx, kz: cell.kz, group: g, cell,
       colliders: ctx.colliders, uses: [], pickups: [],
-      barns: ctx.barns, lakes: ctx.lakes, mounds: ctx.mounds, fog: ctx.fog
+      barns: ctx.barns, lakes: ctx.lakes, mounds: ctx.mounds, fog: ctx.fog,
+      platforms: ctx.platforms
     }
     for (const u of ctx.uses) {
       const m = new THREE.Mesh(useBox, useMat)
@@ -918,6 +1064,7 @@ export function buildLevel10(level, tex) {
     barnsNow = []
     lakesNow = []
     mistBase = []
+    platformsNow = []
     for (const c of STATIC_USES) if (c.collider) colliders.push(c.collider)
     for (const t of tiles.values()) {
       colliders.push(...t.colliders)
@@ -926,6 +1073,7 @@ export function buildLevel10(level, tex) {
       barnsNow.push(...t.barns)
       lakesNow.push(...t.lakes)
       mistBase.push(...t.fog)
+      if (t.platforms) platformsNow.push(...t.platforms)
     }
     for (const m of staticUseMeshes) { uses.push(m); interactionRoots.push(m) }
     mistInst.count = Math.min(mistBase.length, MAX_MIST)
@@ -995,6 +1143,18 @@ export function buildLevel10(level, tex) {
     return null
   }
   const inSafe = (x, z) => !!inBarn(x, z)
+  // The floor under your feet: 0 out in the field, a stair riser or the loft
+  // board inside a barn. A surface only counts if you are level with it or it is
+  // within one step, so the lofts are climbed and their edges are not.
+  function groundAt(x, z, y) {
+    let best = 0
+    for (const p of platformsNow) {
+      if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue
+      if (y < p.y - STEP_UP) continue
+      if (p.y > best) best = p.y
+    }
+    return best
+  }
 
   // ============================ interaction ============================
   function interact(rec) {
@@ -1040,6 +1200,9 @@ export function buildLevel10(level, tex) {
 
     plan(px, pz)
     if (farDirty) rebuildFar()
+
+    // the sky dome travels with you, so the horizon never gets a visible edge
+    sky.position.set(px, 0, pz)
 
     if (!STATE.arrived) { STATE.arrived = true; events.push({ type: 'arrive' }) }
 
@@ -1163,6 +1326,21 @@ export function buildLevel10(level, tex) {
       events.push({ type: 'barn', kind: barn.kind, first: level.entered.size === 1 })
     }
 
+    // ---- the tall grass closes over you, once ----
+    if (!level.seen.has('weeds')) {
+      for (const t2 of tiles.values()) {
+        for (const wd of t2.cell.weeds) {
+          const dx = (px - wd.cx) / wd.rx, dz = (pz - wd.cz) / wd.rz
+          if (dx * dx + dz * dz < 0.55 && playerEffect.slow === 1) {
+            level.seen.add('weeds')
+            events.push({ type: 'weeds' })
+            break
+          }
+        }
+        if (level.seen.has('weeds')) break
+      }
+    }
+
     // ---- canola, once ----
     if (!level.seen.has('canola')) {
       for (const t2 of tiles.values()) {
@@ -1259,7 +1437,7 @@ export function buildLevel10(level, tex) {
   return {
     group, colliders, fixtures, pickups, uses, interactionRoots, interact, canReach,
     figure: null, smiler, flicker, events, playerEffect, machinery: 0, jazzProx: 0,
-    update, nearestOnFixture, gazeIntensity: () => 0, litNear,
+    update, nearestOnFixture, gazeIntensity: () => 0, litNear, groundAt,
     inSafe, inManila: inSafe, inWater: (x, z) => inLake(x, z), crossedExit, exitProximity,
     exit: level.exit, exitPush: { x: 0, z: 1 }, exitState: null,
     exitPlane: null,

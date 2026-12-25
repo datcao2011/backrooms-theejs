@@ -357,13 +357,23 @@ over the crop in long slow waves.
   is oddly insistent about them: the species vary, the heights do not — none
   of them ever outgrows another. They are walkable-through, and the trunks
   are the only thing out here that stops you.
-- **Barns, stables, sheds.** Empty board buildings with stone sills, hay
-  lofts and ladders still against them, standing around the plots with **wood
-  and nails still in them**. The **barns and stables you can walk into** —
-  through a cart-wide doorway in the south wall — and inside you will find
-  what a wanderer could carry: Almond Water, Energy Bars, batteries, and
-  sometimes a page left for you. A barn's interior is the level's safe
-  ground. The **sheds are padlocked**; knocking gets you nothing.
+- **The tall grass.** The plough does not reach everything. A strip of
+  waist-high wild grass runs along the foot of every hedgerow, and most plots
+  have a patch of it out in the crop where the ground is low — the first one
+  is a few metres east of the stile you come over, and it is taller than you
+  are. Walk into it and the whole patch moves as one body when the wind gets
+  under it. Seed heads catch in your sleeves. Nothing lives in it.
+- **Barns, stables, sheds.** Empty board buildings with stone sills standing
+  around the plots with **wood and nails still in them**. The **barns and
+  stables you can walk into** — the door is a **sliding leaf** hung on a rail
+  over a cart-wide doorway in the south wall, pushed back and left open — and
+  inside you will find what a wanderer could carry: Almond Water, Energy
+  Bars, batteries, and sometimes a page left for you. A barn's interior is
+  the level's safe ground. **A barn's hay loft is real:** a staircase of eight
+  risers climbs the west wall to a boarded loft at 2.4 m, and you can walk up
+  it, stand on it, drop off its edge, and look down at the bales stacked
+  under the roof (the ladder that used to lean there went nowhere — the stair
+  does). The **sheds are padlocked**; knocking gets you nothing.
 - **The lakes.** Water stands in the low ground at **one consistent
   elevation** — the soil here will not take it — and the shore around each
   one is bare dirt and grass the plough never touches. The wiki had it
