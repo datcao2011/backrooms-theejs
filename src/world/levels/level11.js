@@ -330,6 +330,7 @@ export function generateLevel11(seed = 1) {
   return {
     seed: seed >>> 0,
     arrival,
+    spawnWorld: { x: arrival.x, z: arrival.z, yaw: arrival.yaw },
     taken: new Set(),
     entered: new Set(),
     seen: new Set(),

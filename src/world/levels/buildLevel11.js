@@ -333,11 +333,22 @@ export function buildLevel11(level) {
     fixtures: [],
     pickups: [],
     uses: [],
+    interactionRoots: [],
     events: [],
     playerEffect: { slow: 1, sanity: 0 },
     near: { progress: 0, inSafe: false },
     exit: level.exit,
     exitPush: level.exitPush,
+    nearestOnFixture(x, z) {
+      let best = 999
+      for (const t of nearTiles.values()) {
+        for (const l of t.lamps) {
+          const d = Math.hypot(l.x - x, l.z - z)
+          if (d < best) best = d
+        }
+      }
+      return { dist: best, state: best < 45 ? 'on' : 'off', hum: 0 }
+    },
     exitProximity(x, z) {
       let best = 0
       const row = Math.max(EXIT_FIRST, Math.round((z - ROAD * 0.5) / CELL / EXIT_EVERY) * EXIT_EVERY + EXIT_FIRST)
@@ -513,7 +524,7 @@ export function buildLevel11(level) {
   plan(level.arrival.x, level.arrival.z, true)
   updateLamps(level.arrival.x, level.arrival.z)
 
-  world.update = function (dt, px = level.arrival.x, py = 1.6, pz = level.arrival.z) {
+  world.update = function (dt, t = 0, px = level.arrival.x, pz = level.arrival.z) {
     plan(px, pz, false)
     lampTick += dt
     if (lampTick > 0.12) {
