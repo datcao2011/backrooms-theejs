@@ -274,18 +274,21 @@ also selectable from the title screen for a direct run.
 - Unsafe. Unsecure. Moderate Entity Count.
 
 An infinite suburb at midnight. Identical streets of small furnished houses,
-lawns nobody has ever mowed, dead trees, chain-link and picket fences — and
-**wet black asphalt that has never been painted**, going on past the point
-where the fog takes it. There is no power on this street and no moon over it:
-the darkness is Level 6's darkness, but the neighbourhood is quiet, and the
-houses are warm, and the only thing that hunts here is the weather.
+lawns nobody has ever mowed, chain-link and picket fences — and **wet black
+asphalt that has never been painted**, going on past the point where the fog
+takes it. **Every street is lined with trees**: leafy canopies closing over the
+kerbs, bare winter branches, the odd pine, all of them throwing their shapes
+across the road the way a street does at night. **Power lines sag from pole to
+pole** overhead, humming at a frequency the lamps do not. There is no moon over
+this level — the sky is one flat overcast, and the light in it comes from the
+few lamps still burning and the porches of houses nobody is in.
 
 - **The street.** Your light and the street lamps, and that is the whole
   lighting budget of this level. **Most of the lamps are dead**; a handful
   still have power and hum two houses down, some stutter and flicker, and a
-  single porch light on the block is on for nobody. Wet asphalt, puddles that
-  hold the light, **dead leaves in the gutters**, stone sidewalks with an edge
-  you can follow in the dark.
+  few porch lights on the block are on for nobody — all of them the same porch
+  light. Wet asphalt, puddles that hold the light, **dead leaves in the
+  gutters**, stone sidewalks with an edge you can follow in the dark.
 - **The houses.** **The front doors are not locked.** Five of them you can
   walk into — carpet, a sofa, a bed, a fridge that is cold with no power
   behind it, a television that has never had a picture, a clock stopped at
@@ -522,8 +525,8 @@ src/
       buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
       level5.js               Level 5 gen: hotel corridor maze + Beverly Room + Boiler Room, guest doors, speakers, moth nests
       buildLevel5.js          Level 5 meshes: mahogany halls, ballroom chandelier + Mahjong, boiler machinery, steam, deathmoths, jazz
-      level9.js               Level 9 gen: block grid + avenue, 53 houses (gable/hip/flat), lamp ring, mist patches, arrow signs
-      buildLevel9.js          Level 9 meshes: suburbs at midnight, lit/dead lamps, enterable interiors, drifting mist + The Mangled
+      level9.js               Level 9 gen: block grid + avenue, ~50 houses (gable/hip/flat), ~175 street/yard trees, power line, lamp ring, mist patches, arrow signs
+      buildLevel9.js          Level 9 meshes: suburbs at midnight, procedural trees, lit/dead lamps + haloes + wet pools, poles/wires, sky dome, enterable interiors, drifting mist + The Mangled
       level69.js              Level 69 gen: the highway, nine abandoned cars, lamp standards, the service tunnel
       buildLevel69.js         Level 69 meshes: road/walls/cars in the fog, hazard lights, the Beings From Above, tunnel
       level154.js             Level 154 gen: black corridor maze + five symbol-doored laser rooms
