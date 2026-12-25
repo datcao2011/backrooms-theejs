@@ -898,11 +898,186 @@ export function makeTextures() {
     }, { srgb: false, repeat: true })
   }
 
+  // ---------- Level 9 signage & mist ----------
+  // Four 256×128 tiles in a 2×2 atlas: the avenue's arrow board, two street
+  // names, and the mileage plate at the very end of the road.
+  const streetSigns = canvasTex(512, (ctx) => {
+    ctx.clearRect(0, 0, 512, 512)
+    const tile = (i, draw) => {
+      ctx.save()
+      ctx.translate((i % 2) * 256, ((i / 2) | 0) * 256)
+      ctx.beginPath(); ctx.rect(0, 0, 256, 256); ctx.clip()
+      draw(ctx)
+      ctx.restore()
+    }
+    const board = (ctx, dark) => {
+      ctx.fillStyle = dark ? '#1d3a2a' : '#20452f'; ctx.fillRect(0, 0, 256, 256)
+      ctx.strokeStyle = 'rgba(226,232,224,0.9)'; ctx.lineWidth = 8
+      ctx.strokeRect(10, 10, 236, 236)
+      speckle(ctx, 256, 900, ['#00000055', '#ffffff22'], 0.05, 0.2, 3)
+    }
+    // 0: LEVEL 11, arrow up
+    tile(0, (ctx) => {
+      board(ctx)
+      ctx.fillStyle = '#e6ece4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = 'bold 54px Arial, Helvetica, sans-serif'
+      ctx.fillText('LEVEL 11', 128, 92)
+      ctx.beginPath()
+      ctx.moveTo(128, 210); ctx.lineTo(86, 148); ctx.lineTo(112, 148)
+      ctx.lineTo(112, 122); ctx.lineTo(144, 122); ctx.lineTo(144, 148); ctx.lineTo(170, 148)
+      ctx.closePath(); ctx.fill()
+    })
+    // 1: OAK ST
+    tile(1, (ctx) => {
+      board(ctx, true)
+      ctx.fillStyle = '#e6ece4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = 'bold 62px Arial, Helvetica, sans-serif'
+      ctx.fillText('OAK ST', 128, 128)
+    })
+    // 2: MAPLE AVE
+    tile(2, (ctx) => {
+      board(ctx, true)
+      ctx.fillStyle = '#e6ece4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = 'bold 50px Arial, Helvetica, sans-serif'
+      ctx.fillText('MAPLE AVE', 128, 128)
+    })
+    // 3: 100 MILES
+    tile(3, (ctx) => {
+      board(ctx)
+      ctx.fillStyle = '#e6ece4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = 'bold 44px Arial, Helvetica, sans-serif'
+      ctx.fillText('100 MILES', 128, 100)
+      ctx.font = 'bold 34px Arial, Helvetica, sans-serif'
+      ctx.fillText('NO SERVICES', 128, 166)
+    })
+  })
+
+  // soft round mist puff: white with a real alpha falloff, so it can be blended
+  // normally (a glow sprite, filled to its edges, would read as a grey square)
+  const mistSpot = canvasTex(128, (ctx, S) => {
+    ctx.clearRect(0, 0, S, S)
+    const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
+    g.addColorStop(0, 'rgba(255,255,255,0.75)')
+    g.addColorStop(0.4, 'rgba(255,255,255,0.38)')
+    g.addColorStop(0.75, 'rgba(255,255,255,0.12)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+  })
+
+  // ---------- Level 9 "The Suburbs": clapboard, shingles, lawns, sidewalk ----------
+  // Pale so the per-house vertex tint decides the colour of every wall.
+  const siding = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#c9c8c2'; ctx.fillRect(0, 0, S, S)
+      const rows = 8, h = S / rows
+      for (let r = 0; r < rows; r++) {
+        const y = r * h
+        // each board catches a little more or less of the same moon
+        ctx.fillStyle = `rgba(255,255,255,${0.02 + Math.random() * 0.05})`
+        ctx.fillRect(0, y, S, h)
+        // shadow under the lap, highlight on its lip
+        const g = ctx.createLinearGradient(0, y, 0, y + h)
+        g.addColorStop(0, 'rgba(255,255,255,0.16)')
+        g.addColorStop(0.18, 'rgba(255,255,255,0.03)')
+        g.addColorStop(0.86, 'rgba(24,24,26,0.10)')
+        g.addColorStop(1, 'rgba(10,10,12,0.42)')
+        ctx.fillStyle = g; ctx.fillRect(0, y, S, h)
+        // seams between boards, offset per row like real clapboard
+        ctx.fillStyle = 'rgba(18,18,20,0.35)'
+        for (let x = (r % 2) * 128; x < S; x += 256) ctx.fillRect(x, y, 2, h)
+      }
+      speckle(ctx, S, 5200, ['#ffffff18', '#00000018', '#8b877c'], 0.04, 0.16, 1.6)
+      dampBlotches(ctx, S, 7, 'rgba(48,46,40,1)', 0.2)
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#7a7a7a'; ctx.fillRect(0, 0, S, S)
+      const rows = 8, h = S / rows
+      for (let r = 0; r < rows; r++) {
+        const y = r * h
+        const g = ctx.createLinearGradient(0, y, 0, y + h)
+        g.addColorStop(0, '#d8d8d8'); g.addColorStop(0.8, '#8a8a8a'); g.addColorStop(1, '#2c2c2c')
+        ctx.fillStyle = g; ctx.fillRect(0, y, S, h)
+      }
+      speckle(ctx, S, 3800, ['#6a6a6a', '#a6a6a6'], 0.1, 0.4, 2)
+    }, { srgb: false, repeat: true })
+  }
+
+  const shingle = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#4e4e52'; ctx.fillRect(0, 0, S, S)
+      const rowH = S / 10, tabW = S / 6
+      for (let r = 0; r < 10; r++) {
+        const y = r * rowH
+        for (let c = 0; c < 6; c++) {
+          const x = c * tabW + (r % 2 ? tabW / 2 : 0)
+          const v = 62 + Math.random() * 34
+          ctx.fillStyle = `rgb(${v | 0},${(v + 1) | 0},${(v + 3) | 0})`
+          ctx.fillRect(x, y, tabW - 2, rowH - 1)
+          ctx.fillStyle = 'rgba(255,255,255,0.05)'
+          ctx.fillRect(x, y + rowH - 5, tabW - 2, 2)
+        }
+        ctx.fillStyle = 'rgba(8,8,10,0.55)'
+        ctx.fillRect(0, y + rowH - 2, S, 2)
+      }
+      // granules and a little moss between the tabs
+      speckle(ctx, S, 16000, ['#55524c', '#232326', '#6d6a60'], 0.15, 0.5, 1.4)
+      dampBlotches(ctx, S, 5, 'rgba(40,52,34,1)', 0.22)
+    }, { repeat: true })
+  }
+
+  const lawn = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#1d2a18'; ctx.fillRect(0, 0, S, S)
+      // blade speckle, mown in loose stripes so the yards still read as yards
+      for (let i = 0; i < 42000; i++) {
+        const x = Math.random() * S, y = Math.random() * S
+        const stripe = Math.floor(x / 64) % 2
+        ctx.fillStyle = stripe ? 'rgba(58,84,40,0.5)' : 'rgba(34,52,26,0.5)'
+        ctx.globalAlpha = 0.25 + Math.random() * 0.6
+        ctx.fillRect(x, y, 1.2, 1 + Math.random() * 2.4)
+      }
+      ctx.globalAlpha = 1
+      dampBlotches(ctx, S, 10, 'rgba(12,18,10,1)', 0.34)
+      dampBlotches(ctx, S, 5, 'rgba(70,64,44,1)', 0.16) // bald, dry patches
+    }, { repeat: true })
+  }
+
+  const sidewalk = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#7c7b74'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 30000, ['#8a8981', '#6e6d67', '#9a998f', '#565550'], 0.4, 1.3, 1.6)
+      // slab joints on a 2 m grid (the texture covers 2 m)
+      ctx.strokeStyle = 'rgba(18,18,16,0.6)'; ctx.lineWidth = 3
+      for (const v of [0, S / 2]) {
+        ctx.beginPath(); ctx.moveTo(v, 0); ctx.lineTo(v, S); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(0, v); ctx.lineTo(S, v); ctx.stroke()
+      }
+      dampBlotches(ctx, S, 8, 'rgba(28,26,22,1)', 0.28)
+      // wet leaves and grit pressed into the surface
+      for (let i = 0; i < 26; i++) {
+        ctx.fillStyle = ['rgba(58,42,20,0.5)', 'rgba(40,30,16,0.5)', 'rgba(74,58,26,0.4)'][(Math.random() * 3) | 0]
+        ctx.beginPath()
+        ctx.ellipse(Math.random() * S, Math.random() * S, 2 + Math.random() * 5, 1 + Math.random() * 3, Math.random() * 3, 0, 7)
+        ctx.fill()
+      }
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 26000, ['#7c7c7c', '#b8b8b8'], 0.3, 0.9, 1.4)
+      ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 4
+      for (const v of [0, S / 2]) {
+        ctx.beginPath(); ctx.moveTo(v, 0); ctx.lineTo(v, S); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(0, v); ctx.lineTo(S, v); ctx.stroke()
+      }
+    }, { srgb: false, repeat: true })
+  }
+
   return {
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
     utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,
     hotelWall, hotelWallGreen, hotelWallBlue, hotelWood, hotelMarble, hotelCarpet, boilerWall,
-    highwayAsphalt, highwayWall
+    highwayAsphalt, highwayWall,
+    siding, shingle, lawn, sidewalk, streetSigns, mistSpot
   }
 }

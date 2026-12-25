@@ -606,6 +606,79 @@ export function buildLevel5(level, tex) {
     fixtures.push({ x: bellX, z: bellZ, state: 'on', seed: rng() * 10 })
   }
 
+  // ============================ the dark oak door ============================
+  // Level 9's way in. An old dark-wood door set into a corridor wall that has
+  // no room behind it, no number beside it and no keyhole; the hotel does not
+  // know it is here. Cold air leaks under it. Open it and the corridor is gone.
+  let oakPivot = null
+  let oakBaseYaw = 0
+  const oakState = { open: false, angle: 0 }
+  if (level.oakDoor) {
+    const od = level.oakDoor
+    const n = { x: od.wall.nx, z: od.wall.nz }
+    const t = { x: -n.z, z: n.x }
+    const ry = Math.atan2(n.x, n.z)
+    // the anchor is on the wall LINE; the casing sits proud of the wall face
+    const bx = od.wall.x + n.x * 0.15
+    const bz = od.wall.z + n.z * 0.15
+    const oak = std({ map: tex.hotelWood, color: 0x4a2c18, roughness: 0.58, metalness: 0.06 })
+    const oakDark = std({ map: tex.hotelWood, color: 0x2a1709, roughness: 0.62, metalness: 0.05 })
+    const brass = std({ color: 0x8a6a34, roughness: 0.32, metalness: 0.9 })
+    const coldGlow = basic({ color: 0xb9d2df, toneMapped: false })
+    const voidMat = basic({ color: 0x05080b })
+    const place = (m, ox, oy, oz) => {
+      m.position.set(bx + t.x * ox + n.x * oz, oy, bz + t.z * ox + n.z * oz)
+      m.rotation.y = ry
+      return m
+    }
+    const addOak = (mat, w, h, d, ox, oy, oz) => {
+      const m = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d), 'geo'), mat)
+      m.castShadow = true; m.receiveShadow = true
+      group.add(place(m, ox, oy, oz))
+      return m
+    }
+    // casing
+    for (const sgn of [-1, 1]) addOak(oakDark, 0.13, 2.34, 0.18, sgn * 0.6, 1.17, 0)
+    addOak(oakDark, 1.33, 0.16, 0.18, 0, 2.42, 0)
+    addOak(oakDark, 1.46, 0.09, 0.24, 0, 2.53, 0.01)
+    // the doorway itself: black, and it stays black when the leaf swings
+    addOak(voidMat, 1.06, 2.18, 0.05, 0, 1.09, -0.04)
+    // the leaf, hinged on the left jamb
+    oakPivot = new THREE.Group()
+    oakPivot.position.set(bx - t.x * 0.53, 0, bz - t.z * 0.53)
+    oakBaseYaw = ry
+    oakPivot.rotation.y = ry
+    group.add(oakPivot)
+    const leaf = new THREE.Mesh(track(new THREE.BoxGeometry(1.04, 2.14, 0.085), 'geo'), oak)
+    leaf.position.set(0.53, 1.07, 0)
+    leaf.castShadow = true; leaf.receiveShadow = true
+    oakPivot.add(leaf)
+    for (const [py, ph] of [[0.62, 0.66], [1.55, 0.78]]) {
+      const pnl = new THREE.Mesh(track(new THREE.BoxGeometry(0.7, ph, 0.028), 'geo'), oakDark)
+      pnl.position.set(0.53, py, 0.056)
+      oakPivot.add(pnl)
+    }
+    const knob = new THREE.Mesh(track(new THREE.SphereGeometry(0.052, 10, 8), 'geo'), brass)
+    knob.position.set(0.93, 1.04, 0.08)
+    oakPivot.add(knob)
+    // the cold sliver under the door: whatever is behind it is not this hotel
+    const sliver = new THREE.Mesh(track(new THREE.BoxGeometry(1.0, 0.022, 0.05), 'geo'), coldGlow)
+    place(sliver, 0, 0.03, 0.06)
+    group.add(sliver)
+    const spill = new THREE.Mesh(track(new THREE.PlaneGeometry(1.5, 0.5), 'geo'), basic({
+      color: 0x2c3b44, transparent: true, opacity: 0.5, depthWrite: false
+    }))
+    spill.rotation.set(-Math.PI / 2, 0, 0)
+    place(spill, 0, 0.012, 0.34)
+    group.add(spill)
+    // interactable
+    const useBox = new THREE.Mesh(track(new THREE.BoxGeometry(1.34, 2.3, 0.72), 'geo'), basic({}))
+    useBox.visible = false
+    useBox.position.set(bx + n.x * 0.5, 1.15, bz + n.z * 0.5)
+    useBox.userData.use = { kind: 'oakDoor', prompt: 'Open the <b>dark oak door</b>', range: 3.0 }
+    group.add(useBox); uses.push(useBox)
+  }
+
   // ============================ corridor furniture ============================
   const PROP_HALF = {
     bookshelf: [0.70, 0.24], sofa: [0.95, 0.45], console: [0.68, 0.26], plant: [0.30, 0.28],
@@ -1316,6 +1389,13 @@ export function buildLevel5(level, tex) {
     playerEffect.sanity = 0; playerEffect.slow = 1; playerEffect.heat = 0; playerEffect.steam = false
     eyeP.x = px; eyeP.z = pz
 
+    // the dark oak door swings open on its own hinge once you touch it
+    if (oakPivot) {
+      const target = oakState.open ? -1.38 : 0
+      oakState.angle += (target - oakState.angle) * Math.min(1, dt * 3.4)
+      oakPivot.rotation.y = oakBaseYaw + oakState.angle
+    }
+
     // heat: in the boiler room, rising near the furnaces
     const inBoiler = roomAtWorld(px, pz) === 'boiler'
     if (inBoiler) {
@@ -1420,6 +1500,9 @@ export function buildLevel5(level, tex) {
   function interact(rec) {
     if (rec.kind === 'stairUp') events.push({ type: 'back' })
     else if (rec.kind === 'bell') events.push({ type: 'bell' })
+    else if (rec.kind === 'oakDoor') {
+      if (!oakState.open) { oakState.open = true; events.push({ type: 'oakDoor' }) }
+    }
   }
 
   function dispose() {

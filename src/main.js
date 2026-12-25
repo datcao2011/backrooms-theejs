@@ -154,6 +154,14 @@ function applyLevelMood(name) {
     hemi.color.set(0x93a5b2); hemi.groundColor.set(0x0c0f11); hemi.intensity = 0.018
     amb.color.set(0x28323a); amb.intensity = 0.006
     overheadShadow.color.set(0xcfdbe4)
+  } else if (name === 'level9') {
+    // a suburb at midnight: blue-black sky, cold thin fog, and nothing warm in
+    // the frame but the porch lights and the lamps that still have power
+    scene.background.set(0x070b10)
+    scene.fog.color.set(0x121a22); scene.fog.density = 0.026
+    hemi.color.set(0x94a8bd); hemi.groundColor.set(0x0a0d10); hemi.intensity = 0.02
+    amb.color.set(0x2a3644); amb.intensity = 0.008
+    overheadShadow.color.set(0xcfdcea)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -211,6 +219,12 @@ const LEVEL_COPY = {
     toast: 'Level 69 — The Road Trip of Affliction. You come to in the open door of a car you do not remember parking. Do not leave it for long.',
     collapse: 'You come to in the driver\'s seat, engine off, hands on the wheel. The fog outside has not moved an inch.'
   },
+  level9: {
+    objective: 'Follow the lit lamps to the arrow sign at the end of the avenue. Stay out of the mist. [E] opens doors.',
+    objectiveAlt: 'The houses are open. The mist is not weather. It is a mouth.',
+    toast: 'Level 9 — The Suburbs. Midnight on a street with no end, every door a front door, and the lamps mostly out. The mist gathers where the light fails. Do not stand in it.',
+    collapse: 'You come to face-down on a wet lawn, dew and dead leaves on your cheek. The street is the same street. The mist has come a little closer.'
+  },
   level154: {
     objective: 'Find a symbol door. Cross the lasers to the pendant and take it. Do not touch the beams.',
     toast: 'Level 154 — The Laser Game. Black corridors, colored bulbs, and a door that wants to play.',
@@ -220,7 +234,7 @@ const LEVEL_COPY = {
 // where each level's exit leads (null: nothing built past it yet)
 // Level 69 is a side level: it hangs off the unmarked door in Level 3, so
 // Level 3's own way on is still the elevator, and the road ends in nothing yet.
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level69: null, level154: 'level1' }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level9: null, level69: null, level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -690,6 +704,13 @@ const TITLE_COPY = {
     obj: 'Stay near the <b>parked cars</b>. Walk the road car to car, following the <b>hazard lights</b>, to the <b>service tunnel</b> in the east wall. Away from a car, the <b>Beings From Above</b> come down. <b>E</b> interacts.',
     diffNum: '?', diff: ['Unsafe.', 'Unsecure.', 'Unknown Entity Count.']
   },
+  level9: {
+    h1: 'LEVEL&nbsp;9',
+    sub: '“ T H E &nbsp; S U B U R B S ”',
+    quote: 'An infinite suburb at midnight. Identical streets of small furnished houses, lawns nobody mows, and wet black asphalt that has never been painted. The darkness here is the darkness of Level 6 — but the neighbourhood is quiet, and the houses are warm, and the mist only comes for what stands in the road.',
+    obj: 'Follow the <b>lit lamps</b> down the avenue to the <b>arrow sign</b> that points off the street. The <b>houses are open</b>. The <b>mist</b> gathers where the light fails — stand in it long enough and <b>The Mangled</b> comes apart out of it. <b>E</b> interacts.',
+    diffNum: 5, diff: ['Unsafe.', 'Unsecure.', 'Moderate Entity Count.']
+  },
   level154: {
     h1: 'LEVEL&nbsp;154',
     sub: '“ T H E &nbsp; L A S E R &nbsp; G A M E ”',
@@ -709,7 +730,7 @@ function setTitleCard(name) {
   document.querySelector('.diffNum').textContent = c.diffNum
   for (const k of Object.keys(PICKERS)) $(k).classList.toggle('active', PICKERS[k] === name)
 }
-const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl69: 'level69', pickLvl154: 'level154' }
+const PICKERS = { pickLvl0: 'level0', pickLvl1: 'level1', pickLvl2: 'level2', pickLvl3: 'level3', pickLvl4: 'level4', pickLvl5: 'level5', pickLvl9: 'level9', pickLvl69: 'level69', pickLvl154: 'level154' }
 for (const [id, name] of Object.entries(PICKERS)) {
   $(id).addEventListener('click', () => { pickedLevel = name; if (game.state === 'title') activateLevel(name); setTitleCard(name) })
 }
@@ -940,6 +961,10 @@ const SOON_COPY = {
   level69: {
     kicker: 'THE TUNNEL SWALLOWS THE HEADLIGHTS. SEVENTEEN HOURS OF IT. THE ROOF LIGHTS COME ON ONE AT A TIME.',
     sub: 'Level 11 — at the end of the service tunnel, where the fog finally gives out — is under construction'
+  },
+  level9: {
+    kicker: 'THE ARROW POINTS OFF THE STREET. A HUNDRED MILES OF SUBURB, AND THE LAMPS GO OUT ONE BY ONE.',
+    sub: 'Level 11 — down the avenue, past the sign that says OAK ST, 100 MILES — is under construction'
   }
 }
 function showComingSoon() {
@@ -1256,6 +1281,12 @@ function updateLevel4(dt, prox) {
 // ============================ Level 5 rules (Terror Hotel) ============================
 const LEVEL5_EVENTS = {
   back() { startNoclip('level4', { x: -1, z: 0 }) }, // the stairway up, back to the office
+  // the dark oak door nobody hung: cold air under it, a suburb behind it
+  oakDoor() {
+    toast('Cold air. Grass. A streetlamp humming two houses down. The door was not on any of the hotel\'s plans — but it opens, and it is not the hotel on the other side.', 4800)
+    audio.doorOpen(true)
+    setTimeout(() => startNoclip('level9', { x: 0, z: 1 }), 620)
+  },
   steam(ev) { audio.steam(Math.max(0, 1 - ev.dist / 16) ** 1.6, panTo(ev.x, ev.z), ev.dur) },
   roomEnter(ev) {
     if (ev.room === 'beverly') {
@@ -1355,6 +1386,61 @@ function updateLevel69(dt, prox) {
   if (prox > 0.3) setObjective('The service tunnel. Its roof lights are coming on one at a time, for you. This is the way off the road — Level 11. Keep walking.')
   else if (st && st.exposed) setObjective('Get back to a car. Any car. The Beings From Above come down where the fog is.')
   else setObjective(`Follow the hazard lights. Car ${Math.max(1, (st ? st.cpCar : 0) + 1)} of ${world.cars.length} — the service tunnel is in the east wall at the far end.`)
+}
+
+// ============================ Level 9 rules (The Suburbs) ============================
+const L9_WHISPERS = [
+  'Somewhere three streets over, a screen door bangs shut.',
+  'A television is playing to an empty room. There is no power on this street.',
+  'Lawn sprinklers, all of them, all at once. Nobody waters anything here.',
+  'A dog barks twice and then thinks better of it.',
+  'Every porch light on this block is the same porch light.'
+]
+const LEVEL9_EVENTS = {
+  sign(ev) {
+    audio.click()
+    const label = ev.label || 'LEVEL 11'
+    game.told.add('l9sign')
+    toast(`An arrow on a plank, nailed high on a pole: <b>${label}</b> — 100 MILES. It points at a street that is not there.`, 5200)
+    setObjective(`Follow the arrow. <b>${label}</b> is a hundred miles of suburb the other way.`)
+  },
+  lockedDoor() {
+    audio.doorRattle()
+    hurtSanity(2.5)
+    toast('Locked — and the lock is on the inside. Somebody is home. They are just not answering.', 3800)
+  },
+  exit() { audio.click() },
+  house(ev) {
+    if (ev.i === 1) {
+      game.told.add('l9house')
+      toast('The door was never locked. Carpet, a sofa, a television that has never had power, a clock stopped at 12:00. It smells like the last people left in a hurry. Nothing in the mist can cross a threshold.', 6000)
+    } else if (once('l9house' + ev.i, 'Another house, furnished by the same hand as the last one, and the one before that.', 3600)) {
+      audio.doorOpen(false)
+    }
+  },
+  mangled() {
+    // the point of the mist: it does not kill you, it puts you back on your porch
+    audio.sting(); audio.whisper()
+    game.glitchSpike = Math.max(game.glitchSpike, 1.15)
+    hurtSanity(11)
+    controller.pos.copy(spawnPos)
+    controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
+    toast('It comes apart out of the mist — too many joints, all of them bending the same way — and then you are standing on your own porch with the lamp on, heart slamming, the street exactly as you left it.', 6400)
+    setObjective('Stay out of the mist. Follow the lit lamps to the arrow sign.')
+  }
+}
+function updateLevel9(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL9_EVENTS[ev.type]) LEVEL9_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  hurtSanity(fx.sanity * dt)
+  if (fx.slow < 1) stats.staminaDelay = Math.max(stats.staminaDelay, 0.3)
+  if (world.mothNear && once('l9moth', 'Deathmoths — a slow grey snow around a lamp that still has power. They come for the light. Do not let them mistake you for it.')) audio.whisper()
+  const st = world.near
+  if (prox > 0.45) setObjective('The arrow sign at the end of the avenue. Level 11 is a hundred miles that way — keep walking.')
+  else if (st.inFog > 0.5) setObjective('The mist is in your lungs. GET OUT — a porch, a lawn, any lit door.')
+  else if (st.inFog > 0.15) setObjective('Mist. It gathers where the lamps are out. Do not stand in it.')
+  else setObjective('Follow the lit lamps to the arrow sign. The houses are open; the street is not safe.')
+  if (Math.random() < dt * 0.05) toast(L9_WHISPERS[(Math.random() * L9_WHISPERS.length) | 0], 3600)
 }
 
 // ============================ Level 154 rules (The Laser Game) ============================
@@ -1548,6 +1634,7 @@ function animate() {
       else if (levelName === 'level3') toast('BASE GAMMA. Warm light, a kettle, a working television — showing static. Nothing follows you in here. Mind the finger prick on your way out.', 5200)
       else if (levelName === 'level4') toast('BASE OMEGA — M.E.G. headquarters. Bunks, lanterns, guards at the elevator. Stock up here: the Almond Water only gets rarer from here down.', 5400)
       else if (levelName === 'level69') toast('A CAR. The fog pulls back a few metres and stays there, sulking. Inside this bubble nothing comes down out of the dark. Do not wander far.', 5600)
+      else if (levelName === 'level9') toast('A HOUSE. Four walls, a sofa, a dead television, and no lamp you have to thank for it. Nothing in the mist can reach you past a threshold.', 5200)
       else {
         setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
         audio.whisper()
@@ -1614,6 +1701,7 @@ function animate() {
     else if (levelName === 'level3') updateLevel3(dt, prox)
     else if (levelName === 'level4') updateLevel4(dt, prox)
     else if (levelName === 'level5') updateLevel5(dt, prox)
+    else if (levelName === 'level9') updateLevel9(dt, prox)
     else if (levelName === 'level69') updateLevel69(dt, prox)
     else if (levelName === 'level154') updateLevel154(dt, prox)
     else {

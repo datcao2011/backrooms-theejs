@@ -584,6 +584,72 @@ ROOM 5 — ARRIVED TOMORROW — DEPARTED: —
 
 The next line is blank and waiting. The pen is still warm.`
   },
+  'l9-arrival': {
+    title: '— taped inside a kitchen cabinet, above a stack of clean plates —',
+    body: `If you got in through the dark door, welcome. You are in Level 9. Somebody upstairs in the M.E.G. insists on calling it "The Suburbs," as if that makes it a rest stop.
+
+It is midnight here. It stays midnight. The lamps on the street are mostly dead and the houses have no power at all, so your light is the only light you get to trust.
+
+Two things and then I will leave you alone:
+
+The houses are safe. The front doors are never locked. Nothing that lives out here will follow you across a threshold. Sleep on a sofa if you have to.
+
+And the mist is not weather. Where the lamps have gone out it collects in the road, and if you stand in it, it collects in you. When it gets thick enough, The Mangled comes apart out of it. You will not see it coming and you will not outrun it. You will just be somewhere else, on a porch, shaking.
+
+— W.`, 
+  },
+  'l9-pantry': {
+    title: '— on a pantry shelf, under a tin of peaches —',
+    body: `Whoever furnished this house did it from a catalogue and then left. The pans are new. The plates are clean. There is no dust anywhere, and there is no power, and the fridge is cold anyway.
+
+Eat what you find. It is real food. It does not go bad here, which is either a mercy or the reason nobody has to come back for it.
+
+I have been through eleven houses on this street. Every one of them had a sofa, a bed, and a television. Not one television has ever worked. The screens are all warm.
+
+Do not look for the two houses that grew into each other. You will find them. You will not like what the doorways do.
+
+— W.`, 
+  },
+  'l9-window': {
+    title: '— on a windowsill, weighted down with a dead battery —',
+    body: `You can hear the street from inside. That is the part that gets people.
+
+Water running in a gutter that has not rained. A screen door. Somebody's radio three lawns over, playing a song you almost know. None of it is real and all of it is close, and the moment you go out to check, the mist has moved.
+
+Keep the curtains shut. Keep your lamp low. If the noise stops, that is worse — it means something out there has decided to listen instead.
+
+The arrow signs are real, though. Somebody nailed them up by hand, plank by plank. Follow them and you will come out of this. It is a long walk.
+
+— W.`, 
+  },
+  'l9-school': {
+    title: '— pinned to a corkboard by a bus schedule —',
+    body: `There is a school two streets over. I do not recommend it.
+
+It is the only building on this level with its lights on, all of them, every window, and the playground is full of tubes — the plastic kind you crawl through. They breathe. If you go in one you will come out somewhere with a number, not a name.
+
+The streets are the safe part, strangely. Wet asphalt with no paint on it, leaves in the gutter, stone sidewalks with an edge you can follow in the dark. Walk the sidewalk. Do not cut across the fields at the end of the walkway — the grass out there is not on this level at all.
+
+If you see a street sign that reads OAK ST with an arrow under it, you are close to the edge of this place. Follow it.
+
+— W.`, 
+  },
+  'l9-streets': {
+    title: '— in a plastic sleeve nailed to a mailbox post —',
+    body: `M.E.G. FIELD NOTE — SURVEY 9/04 — THE SUBURBS
+
+Access: unmarked dark-wood door, Level 5, Main Hall corridor. Not on any hotel plan. Do not prop it open; it does not stay propped.
+
+Conditions: permanent midnight. No mains power. Street lamps ~1 in 12 lit, remainder intermittent or dead. Ambient temperature 6°C and falling, always.
+
+Hazard: localized mist, road level where illumination fails. Standing in it escalates to a Class 63 encounter within ~15 seconds. Two confirmed survivors, both of whom describe "waking up on a porch" rather than any memory of being taken.
+
+Exit: painted arrow signs (LEVEL 11, 100 miles) mounted on utility poles, pointing off the avenue at the far end. Walk. Do not turn down a side street that the sign does not name.
+
+Do not enter the houses with two front doors. We are still counting how many there are.
+
+— M.E.G. Outpost Survey Team`, 
+  },
   'l69-fragment': {
     title: 'OBJECT 69 — THE FRAGMENT OF DESTIVINATIA · hidden compartment, under the seat',
     body: `The compartment is where nobody thinks to look: bottom centre of the car, under the seat, under the carpet, a slot cut to one shape and no other.
