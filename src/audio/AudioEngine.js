@@ -52,7 +52,10 @@ export class AudioEngine {
       level5: { hum: 0.02, drone: 48, rumble: 0.03, whirr: 0.016 },
       // the highway: no mains hum worth the name, mostly wind and a low
       // engine-frequency drone under everything
-      level69: { hum: 0.004, drone: 29, rumble: 0.115, whirr: 0.005 }
+      level69: { hum: 0.004, drone: 29, rumble: 0.115, whirr: 0.005 },
+      // the suburb: no mains gave this street power. Night air, a distant road,
+      // and a drone low enough that you feel it more than hear it
+      level9: { hum: 0.002, drone: 26, rumble: 0.075, whirr: 0.003 }
     }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
     this.humBase = mood.hum
     this.whirrBase = mood.whirr

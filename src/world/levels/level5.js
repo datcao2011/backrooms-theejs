@@ -265,6 +265,33 @@ export function generateLevel5(seed) {
   }
   const isGuestRoomCell = (x, z) => guestRoomAt.has(`${x},${z}`)
 
+  // ---------- the dark oak door (the way to Level 9) ----------
+  // Level 5 has no door to a suburb. This one is here anyway: dark oak, no room
+  // number on it, no keyhole, and cold air under it. It is set into a corridor
+  // wall that is solid on both sides, far from the lobby, so the player finds it
+  // by walking the hall rather than by following a sign.
+  const oakDoor = (() => {
+    const cands = []
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+      if (roomTypeAtCell(x, z) || isGuestRoomCell(x, z) || lobbyCell(x, z)) continue
+      if (dist[idx(x, z)] < 10) continue
+      const open = openSidesOf(x, z)
+      if (open.length < 1 || open.length > 2) continue
+      const walls = []
+      if (vWall[x][z]) walls.push({ axis: 'v', x: x * CELL, z: (z + 0.5) * CELL, nx: 1, nz: 0 })
+      if (vWall[x + 1][z]) walls.push({ axis: 'v', x: (x + 1) * CELL, z: (z + 0.5) * CELL, nx: -1, nz: 0 })
+      if (hWall[x][z]) walls.push({ axis: 'h', x: (x + 0.5) * CELL, z: z * CELL, nx: 0, nz: 1 })
+      if (hWall[x][z + 1]) walls.push({ axis: 'h', x: (x + 0.5) * CELL, z: (z + 1) * CELL, nx: 0, nz: -1 })
+      for (const w of walls) cands.push({ x, z, wall: w })
+    }
+    if (!cands.length) return null
+    // farthest from the arrival lobby, so it is never the first thing you see
+    cands.sort((a, b) => dist[idx(b.x, b.z)] - dist[idx(a.x, a.z)])
+    const best = cands[Math.floor(rng() * Math.min(6, cands.length))]
+    return { cell: { x: best.x, z: best.z }, wall: best.wall }
+  })()
+
+
   // ---------- reception desk wall in the arrival lobby ----------
   // Candidates are the four walls of the spawn cell + the cell east of it; the
   // normal points into the lobby. A candidate that has to be sealed is only
@@ -554,7 +581,7 @@ export function generateLevel5(seed) {
   return {
     W, H, CELL, WALL_H, rng, vWall, hWall, spawn, spawnWorld,
     rooms, roomTypeAtCell, neighborsOpen, cellCenter, wallsOf,
-    guestRooms, guestRoomAt, isGuestRoomCell, reception,
+    guestRooms, guestRoomAt, isGuestRoomCell, reception, oakDoor,
     guestDoors, speakers, nests, paintings, sconces, pendants, ceilingLamps, hallProps,
     elevators, steamVents, furnaces,
     exit, stairUp, dist, nextRoomNum,

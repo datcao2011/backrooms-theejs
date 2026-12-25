@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%2069%20%2B%20154-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%209%20%2B%2069%20%2B%20154-8ea6ff)
 
 ---
 
@@ -255,12 +255,64 @@ down is hot.
 - **The elevator.** A copper-cage elevator stands by the stairway, its
   buttons running 1–382. Floors 1–12 just move you around the same level;
   **13 and up are death**. It is not a way out. Do not press 13.
+- **The dark oak door.** Somewhere out in the Main Hall, set into a stretch
+  of corridor wall that has no room behind it, is a door the hotel did not
+  build: **dark oak, no number, no keyhole**, its casing older than the
+  wallpaper around it, and **cold air coming under it**. Nothing in the
+  hotel refers to it. **[E]** opens it onto **Level 9** — a street at
+  midnight, two blocks of houses, and no hotel anywhere behind you.
 - **The way out:** cross the hotel to the **Boiler Room** and take the
   **deep door on the far (east) wall** — the way down to **Level 6**. Mind
   the heat and the steam on the way. The **stairway** by the elevator
   climbs back up to **Level 4** any time.
 
 Level 5 is reached from **Level 4** (descend the staff stairwell) and is
+also selectable from the title screen for a direct run.
+
+### LEVEL 9 — “The Suburbs” · Survival Difficulty 5
+
+- Unsafe. Unsecure. Moderate Entity Count.
+
+An infinite suburb at midnight. Identical streets of small furnished houses,
+lawns nobody has ever mowed, dead trees, chain-link and picket fences — and
+**wet black asphalt that has never been painted**, going on past the point
+where the fog takes it. There is no power on this street and no moon over it:
+the darkness is Level 6's darkness, but the neighbourhood is quiet, and the
+houses are warm, and the only thing that hunts here is the weather.
+
+- **The street.** Your light and the street lamps, and that is the whole
+  lighting budget of this level. **Most of the lamps are dead**; a handful
+  still have power and hum two houses down, some stutter and flicker, and a
+  single porch light on the block is on for nobody. Wet asphalt, puddles that
+  hold the light, **dead leaves in the gutters**, stone sidewalks with an edge
+  you can follow in the dark.
+- **The houses.** **The front doors are not locked.** Five of them you can
+  walk into — carpet, a sofa, a bed, a fridge that is cold with no power
+  behind it, a television that has never had a picture, a clock stopped at
+  twelve. Everything is new and nobody has ever lived in it. Some doors are
+  locked, and knocking only gets you the sound of somebody deciding not to
+  answer. Out past the end of the block, if you walk far enough, **two houses
+  are clipped inside each other** — physically impossible and exactly as
+  described by the only survivor who came back with a map.
+- **The mist.** It gathers **where the lamps have gone out**, in patches on
+  the road, and it drifts. It is not weather: it is **how The Mangled gets
+  in**. Stand in a patch and it fills your lungs — sanity draining faster the
+  longer you stay — and at the point where you would have turned back, **the
+  mist parts and something with too many joints is standing where you were
+  looking**. You do not die. You come to on your own porch with the lamp on
+  and your heart slamming, and the street is exactly as you left it.
+- **Thresholds.** Nothing out there crosses a doorway. A porch, a lawn, a
+  room with four walls — inside a house you are safe, and the mist cannot
+  follow. Use them. **Deathmoths** drift around the lamps that still work,
+  grey and slow, and they come for the light.
+- **The way out:** watch the **arrow signs** nailed to the utility poles.
+  They count down as you walk the avenue — 180, 140, 100 — and the last one,
+  past the end of the block, reads **LEVEL 11** and points off the street.
+  Take it: **Level 11** is a hundred miles of suburb the other way.
+  **Coming soon.** *(The wiki's walkways out into the grass fields — to
+  Level 9.1 and, off the path, Level 10 — are not built yet.)*
+
+Level 9 is reached from **Level 5** (the dark oak door in the Main Hall) and is
 also selectable from the title screen for a direct run.
 
 ### LEVEL 69 — “The Road Trip of Affliction” · Survival Difficulty Unknown
@@ -470,6 +522,8 @@ src/
       buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
       level5.js               Level 5 gen: hotel corridor maze + Beverly Room + Boiler Room, guest doors, speakers, moth nests
       buildLevel5.js          Level 5 meshes: mahogany halls, ballroom chandelier + Mahjong, boiler machinery, steam, deathmoths, jazz
+      level9.js               Level 9 gen: block grid + avenue, 53 houses (gable/hip/flat), lamp ring, mist patches, arrow signs
+      buildLevel9.js          Level 9 meshes: suburbs at midnight, lit/dead lamps, enterable interiors, drifting mist + The Mangled
       level69.js              Level 69 gen: the highway, nine abandoned cars, lamp standards, the service tunnel
       buildLevel69.js         Level 69 meshes: road/walls/cars in the fog, hazard lights, the Beings From Above, tunnel
       level154.js             Level 154 gen: black corridor maze + five symbol-doored laser rooms
