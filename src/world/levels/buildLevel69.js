@@ -62,7 +62,7 @@ export function buildLevel69(level, tex) {
   bin('rubber', stdVC({ roughness: 0.95, metalness: 0.02 }))
   bin('paper', stdVC({ map: tex.paper, roughness: 0.92, metalness: 0 }), { cast: false })
   bin('emit', basic({ vertexColors: true, toneMapped: false }), { cast: false, receive: false })
-  bin('glow', basic({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }), { cast: false, receive: false })
+  bin('glow', basic({ map: tex.glowSpot, vertexColors: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }), { cast: false, receive: false })
   bin('beam', basic({ vertexColors: true, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), { cast: false, receive: false })
   bin('dark', basic({ color: 0x020203, fog: false }), { cast: false, receive: false })
   let FRAME = null // world transform applied to everything pushed (car / wreck local space)
@@ -83,6 +83,23 @@ export function buildLevel69(level, tex) {
     return geo
   }
   const tint = (geo, hex) => { _col.set(hex); return tintRGB(geo, _col.r, _col.g, _col.b) }
+  // vertex colours fading along local Y (0 at the base, 1 at the apex) — light
+  // cones and shafts die out with distance instead of ending on a hard edge
+  function tintGradY(geo, cApex, cBase) {
+    const p = geo.attributes.position
+    const a = new Float32Array(p.count * 3)
+    const h = geo.parameters.height || 1
+    _col.set(cApex); const ar = _col.r, ag = _col.g, ab = _col.b
+    _col.set(cBase); const br = _col.r, bg = _col.g, bb = _col.b
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.min(1, Math.max(0, (p.getY(i) + h / 2) / h))
+      a[i * 3] = br + (ar - br) * t
+      a[i * 3 + 1] = bg + (ag - bg) * t
+      a[i * 3 + 2] = bb + (ab - bb) * t
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    return geo
+  }
   // Box with UVs measured in world metres, per face, so a 340 m wall and a
   // 0.4 m bumper both get a `uvPer`-metre texture tile instead of a smear.
   function bgeo(w, h, d, uvPer = 2.4) {
@@ -307,11 +324,18 @@ export function buildLevel69(level, tex) {
     sl.target.position.copy(_v)
     group.add(sl, sl.target)
     fixtures.push({ x: sl.position.x, z: sl.position.z, state: 'on', value: 1 })
-    // the visible cone in the fog, and a blown-out glow at the lens
-    const cone = new THREE.ConeGeometry(2.1, 16, 10, 1, true)
+    // the visible cone in the fog: bright at the lens, gone by the far end
+    const cone = new THREE.ConeGeometry(1.7, 15, 10, 1, true)
+    tintGradY(cone, 0xffffff, 0x030305)
     cone.rotateX(-Math.PI / 2)
-    push('beam', tintRGB(cone, 0.9, 0.95, 1.0), 0, S.bodyY + 0.1, S.L / 2 + 8.2)
-    for (const s of [-1, 1]) push('glow', tintRGB(new THREE.PlaneGeometry(2.6, 2.6), 0.55, 0.6, 0.66), s * (S.W / 2 - 0.36), S.bodyY + 0.06, S.L / 2 + 0.1)
+    push('beam', cone, 0, S.bodyY + 0.1, S.L / 2 + 7.6)
+    // and a soft halo on each lens (two crossed quads, so it reads from any side)
+    for (const s of [-1, 1]) {
+      const gx = s * (S.W / 2 - 0.36), gy = S.bodyY + 0.06, gz = S.L / 2 + 0.1
+      for (const ry of [0, Math.PI / 2]) {
+        push('glow', tintRGB(new THREE.PlaneGeometry(1.15, 1.15), 0.5, 0.54, 0.58), gx, gy, gz, ry)
+      }
+    }
     FRAME = null
   }
 
@@ -352,8 +376,9 @@ export function buildLevel69(level, tex) {
 
   // ============================ roadside litter ============================
   for (const c of cones) {
-    cyl('body', 0xb1501c, 0.02, 0.17, 0.66, c.x, 0.33, c.z, 'y', 8)
-    cyl('paint', 0xd6d0bd, 0.09, 0.12, 0.12, c.x, 0.34, c.z, 'y', 8)
+    // narrow end up — cyl() takes (bottom radius, top radius)
+    cyl('body', 0xb1501c, 0.17, 0.022, 0.66, c.x, 0.33, c.z, 'y', 8)
+    cyl('paint', 0xd6d0bd, 0.112, 0.078, 0.13, c.x, 0.34, c.z, 'y', 8)
     push('body', tint(new THREE.BoxGeometry(0.36, 0.04, 0.36), 0x8e4016), c.x, 0.02, c.z, c.rot)
   }
   for (const b of barrels) {
