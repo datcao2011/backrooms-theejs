@@ -272,6 +272,94 @@ button{font-family:inherit;cursor:pointer;}
   .seedHint{display:none;}
 }
 
+/* ============================================================
+   MOBILE LEVEL PICKER — full-screen sheet
+   On touch devices START covers the viewport instead of sitting in a
+   corner: the level list is the point of the screen, so it gets all the
+   height the search/filter/dossier do not need, and the type around it is
+   a size down (kicker, chip labels, row name/summary, objective, seed) so
+   more levels read at once. Every control keeps a >= 44 px hit area and the
+   search input stays 16 px, or iOS Safari zooms the page on focus.
+   ============================================================ */
+body.touch #startPanel{
+  position:fixed; inset:0; z-index:4; width:auto; max-width:none; max-height:none;
+  display:flex; flex-direction:column; gap:7px;
+  padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px)
+          calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 12px);
+  border:0; background:rgba(8,8,5,.93); box-shadow:none; overscroll-behavior:contain;
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  animation:sheetIn .2s ease both;}   /* fade, not the desktop slide-in */
+@keyframes sheetIn{from{opacity:0}to{opacity:1}}
+/* the sheet covers the branding anyway — fade it so it cannot ghost through */
+body.touch #titleScreen.panel-open .brand{animation:none;opacity:0;transform:none;}
+body.touch #startPanel .panelHead{flex:0 0 auto;justify-content:space-between;padding-bottom:5px;}
+body.touch #startPanel .panelKicker{display:block;font-size:9px;letter-spacing:.16em;}
+body.touch #startPanel .panelClose{width:44px;height:44px;min-width:44px;font-size:14px;}
+
+body.touch #startPanel .classChips{gap:5px;}
+body.touch #startPanel .classChip{min-width:42px;min-height:44px;font-size:12px;padding:0 9px;}
+
+body.touch #startPanel .lvlList{gap:4px;}
+body.touch #startPanel .lvlRow{min-height:44px;padding:4px 8px;gap:1px;}
+body.touch #startPanel .lvlRowName{font-size:12.5px;}
+body.touch #startPanel .lvlRowSum{display:block;font-size:10px;line-height:1.3;}
+body.touch #startPanel .lvlNum{font-size:9px;}
+body.touch #startPanel .classBadge{font-size:9px;padding:1px 5px;}
+body.touch #startPanel .lvlClassSource{font-size:9px;padding-top:6px;letter-spacing:.06em;}
+body.touch #startPanel .lvlEmpty{font-size:10.5px;}
+
+body.touch #startPanel .pickDossier{flex:0 0 auto;min-height:0;gap:4px;padding-top:7px;}
+body.touch #startPanel .lvlTitle{font-size:19px;}
+body.touch #startPanel .titleSub,body.touch #startPanel .quote,
+body.touch #startPanel .seedHint{display:none;}
+body.touch #startPanel .objectiveLine{font-size:10.5px;line-height:1.5;max-height:3.2em;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--ui-line) transparent;
+  -webkit-mask-image:linear-gradient(180deg,#000 80%,rgba(0,0,0,.2) 100%);
+  mask-image:linear-gradient(180deg,#000 80%,rgba(0,0,0,.2) 100%);}
+body.touch #startPanel .dossierMeta{display:flex;font-size:9px;}
+body.touch #startPanel .titleMeta{font-size:9.5px;gap:8px;}
+body.touch #startPanel .titleMeta .miniBtn{min-height:44px;padding:7px 10px;font-size:11px;}
+body.touch #startPanel .enterBtn{min-height:44px;font-size:13px;letter-spacing:.24em;padding:10px 14px;}
+
+/* tall portrait phones can afford the flavour text under the list */
+@media (orientation:portrait) and (min-height:640px){
+  body.touch #startPanel .quote{display:block;font-size:11px;max-height:4.2em;}
+}
+
+/* Landscape: two columns — the list on the left, the selected level's
+   dossier + seed bar + ENTER on the right. Stacking them would leave the
+   list with almost no height on a 320–390 px-tall phone. */
+@media (orientation:landscape){
+  body.touch #startPanel{
+    display:grid; column-gap:12px; row-gap:6px;
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr);
+    /* chips ride along the top edge next to the close button: on a 390 px
+       tall phone the row they save is a whole extra level */
+    grid-template-areas:"chips head" "search dossier" "list dossier";}
+  body.touch #startPanel .panelHead{grid-area:head;}
+  body.touch #startPanel .pickSearch{grid-area:search;}
+  body.touch #startPanel .classChips{grid-area:chips;min-width:0;align-self:center;flex-wrap:wrap;}
+  body.touch #startPanel .lvlList{grid-area:list;min-height:0;}
+  body.touch #startPanel .pickDossier{grid-area:dossier;min-height:0;overflow:hidden;
+    display:flex;flex-direction:column;gap:5px;
+    border-top:0;border-left:1px solid var(--ui-line);padding:0 0 0 12px;}
+  /* right column: flavour fills the spare height, the goal stays a fixed
+     block, so ENTER never moves off the bottom of the sheet */
+  body.touch #startPanel .quote{display:block;flex:1 1 auto;min-height:0;max-height:none;
+    overflow-y:auto;overscroll-behavior:contain;font-size:10.5px;line-height:1.5;}
+  body.touch #startPanel .objectiveLine{flex:0 0 auto;min-height:0;max-height:3.2em;}
+  body.touch #startPanel .enterBtn{width:100%;min-width:0;margin-top:auto;}
+}
+/* short phones cannot show the whole flavour paragraph: fade its last line
+   so it reads as scrollable instead of chopped off */
+@media (orientation:landscape) and (max-height:430px){
+  body.touch #startPanel .quote{
+    -webkit-mask-image:linear-gradient(180deg,#000 76%,rgba(0,0,0,.12) 100%);
+    mask-image:linear-gradient(180deg,#000 76%,rgba(0,0,0,.12) 100%);}
+}
+
 /* ---- shared modal (SETTINGS / ABOUT / CHANGE LOG) ---- */
 .modal{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;
   padding:calc(env(safe-area-inset-top) + 3vmin) calc(env(safe-area-inset-right) + 3vmin)
