@@ -15,6 +15,9 @@ button{touch-action:manipulation;}
 #game{position:fixed;inset:0;}
 #game canvas{display:block;width:100%;height:100%;touch-action:none;}
 .hidden{display:none!important;}
+/* the picker hides filtered rows with the `hidden` attribute — author styles
+   would otherwise beat the UA `[hidden]{display:none}` rule */
+[hidden]{display:none!important;}
 
 #cssGrain{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:.05;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");}
@@ -59,7 +62,8 @@ button{font-family:inherit;cursor:pointer;}
 
 /* ---- top-left branding ---- */
 .brand{position:absolute;top:calc(env(safe-area-inset-top) + 3.4vmin);left:calc(env(safe-area-inset-left) + 4vmin);
-  z-index:2;max-width:60vw;animation:menuIn .7s cubic-bezier(.2,.7,.2,1) both;}
+  z-index:2;max-width:60vw;animation:menuIn .7s cubic-bezier(.2,.7,.2,1) both;
+  transition:opacity .25s ease,transform .25s ease;}
 .brandTitle{margin:0;font-family:var(--ui-mono);font-weight:700;color:var(--ui-ink);
   font-size:clamp(20px,3.4vmin,34px);letter-spacing:.04em;line-height:1.05;
   text-shadow:0 0 18px rgba(232,228,201,.10);}
@@ -96,50 +100,177 @@ button{font-family:inherit;cursor:pointer;}
 .mainNav{transition:opacity .25s ease,transform .25s ease;}
 .mainNav.dim{opacity:0;pointer-events:none;transform:translateY(10px);}
 
-/* ---- START panel (level dossier + seed) ---- */
+/* ---- START panel: level picker (search + class filter + list + dossier) ----
+   Fixed-height column: search + class chips on top, the level list scrolls on
+   its own (flex:1), and the selected level's dossier, the seed bar and ENTER
+   stay pinned at the bottom. Everything is sized so the whole panel fits an
+   iPhone in landscape (short, safe-area padded) without scrolling the panel
+   itself — only the list inside it scrolls. */
 .sidePanel{position:absolute;left:calc(env(safe-area-inset-left) + 4vmin);bottom:calc(env(safe-area-inset-bottom) + 5vmin);
-  z-index:3;width:min(46vw,430px);max-height:78vh;max-height:78dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
-  box-sizing:border-box;padding:18px 20px 20px;background:var(--ui-panel);
+  z-index:3;width:min(46vw,430px);
+  max-height:min(84dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8vmin));
+  display:flex;flex-direction:column;gap:8px;overflow:hidden;
+  box-sizing:border-box;padding:16px 18px 18px;background:var(--ui-panel);
   border:1px solid var(--ui-line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   box-shadow:0 18px 60px rgba(0,0,0,.55);
   animation:panelIn .34s cubic-bezier(.2,.7,.2,1) both;}
 .sidePanel.hidden{display:none;}
 @keyframes panelIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
-.panelHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;
-  border-bottom:1px solid var(--ui-line);padding-bottom:10px;}
+.panelHead{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  border-bottom:1px solid var(--ui-line);padding-bottom:8px;}
 .panelKicker{font-family:var(--ui-mono);font-size:10px;letter-spacing:.22em;color:var(--ui-muted);}
-.panelClose{background:transparent;border:1px solid var(--ui-line);color:var(--ui-muted);
-  width:28px;height:28px;line-height:1;font-size:12px;cursor:pointer;transition:all .2s;}
+.panelClose{flex:0 0 auto;background:transparent;border:1px solid var(--ui-line);color:var(--ui-muted);
+  width:44px;height:44px;min-width:44px;line-height:1;font-size:14px;cursor:pointer;transition:all .2s;}
 .panelClose:hover{color:var(--ui-ink);border-color:var(--ui-accent);}
-.diffCard{display:inline-block;border:1px solid var(--ui-line);background:rgba(0,0,0,.22);padding:8px 16px 10px;margin-bottom:12px;}
-.diffHead{font-family:var(--ui-mono);font-size:9.5px;letter-spacing:.28em;color:var(--ui-muted);}
-.diffNum{font-family:var(--ui-mono);font-size:30px;font-weight:700;color:var(--ui-ink);line-height:1.1;}
-.diffCard ul{list-style:none;margin:3px 0 0;padding:0;font-family:var(--ui-mono);font-size:11px;letter-spacing:.06em;color:var(--ui-muted);}
-.lvlTitle{margin:2px 0 2px;font-family:var(--ui-mono);font-size:clamp(24px,4.2vmin,40px);font-weight:700;
-  letter-spacing:.1em;color:var(--ui-ink);line-height:1;}
-.titleSub{font-family:var(--ui-mono);letter-spacing:.3em;color:var(--ui-accent);font-size:clamp(10px,1.6vmin,13px);margin:2px 0 12px;}
-.quote{font-family:var(--ui-mono);font-style:italic;font-size:12.5px;line-height:1.65;color:rgba(232,228,201,.82);margin:0 0 10px;}
-.objectiveLine{font-family:var(--ui-mono);font-size:12px;color:var(--ui-ink);margin:0 0 14px;line-height:1.6;}
+
+/* search row — the input is 16px so iOS Safari never zooms on focus */
+.pickSearch{position:relative;flex:0 0 auto;display:flex;align-items:center;}
+.pickSearchInput{width:100%;min-width:0;height:44px;box-sizing:border-box;
+  background:rgba(0,0,0,.4);border:1px solid var(--ui-line);color:var(--ui-ink);
+  font-family:var(--ui-mono);font-size:16px;letter-spacing:.04em;
+  padding:0 48px 0 12px;border-radius:2px;appearance:none;-webkit-appearance:none;}
+.pickSearchInput::placeholder{color:var(--ui-faint);font-size:11.5px;letter-spacing:.1em;opacity:1;}
+.pickSearchInput::-webkit-search-decoration,.pickSearchInput::-webkit-search-cancel-button,
+.pickSearchInput::-webkit-search-results-button{-webkit-appearance:none;appearance:none;display:none;}
+.pickSearchInput:focus{outline:none;border-color:var(--ui-accent);
+  box-shadow:0 0 0 1px rgba(216,200,106,.22),0 0 18px rgba(216,200,106,.12);}
+.pickSearchClear{position:absolute;right:0;top:0;width:44px;height:44px;
+  background:transparent;border:0;border-left:1px solid var(--ui-line);color:var(--ui-muted);
+  font-family:var(--ui-mono);font-size:13px;cursor:pointer;}
+.pickSearchClear:hover{color:var(--ui-ink);background:rgba(255,255,255,.05);}
+
+/* class filter chips (survival difficulty) — one row, scrolls sideways */
+.classChips{flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-ms-overflow-style:none;touch-action:pan-x;padding-bottom:1px;}
+.classChips::-webkit-scrollbar{display:none;}
+.classChip{flex:0 0 auto;min-width:44px;min-height:44px;padding:0 12px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-family:var(--ui-mono);font-size:13px;letter-spacing:.1em;cursor:pointer;
+  background:rgba(0,0,0,.32);color:var(--class-color,var(--ui-muted));
+  border:1px solid var(--ui-line);border-bottom:2px solid var(--class-color,var(--ui-line));
+  opacity:.68;transition:opacity .18s,background .18s,border-color .18s;}
+.classChip[data-cls="all"]{color:var(--ui-ink);border-bottom-color:var(--ui-accent);
+  position:sticky;left:0;z-index:1;background:#100e07;   /* stays reachable while the chips scroll */
+  box-shadow:8px 0 10px -6px rgba(0,0,0,.8);}
+.classChip:hover,.classChip:focus-visible{opacity:1;border-color:var(--class-color,var(--ui-accent));}
+.classChip[aria-pressed="true"]{opacity:1;background:rgba(232,228,201,.10);border-color:var(--class-color,var(--ui-accent));}
+
+/* the scrolling level list */
+.lvlList{flex:1 1 auto;min-height:44px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px;padding-right:2px;}
+.lvlRow{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;width:100%;min-height:44px;
+  padding:6px 9px;text-align:left;cursor:pointer;box-sizing:border-box;
+  background:rgba(0,0,0,.3);border:1px solid var(--ui-line);
+  border-left:2px solid var(--class-color,var(--ui-line));
+  color:var(--ui-ink);font-family:var(--ui-mono);transition:background .18s,border-color .18s,transform .18s;}
+.lvlRow:hover,.lvlRow:focus-visible{background:rgba(232,228,201,.07);border-color:var(--ui-accent);
+  border-left-color:var(--class-color,var(--ui-accent));outline:none;}
+.lvlRow:active{transform:scale(.995);}
+.lvlRow[aria-pressed="true"]{background:rgba(216,200,106,.14);border-color:var(--ui-accent);
+  box-shadow:inset 0 0 0 1px rgba(216,200,106,.18);}
+.lvlRowTop{display:flex;align-items:center;gap:8px;min-width:0;}
+.lvlNum{flex:0 0 auto;font-size:10px;letter-spacing:.14em;color:var(--ui-muted);}
+.lvlRowName{flex:1 1 auto;min-width:0;font-size:13px;letter-spacing:.03em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lvlRowSum{font-size:10.5px;line-height:1.35;color:var(--ui-muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lvlClassSource{flex:0 0 auto;padding:8px 2px 2px;font-family:var(--ui-mono);font-size:9.5px;
+  letter-spacing:.1em;line-height:1.5;color:var(--ui-faint);}
+.lvlClassSource a{color:var(--ui-muted);text-decoration:none;border-bottom:1px dotted var(--ui-line);}
+.lvlClassSource a:hover{color:var(--ui-accent);border-bottom-color:var(--ui-accent);}
+
+/* class badge — colour + word, used by the rows and the dossier */
+.classBadge{flex:0 0 auto;padding:2px 6px;font-family:var(--ui-mono);font-size:9.5px;
+  letter-spacing:.12em;line-height:1.5;white-space:nowrap;
+  color:var(--class-color,var(--ui-muted));border:1px solid var(--class-color,var(--ui-line));
+  background:rgba(0,0,0,.4);}
+
+/* no results */
+.lvlEmpty{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px;
+  font-family:var(--ui-mono);font-size:11px;line-height:1.5;color:var(--ui-muted);}
+.lvlEmpty p{margin:0;}
+.lvlEmpty b{color:var(--ui-ink);font-weight:600;}
+#lvlResetFilters{align-self:flex-start;min-height:44px;padding:10px 14px;letter-spacing:.14em;}
+
+/* dossier of the selected level — pinned above the seed bar */
+.pickDossier{flex:0 0 auto;display:flex;flex-direction:column;gap:5px;
+  border-top:1px solid var(--ui-line);padding-top:9px;}
+.dossierTop{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.lvlTitle{margin:0;font-family:var(--ui-mono);font-size:clamp(17px,3vmin,24px);font-weight:700;
+  letter-spacing:.1em;color:var(--ui-ink);line-height:1.1;}
+.titleSub{font-family:var(--ui-mono);letter-spacing:.3em;color:var(--ui-accent);
+  font-size:clamp(9px,1.5vmin,11.5px);}
+.quote{font-family:var(--ui-mono);font-style:italic;font-size:11.5px;line-height:1.55;
+  color:rgba(232,228,201,.78);margin:2px 0 0;max-height:5.6em;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--ui-line) transparent;
+  -webkit-mask-image:linear-gradient(180deg,#000 78%,rgba(0,0,0,.15) 100%);
+  mask-image:linear-gradient(180deg,#000 78%,rgba(0,0,0,.15) 100%);}
+.quote::-webkit-scrollbar{width:4px;}
+.quote::-webkit-scrollbar-thumb{background:var(--ui-line);}
+.objectiveLine{font-family:var(--ui-mono);font-size:11.5px;color:var(--ui-ink);margin:2px 0 0;line-height:1.55;}
 .objectiveLine b{color:var(--ui-accent);font-weight:600;}
-.levelPick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
-.lvlBtn{background:rgba(0,0,0,.28);color:var(--ui-muted);border:1px solid var(--ui-line);
-  font-family:var(--ui-mono);padding:7px 12px;font-size:11px;letter-spacing:.1em;cursor:pointer;
-  transition:all .2s;}
-.lvlBtn:hover{border-color:var(--ui-accent);color:var(--ui-ink);}
-.lvlBtn.active{background:rgba(216,200,106,.14);color:var(--ui-ink);border-color:var(--ui-accent);
-  box-shadow:inset 0 0 0 1px rgba(216,200,106,.25);}
-.titleMeta{margin-top:10px;font-family:var(--ui-mono);font-size:11px;color:var(--ui-muted);
-  display:flex;gap:12px;align-items:center;justify-content:space-between;}
-.enterBtn{width:100%;margin-top:14px;background:rgba(232,228,201,.06);color:var(--ui-ink);
+.dossierMeta{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-family:var(--ui-mono);font-size:9.5px;letter-spacing:.08em;color:var(--ui-faint);}
+.diffLine{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;}
+.lvlWikiLink{flex:0 0 auto;color:var(--ui-muted);text-decoration:none;
+  border-bottom:1px dotted var(--ui-line);letter-spacing:.12em;padding:2px 0;}
+.lvlWikiLink:hover{color:var(--ui-accent);border-bottom-color:var(--ui-accent);}
+.titleMeta{font-family:var(--ui-mono);font-size:10px;color:var(--ui-muted);
+  display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:nowrap;}
+.seedHint{flex:1 1 auto;min-width:0;font-size:9px;letter-spacing:.1em;color:var(--ui-faint);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.titleMeta .miniBtn{min-height:44px;padding:8px 12px;flex:0 0 auto;}
+.enterBtn{width:100%;min-height:48px;margin-top:2px;background:rgba(232,228,201,.06);color:var(--ui-ink);
   border:1px solid var(--ui-accent);font-family:var(--ui-mono);font-size:14px;font-weight:600;
-  letter-spacing:.28em;padding:13px 20px;cursor:pointer;transition:all .22s;
-  position:relative;overflow:hidden;}
+  letter-spacing:.28em;padding:12px 20px;cursor:pointer;transition:all .22s;
+  position:relative;overflow:hidden;touch-action:manipulation;}
 .enterBtn:hover{background:rgba(216,200,106,.16);box-shadow:0 0 22px rgba(216,200,106,.25);}
 .enterBtn:active{transform:scale(.99);}
 .enterBtn::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
   background:linear-gradient(90deg,transparent,rgba(232,228,201,.18),transparent);
   transform:skewX(-18deg);transition:left .5s ease;}
 .enterBtn:hover::after{left:120%;}
+
+/* Short screens — phones held sideways, small laptops. The panel becomes a
+   grid so the search box and the class chips share one row: that buys a whole
+   row of height for the level list. Flavour text (quote, spooky subtitle, the
+   wiki rating line) is dropped here, the objective is capped and scrolls, and
+   the seed bar + ENTER share the last row — so search, list, objective, seed
+   and ENTER all fit a 320 px-tall landscape viewport with no panel scrolling. */
+@media (max-height:560px){
+  .sidePanel{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:6px;row-gap:5px;
+    padding:8px 10px 9px;}
+  /* the full-height panel would print over the branding — fade it out */
+  #titleScreen.panel-open .brand{animation:none;opacity:0;transform:translateY(-6px);pointer-events:none;}
+  .panelHead{grid-column:1 / -1;justify-content:flex-end;padding-bottom:4px;}
+  .panelKicker{display:none;}
+  .panelClose{width:44px;height:44px;min-width:44px;}
+  .pickSearch{grid-column:1;grid-row:2;}
+  .classChips{grid-column:2;grid-row:2;min-width:0;}
+  .classChip{font-size:12px;padding:0 10px;}
+  .lvlList{grid-column:1 / -1;grid-row:3;min-height:0;}
+  .lvlRow{padding:4px 8px;}
+  .lvlRowSum{display:none;}
+  .pickDossier{grid-column:1 / -1;grid-row:4;display:grid;align-items:center;
+    grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"top top" "obj obj" "seed enter";
+    column-gap:8px;row-gap:5px;padding-top:7px;}
+  .dossierTop{grid-area:top;}
+  .titleSub,.quote,.dossierMeta,.seedHint{display:none;}
+  .lvlTitle{font-size:clamp(16px,3.2vmin,20px);}
+  .objectiveLine{grid-area:obj;max-height:4.2em;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+    scrollbar-width:thin;scrollbar-color:var(--ui-line) transparent;
+    -webkit-mask-image:linear-gradient(180deg,#000 82%,rgba(0,0,0,.2) 100%);
+    mask-image:linear-gradient(180deg,#000 82%,rgba(0,0,0,.2) 100%);}
+  .titleMeta{grid-area:seed;flex-wrap:nowrap;}
+  .enterBtn{grid-area:enter;width:auto;min-width:142px;min-height:44px;margin:0;padding:9px 14px;}
+}
+
+@media (max-width:480px){
+  .seedHint{display:none;}
+}
 
 /* ---- shared modal (SETTINGS / ABOUT / CHANGE LOG) ---- */
 .modal{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;
@@ -341,9 +472,8 @@ body.touch #itemName{bottom:96px;}
   .keybindBtn{width:100%;}
   .changelogItem{grid-template-columns:1fr;gap:4px;}
   .changelogTime{white-space:normal;}
-  .lvlBtn{padding:7px 9px;letter-spacing:.06em;white-space:nowrap;}
   .controlsGrid{grid-template-columns:repeat(2,1fr);}
-  .sidePanel{width:min(80vw,430px);}
+  .sidePanel{width:min(88vw,430px);}
   .barOuter{width:104px;}
   .slot{width:44px;height:44px;}
   .slot svg{width:29px;height:29px;}
@@ -376,9 +506,16 @@ body.touch #itemName{bottom:96px;}
     width:min(34vw,240px);min-width:170px;gap:0;}
   .navBtn{padding:.55em .9em;font-size:clamp(12px,2.6vmin,16px);gap:10px;}
   .navBtn:hover,.navBtn:focus-visible,.navBtn:active{transform:translateX(7px);}
-  .sidePanel{left:calc(env(safe-area-inset-left) + 2.4vmin);bottom:calc(env(safe-area-inset-bottom) + 2.4vmin);
-    width:min(48vw,380px);max-height:88dvh;padding:12px 14px 14px;}
-  .lvlTitle{font-size:clamp(20px,4vmin,30px);}
+  /* the picker fills the usable height between the safe areas instead of
+     growing past the bottom of a 390 px-tall viewport: top+bottom are both
+     anchored, so only the level list inside it scrolls */
+  .sidePanel{left:calc(env(safe-area-inset-left) + 2.4vmin);right:auto;
+    top:calc(env(safe-area-inset-top) + 2.4vmin);bottom:calc(env(safe-area-inset-bottom) + 2.4vmin);
+    width:min(56vw,380px);max-height:none;padding:9px 12px 10px;gap:5px;}
+  .lvlTitle{font-size:clamp(16px,3.4vmin,20px);}
+  .lvlRowName{font-size:12px;}
+  .classChip{min-width:44px;}
+  .enterBtn{letter-spacing:.22em;}
   .quote{font-size:11.5px;line-height:1.5;}
   .modalCard{padding:14px 16px 16px;max-height:92dvh;}
   .settingsGrid{gap:12px;}

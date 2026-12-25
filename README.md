@@ -587,7 +587,7 @@ watermark); the five primary actions — **START**, **SETTINGS**, **WIKIDOT**,
 **CHANGE LOG**, **ABOUT** — stack vertically on the left so the right of the
 screen shows the world. Buttons slide/fade in staggered, shift horizontally on
 hover with a crisp left highlight bar and a fluorescent flicker, and the START
-panel is a clean level dossier + seed bar. **SETTINGS** opens a translucent
+panel is the **level picker** described below. **SETTINGS** opens a translucent
 `backdrop-filter` modal with working **Graphics Quality** (Low/Med/High),
 **Master Volume**, **Resolution Scale** (50–100 %) and **Look Sensitivity**
 controls (persisted to `localStorage`). The **CONTROL** tab provides persistent
@@ -598,6 +598,56 @@ newest-first summary of the Git milestones with dates and times in UTC+7;
 is updated after every completed change with a short description and its date/time
 in UTC+7.
 The layout is responsive down to landscape mobile (`100dvh` + safe-area insets).
+
+#### The level picker (START)
+
+START opens `ENTRY POINT // SELECT LEVEL` — a column that keeps the **search box
+and the survival-class filter on top**, lets the **level list scroll on its own**
+and pins the **dossier, the seed bar and ENTER at the bottom**, so ENTER is
+always one tap away whatever the list is doing.
+
+- **One data source.** Every level is one entry in `src/ui/levelCatalog.js`:
+  `id` (the `LevelManager` registry key), `num`, `name`, `cls` (survival
+  difficulty class), a one-line `summary` for the list row, plus the dossier
+  `quote`/`objective` and the HUD `toast`/`collapse` copy main.js hands to the
+  game. Adding a level means adding one entry there and its generate/build pair
+  in `src/world/LevelManager.js` — the list, the search index, the filter chips
+  and the dossier all follow automatically.
+- **Class badges.** Each row and the dossier show a colour-coded badge:
+  `CLASS 1` green, `CLASS 2` yellow, `CLASS 3` orange, `CLASS 4` deep orange,
+  `CLASS 5` red, and **`UNKNOWN`** grey for a level nobody has sourced a class
+  for (currently Level 69, whose page is `SD: unknown`). The class values are
+  the repo's own `Survival Difficulty` numbers from *The Levels* above, which
+  come from each level's page on the **Backrooms Wikidot** — the same wiki the
+  rest of the game cites ([SD class guide](https://backrooms-wiki.wikidot.com/sd-class-guide);
+  the exact page link sits in every catalogue entry and behind the `WIKIDOT ↗`
+  link in the dossier, with the guide itself credited at the end of the list).
+  One caveat, stated openly: the wikidot currently tags Level 3 `sd-class-4`
+  while this repo has shipped it as **5** since the level landed, so 5 is kept
+  here — it is a single number to flip in the catalogue.
+- **Filter chips** above the list (`ALL`, `1`, `2`, `3`, `4`, `5`, `?`) only show
+  the classes that exist in the catalogue, in the class colour. `ALL` is pinned
+  to the left of the row so it stays reachable when the chips scroll sideways.
+- **Search** matches a level number (`2`, `level 2`, `LEVEL2`, `154`, prefix
+  match) or its name/aliases (`hotel`, `bumper`, `laser`, `suburbs`) — case-,
+  accent- and punctuation-insensitive, filtered on every keystroke and combined
+  with the class filter (AND). No match shows `NO LEVEL MATCHES “…”` with a
+  **CLEAR SEARCH & CLASS** button that resets both, and filtering can never
+  leave the dossier pointing at a hidden level — it re-syncs to the first
+  visible one (the live 3D scene only swaps when you tap a row or press ENTER).
+- **Keyboard safety.** The search field is a real text field: a keydown aimed at
+  it never reaches the game controls (`PCControls` drops events whose target is
+  an editable element, and the field stops propagation itself), so typing
+  `level 2` works with the space bar and the arrow keys move the caret. The
+  first `Escape` in a non-empty field clears the search; the next one closes the
+  panel.
+- **Phones.** The input uses a 16 px font (iOS Safari does not zoom), every
+  control is a ≥ 44 px target, and the panel respects `env(safe-area-inset-*)`.
+  In landscape (≤ 560 px tall) the panel becomes a grid: search + chips share a
+  row, flavour text is dropped, the objective is capped and scrolls, and the seed
+  bar shares the last row with ENTER — so search, list, objective, seed and
+  ENTER all fit a 320 px-tall viewport with no panel scrolling. The brand fades
+  out while the panel is open so the two never print over each other.
 
 A looping **menu track** (`src/audio/menu.mp3`) plays behind the menu — it
 starts on the first user interaction (browsers block autoplay until then) and
@@ -663,6 +713,8 @@ src/
     Settings.js               persistent menu settings: quality / volume / resolution scale / sensitivity / keybinds
     Keybinds.js               keyboard action definitions, defaults and key labels
     KeybindSettings.js        Settings tabs + PC keybind editor / mobile COMING SOON panel
+    levelCatalog.js           LEVEL DATA: one entry per level (id, num, name, class, summary, dossier + HUD copy)
+    LevelSelect.js            START panel picker: search, class filter, scrolling list, dossier
 ```
 
 See [AGENTS.md](AGENTS.md) for the conventions and the recipe for adding
