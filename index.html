@@ -231,6 +231,10 @@
         <p class="changelogIntro">Selected milestones from the Git history, newest first. Related commits are grouped; times are UTC+7.</p>
         <ol class="changelogList">
           <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T19:51:00+07:00">25 Dec 2026 · 19:51</time>
+            <p class="changelogText"><b>Level picker on phones</b> — on a touch device the START panel now covers the whole screen instead of sitting in a corner, and the type around the list is a size down (kicker, chip labels, row name and summary, badges, objective, seed meta) so more levels read at once — the list, not the panel, is what scrolls. Held sideways the sheet is two columns: chips and the close button along the top, search under them, the scrolling list down the left, the dossier with its seed bar and ENTER pinned down the right. Every control stays a ≥ 44 px target and the input stays 16 px so iOS does not zoom. The desktop panel is untouched.</p>
+          </li>
+          <li class="changelogItem">
             <time class="changelogTime" datetime="2026-12-25T18:40:00+07:00">25 Dec 2026 · 18:40</time>
             <p class="changelogText"><b>Level picker</b> — START is now a proper level browser: live search by number or name (“2”, “level 2”, “hotel”), survival-class filter chips with colour-coded CLASS 1–5 / UNKNOWN badges, and one scrolling list with the dossier, seed bar and ENTER pinned underneath. Every level is one entry in <code>src/ui/levelCatalog.js</code>, so a new level is one data entry. Classes come from the Backrooms Wikidot, credited in the list. Typing in the search never triggers the game controls, the input is 16 px so iOS does not zoom, and the whole panel fits an iPhone held sideways.</p>
           </li>

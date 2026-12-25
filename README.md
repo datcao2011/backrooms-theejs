@@ -641,13 +641,26 @@ always one tap away whatever the list is doing.
   `level 2` works with the space bar and the arrow keys move the caret. The
   first `Escape` in a non-empty field clears the search; the next one closes the
   panel.
-- **Phones.** The input uses a 16 px font (iOS Safari does not zoom), every
-  control is a ≥ 44 px target, and the panel respects `env(safe-area-inset-*)`.
-  In landscape (≤ 560 px tall) the panel becomes a grid: search + chips share a
-  row, flavour text is dropped, the objective is capped and scrolls, and the seed
-  bar shares the last row with ENTER — so search, list, objective, seed and
-  ENTER all fit a 320 px-tall viewport with no panel scrolling. The brand fades
-  out while the panel is open so the two never print over each other.
+- **Phones — full-screen sheet.** On a touch device (`body.touch`, set from the
+  same detection the mobile controls use) START stops being a panel in the
+  corner and becomes a sheet over the whole viewport: `position: fixed; inset: 0`
+  with the safe-area insets as padding, a blurred dark backdrop, and a fade-in
+  (not the desktop slide, which used to draw the sheet a few pixels off-screen).
+  The branding behind it fades out so the two never print over each other.
+  The type around the list is a size down — kicker 9 px, chip labels 12 px, row
+  name 12.5 px, row summary 10 px, badge 9 px, objective 10.5 px, seed meta
+  9 px — while every control keeps a ≥ 44 px hit area and the input stays 16 px
+  so iOS Safari does not zoom on focus.
+- **Phones — landscape.** Two columns, because stacking a search box, a chip row,
+  a list and the whole dossier leaves no height for the list on a 320–390 px
+  tall phone: the class chips ride along the top edge beside the close button,
+  the search box sits under them, the list takes the rest of the left column
+  (its own scroll), and the right column is the dossier — flavour text (fading
+  at the last line when it overflows), objective, class source, seed bar, and
+  ENTER pinned to the bottom. Measured with no panel scrolling at all:
+  844 × 390 shows 6 levels, 667 × 320 shows 5, portrait 390 × 844 shows all 10
+  with the flavour text, 1024 × 768 shows 15. Portrait phones taller than
+  640 px keep the quote under the list.
 
 A looping **menu track** (`src/audio/menu.mp3`) plays behind the menu — it
 starts on the first user interaction (browsers block autoplay until then) and
