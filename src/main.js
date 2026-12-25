@@ -155,13 +155,14 @@ function applyLevelMood(name) {
     amb.color.set(0x28323a); amb.intensity = 0.006
     overheadShadow.color.set(0xcfdbe4)
   } else if (name === 'level9') {
-    // a suburb at midnight: blue-black sky, cold thin fog, and nothing warm in
-    // the frame but the porch lights and the lamps that still have power
-    scene.background.set(0x070b10)
-    scene.fog.color.set(0x121a22); scene.fog.density = 0.026
-    hemi.color.set(0x94a8bd); hemi.groundColor.set(0x0a0d10); hemi.intensity = 0.02
-    amb.color.set(0x2a3644); amb.intensity = 0.008
-    overheadShadow.color.set(0xcfdcea)
+    // a suburb at midnight: a cold green-black overcast, wet asphalt, and
+    // nothing warm in the frame but the porch lights and the lamps that still
+    // have power. The green is the trees and the old mercury lamps doing it.
+    scene.background.set(0x05080a)
+    scene.fog.color.set(0x16201f); scene.fog.density = 0.024
+    hemi.color.set(0x94a894); hemi.groundColor.set(0x0b100c); hemi.intensity = 0.055
+    amb.color.set(0x2c3a38); amb.intensity = 0.018
+    overheadShadow.color.set(0xd8e6dc)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -1418,6 +1419,15 @@ const LEVEL9_EVENTS = {
       audio.doorOpen(false)
     }
   },
+  anomaly() {
+    audio.whisper()
+    hurtSanity(2)
+    toast('Two houses share a wall here. The siding runs through the siding, the windows through the windows, and the porch light on both of them is the same porch light. It is not possible. It is standing there anyway.', 7200)
+  },
+  powerline() {
+    audio.click()
+    toast('The wires run north with the road, sagging between the poles, humming at a frequency the lamps do not. Follow them far enough and the wiki says you reach Level 113. They are not offering.', 6000)
+  },
   mangled() {
     // the point of the mist: it does not kill you, it puts you back on your porch
     audio.sting(); audio.whisper()
@@ -1425,7 +1435,7 @@ const LEVEL9_EVENTS = {
     hurtSanity(11)
     controller.pos.copy(spawnPos)
     controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
-    toast('It comes apart out of the mist — too many joints, all of them bending the same way — and then you are standing on your own porch with the lamp on, heart slamming, the street exactly as you left it.', 6400)
+    toast('It comes apart out of the mist — too many joints, all of them bending the same way — and then you are standing at your own gate with the porch light on behind you, heart slamming, the street exactly as you left it.', 6400)
     setObjective('Stay out of the mist. Follow the lit lamps to the arrow sign.')
   }
 }
@@ -1799,7 +1809,8 @@ function animate() {
   const lit = world.litNear ? world.litNear(playerX, playerZ) : 1
   overheadShadow.intensity += (9 * lit * lit - overheadShadow.intensity) * Math.min(1, dt * 9) // quadratic: lit 0.07 (dead stretch) -> 0.04, effectively off; full light unchanged
   const snapX = Math.round(playerX * 2) / 2, snapZ = Math.round(playerZ * 2) / 2
-  overheadShadow.position.set(snapX, level.WALL_H - 0.04, snapZ)
+  const ceilingY = Number.isFinite(level.WALL_H) ? level.WALL_H : 8
+  overheadShadow.position.set(snapX, ceilingY - 0.04, snapZ)
   overheadShadow.target.position.set(snapX + Math.sin(controller.yaw) * -0.4, 0, snapZ + Math.cos(controller.yaw) * -0.4)
   overheadShadow.target.updateMatrixWorld()
 

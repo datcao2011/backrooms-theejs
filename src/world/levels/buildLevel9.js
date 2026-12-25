@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { ROAD, WORLD, AVENUE_X, EXIT_Z, FOG_SPAWN } from './level9.js'
+import { ROAD, WORLD, AVENUE_X, EXIT_Z, FOG_SPAWN, LOT, NB, PITCH } from './level9.js'
+import { mulberry32 } from './level0.js'
 import { thermosMesh, energyBarMesh, batteryMesh } from '../props/propBuilders.js'
 
 // Builds Level 9 "The Suburbs": the grid, the houses with their dead lights
@@ -66,6 +67,12 @@ export function buildLevel9(level, tex) {
   bin('emit', basic({ vertexColors: true, toneMapped: false }), { cast: false, receive: false })
   bin('glow', basic({ map: tex.glowSpot, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), { cast: false, receive: false })
   bin('sign', stdVC({ map: tex.streetSigns, roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide }), { cast: false })
+  // Trees: bark is a matte near-black at midnight; the canopy is faceted so the
+  // silhouette reads against the sky the way a tree does in a photograph.
+  bin('bark', stdVC({ roughness: 0.96, metalness: 0 }), { cast: true })
+  bin('canopy', stdVC({ roughness: 1, metalness: 0, flatShading: true }), { cast: true })
+  bin('soil', stdVC({ map: tex.lawn.map, roughness: 1, metalness: 0 }), { cast: false })
+  bin('wire', stdVC({ roughness: 0.7, metalness: 0.4 }), { cast: false })
 
   function indexize(geo) {
     if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i))
@@ -118,6 +125,110 @@ export function buildLevel9(level, tex) {
     g.rotateX(-Math.PI / 2)
     return push(name, tint(g, hex), x, y, z, ry)
   }
+  // Vertical quad, facing `ry` — the only kind of glow you can see from below.
+  function vquad(name, hex, w, h, x, y, z, ry = 0) {
+    const g = new THREE.PlaneGeometry(w, h)
+    return push(name, tint(g, hex), x, y, z, ry)
+  }
+
+  // ============================ tree kit ============================
+  // A tree is a trunk plus a recursive spread of tapered limbs, then (for the
+  // ones still holding leaves) a few faceted blobs sitting inside the crown.
+  // Everything lands in the merged bark/canopy bins, so 150 trees cost nothing.
+  const BARK_HEX = [0x2a2622, 0x241f1c, 0x322b24, 0x1e1b18]
+  const LEAF_HEX = [0x1e2a1a, 0x22301d, 0x18231a, 0x26321f, 0x1a2418]
+  const TAU = Math.PI * 2
+  const _mtx = new THREE.Matrix4()
+  const _mcy = new THREE.Matrix4()
+  function limbTo(list, m, len, r0, r1, seg, hex) {
+    const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, true)
+    g.translate(0, len / 2, 0)
+    g.applyMatrix4(m)
+    tint(g, hex)
+    list.push(g)
+  }
+  // Branch budget: a tree is a silhouette at midnight, not a botanical model.
+  // Six radial segments at the trunk tapering to three at the twigs keeps ~175
+  // trees under 30k triangles while still reading as a crown against the sky.
+  function growTree(list, m, len, r, depth, rnd, hex, maxDepth) {
+    limbTo(list, m, len, r, r * 0.58, Math.max(3, 6 - depth), hex)
+    if (depth >= maxDepth || len < 0.3) return
+    const n = depth === 0 ? 3 + ((rnd() * 1.6) | 0) : rnd() < 0.62 ? 2 : 3
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rnd() * 1.1
+      const tilt = 0.42 + rnd() * 0.62
+      const child = m.clone()
+        .multiply(_mtx.makeTranslation(0, len * (0.72 + rnd() * 0.26), 0))
+        .multiply(_mcy.makeRotationY(a))
+        .multiply(new THREE.Matrix4().makeRotationZ(tilt))
+      growTree(list, child, len * (0.58 + rnd() * 0.18), r * 0.6, depth + 1, rnd, hex, maxDepth)
+    }
+  }
+  function buildTree(tr) {
+    const rnd = mulberry32(((tr.seed * 8191) | 0) ^ (level.seed || 1))
+    const barkHex = BARK_HEX[(rnd() * BARK_HEX.length) | 0]
+    const barkList = []
+    const base = new THREE.Matrix4()
+      .makeRotationY(rnd() * TAU)
+      .multiply(new THREE.Matrix4().makeRotationZ(tr.lean || 0))
+      .setPosition(tr.x, 0, tr.z)
+    const trunkLen = tr.h * (tr.kind === 'pine' ? 0.34 : 0.42)
+    const trunkR = 0.13 + tr.h * 0.016
+    if (tr.kind === 'pine') {
+      limbTo(barkList, base, tr.h * 0.92, trunkR, trunkR * 0.35, 6, barkHex)
+      const n = 4
+      for (let i = 0; i < n; i++) {
+        const y = tr.h * (0.24 + i * 0.19)
+        const rr = tr.spread * (1.05 - i * 0.2)
+        const hh = tr.h * 0.34
+        const g = new THREE.ConeGeometry(rr, hh, 8, 1)
+        g.translate(tr.x, y + hh * 0.35, tr.z)
+        tint(g, LEAF_HEX[(i + 1) % LEAF_HEX.length])
+        bins.get('canopy').geos.push(indexize(g))
+      }
+    } else {
+      growTree(barkList, base, trunkLen, trunkR, 0, rnd, barkHex, 3)
+      if (tr.kind !== 'bare') {
+        // leaf mass: a handful of faceted blobs inside the crown
+        const blobs = 4 + ((rnd() * 3) | 0)
+        for (let i = 0; i < blobs; i++) {
+          const a = rnd() * TAU, rr = rnd() * tr.spread * 0.55
+          const bx = tr.x + Math.cos(a) * rr, bz = tr.z + Math.sin(a) * rr
+          const by = tr.h * (0.58 + rnd() * 0.34)
+          const rad = tr.spread * (0.42 + rnd() * 0.34)
+          const g = new THREE.IcosahedronGeometry(rad, 0)
+          g.scale(1, 0.78, 1)
+          g.translate(bx, by, bz)
+          tint(g, LEAF_HEX[(rnd() * LEAF_HEX.length) | 0])
+          bins.get('canopy').geos.push(indexize(g))
+        }
+      } else {
+        // a dead one: a couple of snapped stubs, nothing else
+        for (let i = 0; i < 3; i++) {
+          const a = rnd() * TAU
+          const g = new THREE.CylinderGeometry(0.02, 0.06, tr.h * 0.22, 3, 1)
+          g.rotateZ(0.9 + rnd() * 0.5)
+          g.rotateY(a)
+          g.translate(tr.x + Math.cos(a) * 0.18, tr.h * (0.4 + rnd() * 0.35), tr.z + Math.sin(a) * 0.18)
+          tint(g, barkHex)
+          barkList.push(g)
+        }
+      }
+    }
+    for (const g of barkList) { indexize(g); bins.get('bark').geos.push(g) }
+    // the trunk is a wall you walk into, not through
+    colliders.push({ minX: tr.x - 0.26, maxX: tr.x + 0.26, minZ: tr.z - 0.26, maxZ: tr.z + 0.26 })
+    // a pit in the sidewalk for the street trees, a patch of bare earth for the rest
+    if (tr.pit) {
+      box('soil', 0x2b2a22, 1.5, 0.06, 1.5, tr.x, 0.115, tr.z, 0, 1.2)
+      box('kerb', 0x6e6c64, 1.66, 0.14, 0.1, tr.x, 0.1, tr.z - 0.78)
+      box('kerb', 0x6e6c64, 1.66, 0.14, 0.1, tr.x, 0.1, tr.z + 0.78)
+      box('kerb', 0x6e6c64, 0.1, 0.14, 1.66, tr.x - 0.78, 0.1, tr.z)
+      box('kerb', 0x6e6c64, 0.1, 0.14, 1.66, tr.x + 0.78, 0.1, tr.z)
+    } else {
+      quad('soil', 0x2a2921, tr.spread * 0.9, tr.spread * 0.8, tr.x, 0.125, tr.z, rnd() * TAU)
+    }
+  }
 
   const useBox = track(new THREE.BoxGeometry(1, 1, 1), 'geo')
   const useMat = basic({ color: 0xffffff })
@@ -140,7 +251,7 @@ export function buildLevel9(level, tex) {
 
   for (const r of roads) {
     if (r.axis === 'z') box('asphalt', 0x5d6062, ROAD, 0.16, WORLD + 60, r.centre, -0.06, WORLD / 2, 0, 3.2)
-    else box('asphalt', 0x5d6062, WORLD + 60, 0.16, ROAD, WORLD / 2, -0.06, r.centre, 0, 3.2)
+    else box('asphalt', 0x5d6062, WORLD + 60, 0.16, ROAD, WORLD / 2, -0.066, r.centre, 0, 3.2)
   }
   for (const b of blocks) {
     const innerX0 = b.x0 + level.SIDEWALK, innerX1 = b.x1 - level.SIDEWALK
@@ -154,6 +265,53 @@ export function buildLevel9(level, tex) {
     // the block's own lawn, a touch brighter than the verge
     box('lawn', 0x646b58, innerX1 - innerX0, 0.1, innerZ1 - innerZ0, (innerX0 + innerX1) / 2, 0.06, (innerZ0 + innerZ1) / 2, 0, 3)
   }
+
+  // Kerb faces and the gutter line: a wet street needs an edge, and the edge is
+  // what the water and the leaves collect against.
+  for (const r of roads) {
+    for (const s2 of [-1, 1]) {
+      const off = ROAD / 2 + 0.09
+      for (let k = 0; k < NB; k++) {
+        const z0 = k * PITCH + ROAD, z1 = (k + 1) * PITCH
+        const mid = (z0 + z1) / 2, len = z1 - z0
+        if (r.axis === 'z') {
+          box('kerb', 0x8b8981, 0.18, 0.2, len, r.centre + s2 * off, 0.02, mid)
+          box('wet', 0x596066, 0.5, 0.02, len, r.centre + s2 * (ROAD / 2 - 0.3), 0.038, mid)
+        } else {
+          box('kerb', 0x8b8981, len, 0.2, 0.18, mid, 0.02, r.centre + s2 * off)
+          box('wet', 0x596066, len, 0.02, 0.5, mid, 0.038, r.centre + s2 * (ROAD / 2 - 0.3))
+        }
+      }
+    }
+  }
+
+  // ============================ the sky ============================
+  // A dome that follows the player: deep overcast overhead, the faintest
+  // light-pollution band on the horizon where the subdivision keeps going.
+  const sky = (() => {
+    const geo = track(new THREE.SphereGeometry(118, 20, 12), 'geo')
+    const pos = geo.attributes.position
+    const cols = new Float32Array(pos.count * 3)
+    const zenith = new THREE.Color(0x04070b)
+    const horizon = new THREE.Color(0x131e20)
+    const glow = new THREE.Color(0x1d2521)
+    const c = new THREE.Color()
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i) / 118
+      if (y <= 0) c.copy(horizon).lerp(glow, Math.min(1, -y * 3))
+      else {
+        c.copy(horizon).lerp(glow, Math.max(0, 1 - y * 8) * 0.55)
+        c.lerp(zenith, Math.min(1, y * 2.6))
+      }
+      cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+    const m = new THREE.Mesh(geo, basic({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }))
+    m.renderOrder = -1
+    m.frustumCulled = false
+    group.add(m)
+    return m
+  })()
 
   // ============================ houses ============================
   function houseFrame(h) { return { h, yaw: h.yaw, cx: h.cx, cz: h.cz } }
@@ -207,7 +365,10 @@ export function buildLevel9(level, tex) {
     else if (face === 'left') { px = -h.w / 2 - 0.02; pz = t; ry = -Math.PI / 2 }
     else { px = h.w / 2 + 0.02; pz = t; ry = Math.PI / 2 }
     const gg = tint(glass, 0x0a0d12)
-    gg.translate(px, y, pz); gg.rotateY(ry)
+    // rotate ABOUT ITS OWN ORIGIN first, then move it into place: rotating after
+    // the translate swings the pane around the house centre and leaves the side
+    // windows floating out in the yard
+    gg.rotateY(ry); gg.translate(px, y, pz)
     localPush('glass', gg, f)
     // frame: four thin bars
     const bar = 0.09
@@ -232,8 +393,9 @@ export function buildLevel9(level, tex) {
     const f = houseFrame(h)
     const w = h.w, d = h.d, hh = h.h
     const wallT = 0.24
-    // foundation + floor
-    lbox('kerb', 0x83827a, w + 0.5, 0.34, d + 0.5, 0, 0.17, 0, f)
+    // foundation + floor: the skirt tops out under the floorboards, not through
+    // them, or you stand in the house looking at your own knees
+    lbox('kerb', 0x83827a, w + 0.5, 0.24, d + 0.5, 0, 0.12, 0, f)
     // ---- shell ----
     lbox('siding', h.paint, w, hh, wallT, 0, hh / 2, -d / 2 + wallT / 2, f)                 // back
     lbox('siding', h.paint, wallT, hh, d - wallT * 2, -w / 2 + wallT / 2, hh / 2, 0, f)    // left
@@ -247,7 +409,7 @@ export function buildLevel9(level, tex) {
       const lintel = hh - 2.1
       if (lintel > 0.05) lbox('siding', h.paint, doorHalf * 2, lintel, wallT, doorX, 2.1 + lintel / 2, d / 2 - wallT / 2, f)
       // interior floor + ceiling so the room reads as a room from the street
-      lbox('wood', 0x2a2018, w - wallT * 2, 0.08, d - wallT * 2, 0, 0.2, 0, f, 1.6)
+      lbox('wood', 0x2a2018, w - wallT * 2, 0.08, d - wallT * 2, 0, 0.26, 0, f, 1.6)
       lbox('trim', 0xd8d4c6, w - wallT * 2, 0.08, d - wallT * 2, 0, hh - 0.1, 0, f)
     } else {
       lbox('siding', h.paint, w, hh, wallT, 0, hh / 2, d / 2 - wallT / 2, f)
@@ -276,9 +438,10 @@ export function buildLevel9(level, tex) {
       for (const sz of [-1, 1]) lbox('trim', h.trimHex, w + 0.56, 0.14, 0.1, 0, y0 + 0.02, sz * (d / 2 + 0.25), f)
     } else if (h.roof === 'hip') {
       const g = new THREE.ConeGeometry(1, 1, 4, 1)
-      g.rotateY(Math.PI / 4)
-      // a 4-sided cone rotated 45° has half-extents 1/√2, so scale by √2
-      g.scale((w / 2 + 0.3) * Math.SQRT2, h.ridge, (d / 2 + 0.3) * Math.SQRT2)
+      // a 4-sided cone already has its corners at ±x/±z (radius 1 = half-extent),
+      // so scale straight to the eaves — multiplying by √2 here (as this did)
+      // hangs forty centimetres of roof out over every wall on the level
+      g.scale(w / 2 + 0.3, h.ridge, d / 2 + 0.3)
       g.translate(0, y0 + h.ridge / 2, 0)
       const gg = tint(g, h.roofHex)
       localPush('roof', gg, f)
@@ -314,7 +477,7 @@ export function buildLevel9(level, tex) {
       leaf.translate(doorX - doorHalf, 1.06, d / 2 - 0.12)
       localPush('wood', leaf, f)
       // a hall runner and a coat hook, so the doorway looks lived-in
-      lbox('wood', 0x33261c, 1.1, 0.02, 2.0, doorX, 0.25, d / 2 - 1.2, f)
+      lbox('wood', 0x33261c, 1.1, 0.02, 2.0, doorX, 0.31, d / 2 - 1.2, f)
     } else {
       lbox('wood', h.doorHex, h.doorW, 2.04, 0.07, doorX, 1.06, d / 2 + 0.01, f)
       lbox('metal', 0x8a7a4a, 0.07, 0.07, 0.07, doorX + doorHalf - 0.14, 1.04, d / 2 + 0.08, f)
@@ -351,7 +514,7 @@ export function buildLevel9(level, tex) {
     for (const s of [-1, 1]) lbox('trim', 0x4a4a42, 0.16, 0.2, 0.72, sx + s * 0.72, 0.62, 0.2, f)
     // coffee table + a television on a stand, both dead
     lbox('wood', 0x3a2c20, 1.0, 0.06, 0.5, sx + 1.35, 0.44, 0.2, f)
-    for (const a of [-1, 1]) for (const b of [-1, 1]) lbox('wood', 0x33271c, 0.06, 0.42, 0.06, sx + 1.35 + a * 0.42, 0.22, 0.2 + b * 0.18, f)
+    for (const a of [-1, 1]) for (const b of [-1, 1]) lbox('wood', 0x33271c, 0.06, 0.16, 0.06, sx + 1.35 + a * 0.42, 0.36, 0.2 + b * 0.18, f)
     lbox('wood', 0x241b14, 0.9, 0.46, 0.42, sx + 2.6, 0.23, 0.2, f)
     lbox('glass', 0x0b0e12, 0.62, 0.44, 0.06, sx + 2.6, 0.82, 0.2, f)
     lbox('trim', 0x241b14, 0.7, 0.1, 0.5, sx + 2.6, 0.55, 0.2, f)
@@ -438,26 +601,27 @@ export function buildLevel9(level, tex) {
         box('foliage', 0x2b3a24, Math.abs(t.x) * len + Math.abs(n.x) * 0.8, 0.86, Math.abs(t.z) * len + Math.abs(n.z) * 0.8, frontX + t.x * mid, 0.5, frontZ + t.z * mid)
       }
     }
+    // the driveway: a slab of concrete down one side of the front yard, empty
+    if (lot.drive) {
+      const side = lot.drive
+      const aOff = side * (h.w / 2 - 1.15)
+      const len = LOT / 2 - Math.abs((h.cx - lot.cx) * n.x + (h.cz - lot.cz) * n.z) + 0.1
+      const mid = n.x === 0
+        ? { x: h.cx + t.x * aOff, z: lot.cz + n.z * (LOT / 2 - len / 2) }
+        : { x: lot.cx + n.x * (LOT / 2 - len / 2), z: h.cz + t.z * aOff }
+      box('kerb', 0x8a8880, Math.abs(t.x) * 2.7 + Math.abs(n.x) * len, 0.1, Math.abs(t.z) * 2.7 + Math.abs(n.z) * len,
+        mid.x, 0.075, mid.z, 0, 1.5)
+      // tyre tracks, darker, going nowhere
+      for (const s2 of [-1, 1]) {
+        box('kerb', 0x5c5a54, Math.abs(t.x) * 0.34 + Math.abs(n.x) * len * 0.9, 0.02, Math.abs(t.z) * 0.34 + Math.abs(n.z) * len * 0.9,
+          mid.x + t.x * s2 * 0.78, 0.13, mid.z + t.z * s2 * 0.78, 0, 1.2)
+      }
+    }
     // mailbox on a post at the walkway
     if (lot.mailbox) {
       const mx = frontX - t.x * 0.9, mz = frontZ - t.z * 0.9
       box('wood', 0x4a3a28, 0.09, 1.05, 0.09, mx, 0.55, mz)
       box('metal', 0x55585a, Math.abs(t.x) * 0.36 + Math.abs(n.x) * 0.2, 0.2, Math.abs(t.z) * 0.36 + Math.abs(n.z) * 0.2, mx, 1.16, mz)
-    }
-    // dead tree
-    if (lot.tree) {
-      const tr = lot.tree
-      cyl('wood', 0x3a3226, 0.2, 0.09, tr.h, tr.x, tr.h / 2, tr.z, 'y', 7)
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2 + tr.seed
-        const len = tr.h * (0.28 + rng() * 0.16)
-        const bx = tr.x + Math.cos(a) * len * 0.4, bz = tr.z + Math.sin(a) * len * 0.4
-        const g = tint(new THREE.CylinderGeometry(0.03, 0.09, len, 5, 1), 0x372f24)
-        g.rotateZ(Math.cos(a) * 0.7 + 0.5)
-        g.rotateY(a)
-        g.translate(bx, tr.h * 0.66, bz)
-        bins.get('wood').geos.push(g)
-      }
     }
     // shrubs against the house
     for (const b of lot.bushes) {
@@ -465,6 +629,16 @@ export function buildLevel9(level, tex) {
       g.scale(1, 0.8, 1)
       push('foliage', g, b.x, b.r * 0.7, b.z)
     }
+  }
+
+  // every tree in the level: street trees in their pits, yard trees in the
+  // grass, the dead ones standing where nothing ever took them down
+  for (const tr of (level.trees || [])) buildTree(tr)
+  // the leaves they have been dropping since before you got here
+  for (const l of (level.drifts || [])) {
+    const g = tint(new THREE.PlaneGeometry(l.s * 1.7, l.s), [0x2e2517, 0x261f14, 0x352a19, 0x201b12][(rng() * 4) | 0])
+    g.rotateX(-Math.PI / 2)
+    push('paper', g, l.x, 0.128, l.z, l.rot)
   }
 
   // ============================ the street lamps ============================
@@ -483,46 +657,135 @@ export function buildLevel9(level, tex) {
     fixtures.push({ x: lampSpots[lampSpots.length - 1].x, z: lampSpots[lampSpots.length - 1].z, y: headY, state: L.state, value: 0, tubeIdx: null, lamp: true })
   }
   const headInst = new THREE.InstancedMesh(
-    track(new THREE.BoxGeometry(0.46, 0.16, 0.3), 'geo'),
+    track(new THREE.BoxGeometry(0.52, 0.17, 0.34), 'geo'),
     basic({ color: 0xffffff, toneMapped: false }), lampSpots.length)
   headInst.frustumCulled = false
   group.add(headInst)
-  const glowGeo = track(new THREE.PlaneGeometry(3.2, 3.2), 'geo')
-  glowGeo.rotateX(-Math.PI / 2)
-  const glowInst = new THREE.InstancedMesh(glowGeo, basic({
-    map: tex.glowSpot, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending,
-    depthWrite: false, toneMapped: false, fog: true
+  // The halo is a billboard (it faces the camera every frame) and the pool is a
+  // disc of light lying on the wet asphalt underneath. The old single flat quad
+  // at head height was invisible from below — which is where the player is.
+  const haloGeo = track(new THREE.PlaneGeometry(4.6, 4.6), 'geo')
+  const haloInst = new THREE.InstancedMesh(haloGeo, basic({
+    map: tex.glowSpot, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false
   }), lampSpots.length)
-  glowInst.frustumCulled = false
-  group.add(glowInst)
+  haloInst.frustumCulled = false
+  group.add(haloInst)
+  const poolGeo = track(new THREE.PlaneGeometry(1, 1), 'geo')
+  poolGeo.rotateX(-Math.PI / 2)
+  const poolInst = new THREE.InstancedMesh(poolGeo, basic({
+    map: tex.glowSpot, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false
+  }), lampSpots.length)
+  poolInst.frustumCulled = false
+  poolInst.renderOrder = 2
+  group.add(poolInst)
   lampSpots.forEach((s, i) => {
     _m4.makeTranslation(s.x, s.y, s.z)
     headInst.setMatrixAt(i, _m4)
-    _m4.makeTranslation(s.x, s.y - 0.35, s.z)
-    glowInst.setMatrixAt(i, _m4)
-    headInst.setColorAt(i, _col.setRGB(0.04, 0.04, 0.045))
-    glowInst.setColorAt(i, _col.setRGB(0, 0, 0))
+    _m4.makeTranslation(s.x, s.y - 0.55, s.z)
+    haloInst.setMatrixAt(i, _m4)
+    _s.set(9.5, 1, 9.5)
+    _q.identity()
+    _v.set(s.x, 0.055, s.z)
+    _m4.compose(_v, _q, _s)
+    poolInst.setMatrixAt(i, _m4)
+    headInst.setColorAt(i, _col.setRGB(0.05, 0.05, 0.05))
+    haloInst.setColorAt(i, _col.setRGB(0, 0, 0))
+    poolInst.setColorAt(i, _col.setRGB(0, 0, 0))
   })
   headInst.instanceColor && (headInst.instanceColor.needsUpdate = true)
-  glowInst.instanceColor && (glowInst.instanceColor.needsUpdate = true)
+  haloInst.instanceColor && (haloInst.instanceColor.needsUpdate = true)
+  poolInst.instanceColor && (poolInst.instanceColor.needsUpdate = true)
+
+  // billboards: one quaternion per lamp, recomputed from the camera position
+  // (the halo is a camera-facing quad, so it cannot be baked)
+  function aimHalos(cx, cz) {
+    for (let i = 0; i < lampSpots.length; i++) {
+      const s = lampSpots[i]
+      const a = Math.atan2(cx - s.x, cz - s.z)
+      _q.setFromAxisAngle(UP, a)
+      _v.set(s.x, s.y - 0.55, s.z)
+      _s.set(1, 1, 1)
+      _m4.compose(_v, _q, _s)
+      haloInst.setMatrixAt(i, _m4)
+    }
+    haloInst.instanceMatrix.needsUpdate = true
+  }
+
+  // ---------- the overcast ----------
+  // One directional light, no shadow map: hemi light alone flattens a suburb
+  // into cardboard, and this is what gives roofs, kerbs and bare branches an
+  // edge to read against the sky. There is no moon on this level — this is the
+  // cloud itself, cold, weak, and coming from everywhere above you at once.
+  const moon = new THREE.DirectionalLight(0xa4bcb2, 0.34)
+  moon.position.set(-38, 62, 30)
+  moon.target.position.set(0, 0, 0)
+  group.add(moon)
+  group.add(moon.target)
 
   // ---------- the four lights the level is allowed ----------
   // They hop to the nearest lit lamps every 0.18 s; everything else is glow.
   const poolLights = []
   for (let i = 0; i < 4; i++) {
-    const pl = new THREE.PointLight(0xffd9a0, 0, 16, 2)
+    const pl = new THREE.PointLight(0xffe3b6, 0, 26, 2)
     pl.position.set(-50, 6, -50)
     group.add(pl)
     poolLights.push({ light: pl, spot: null })
   }
   // the arrival porch light — the last thing on this street with power in it
   const porch = { x: level.doorWorld.x + level.arrival.nx * 0.5, z: level.doorWorld.z + level.arrival.nz * 0.5, y: 2.3 }
-  const porchLight = new THREE.PointLight(0xffe0b0, 5.5, 9, 2)
+  const litPorches = [porch]
+  const porchLight = new THREE.PointLight(0xffe0b0, 26, 14, 2)
   porchLight.position.set(porch.x, porch.y, porch.z)
   group.add(porchLight)
-  quad('glow', 0xffe3b8, 1.5, 1.5, porch.x, porch.y, porch.z)
-  box('emit', 0xffe8c4, 0.12, 0.16, 0.12, porch.x, porch.y - 0.02, porch.z)
+  vquad('glow', 0xffe3b8, 2.3, 2.3, porch.x, porch.y - 0.1, porch.z, level.arrival.yaw)
+  quad('glow', 0xffe0b2, 3.4, 3.4, porch.x, 0.14, porch.z)
+  box('emit', 0xffe8c4, 0.14, 0.18, 0.14, porch.x, porch.y - 0.02, porch.z)
   fixtures.push({ x: porch.x, z: porch.z, y: porch.y, state: 'on', value: 1, tubeIdx: null, porch: true })
+  // and the rest of the block: the same porch light, over and over, none of them
+  // wired to anything you can find (glow only — the light budget is spoken for)
+  for (const h of houses) {
+    if (!h.porchLit || h === level.arrival) continue
+    const c = Math.cos(h.yaw), s2 = Math.sin(h.yaw)
+    const lx = h.doorT, lz = h.d / 2 + 0.42
+    const gx = lx * c + lz * s2 + h.cx, gz = -lx * s2 + lz * c + h.cz
+    litPorches.push({ x: gx, z: gz, y: 2.3 })
+    box('emit', 0xffe6bc, 0.12, 0.16, 0.12, gx, 2.3, gz)
+    vquad('glow', 0xffdfae, 1.9, 1.9, gx, 2.2, gz, h.yaw)
+    quad('glow', 0xffd9a4, 2.6, 2.6, gx, 0.14, gz)
+    fixtures.push({ x: gx, z: gz, y: 2.3, state: 'on', value: 1, tubeIdx: null, porch: true })
+  }
+
+  // ============================ the power line ============================
+  // Poles in the verge, three wires sagging between each pair, and no one left
+  // to read the meter. Follow them and the wiki says you get Level 113. You
+  // will follow them as far as the fog and then think better of it.
+  for (const p of (level.poles || [])) {
+    cyl('bark', 0x332c25, 0.2, 0.135, p.h, p.x, p.h / 2, p.z, 'y', 6)
+    const acrossZ = p.along === 'x'
+    box('bark', 0x2c2620, acrossZ ? 0.12 : p.cross, 0.11, acrossZ ? p.cross : 0.12, p.x, p.h - 0.26, p.z)
+    for (const k of [-1, 0, 1]) {
+      box('metal', 0x7d7a6e, 0.08, 0.11, 0.08,
+        p.x + (acrossZ ? 0 : k * 0.55), p.h - 0.17, p.z + (acrossZ ? k * 0.55 : 0))
+    }
+    colliders.push({ minX: p.x - 0.3, maxX: p.x + 0.3, minZ: p.z - 0.3, maxZ: p.z + 0.3 })
+  }
+  for (const w of (level.wires || [])) {
+    const alongZ = !!w.z
+    const len = Math.abs(alongZ ? w.z1 - w.z0 : w.x1 - w.x0)
+    const segs = 9
+    const segLen = len / segs
+    const sag = 0.6
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs, t1 = (i + 1) / segs, tm = (t0 + t1) / 2
+      const yMid = w.y - sag * Math.sin(Math.PI * tm)
+      const zMid = alongZ ? w.z0 + (w.z1 - w.z0) * tm : w.z1
+      const xMid = alongZ ? w.x0 : w.x0 + (w.x1 - w.x0) * tm
+      if (alongZ) box('wire', 0x14171a, 0.045, 0.045, segLen + 0.02, w.x0 + w.off, yMid, zMid)
+      else box('wire', 0x14171a, segLen + 0.02, 0.045, 0.045, xMid, yMid, w.z0 + w.off)
+    }
+  }
 
   // ============================ signs ============================
   // Face 0 = LEVEL 11 ↑, 1 = OAK ST, 2 = MAPLE AVE, 3 = 100 MILES
@@ -563,9 +826,9 @@ export function buildLevel9(level, tex) {
   // ============================ ground detail ============================
   for (const p of puddles) quad('wet', 0x7a828a, p.rx * 2, p.rz * 2, p.x, 0.045, p.z, p.rot)
   for (const l of leaves) {
-    const g = tint(new THREE.PlaneGeometry(l.s * 1.6, l.s), [0x5a4a22, 0x4a3a1a, 0x6a5326, 0x3a3222][(rng() * 4) | 0])
+    const g = tint(new THREE.PlaneGeometry(l.s * 1.6, l.s), [0x33291a, 0x2a2316, 0x3c2f1c, 0x241f16][(rng() * 4) | 0])
     g.rotateX(-Math.PI / 2)
-    push('paper', g, l.x, 0.06, l.z, l.rot)
+    push('paper', g, l.x, 0.128, l.z, l.rot)
   }
   for (const hy of hydrants) {
     cyl('metal', 0x7a2a22, 0.13, 0.13, 0.62, hy.x, 0.31, hy.z, 'y', 8)
@@ -574,27 +837,43 @@ export function buildLevel9(level, tex) {
   }
 
   // ============================ mist ============================
-  // One instanced quad per patch, drifting a slow circle. This is the level's
-  // only real hazard: the Mangled forms inside it while you stand in it.
+  // Two instances per patch: a camera-facing haze column you can see coming
+  // down the street, and a flat sheet lying in the road. This is the level's
+  // only real hazard — the Mangled forms inside it while you stand in it.
   const mistGeo = track(new THREE.PlaneGeometry(2, 2), 'geo')
-  mistGeo.rotateX(-Math.PI / 2)
-  const mistInst = new THREE.InstancedMesh(mistGeo, basic({
-    map: tex.mistSpot, transparent: true, opacity: 0.42, depthWrite: false, color: 0x9aa6b2, fog: true
-  }), fog.length)
-  mistInst.frustumCulled = false
-  group.add(mistInst)
+  const mistFlat = mistGeo.clone()
+  mistFlat.rotateX(-Math.PI / 2)
+  const mistMat = basic({
+    map: tex.mistSpot, transparent: true, opacity: 0.3, depthWrite: false,
+    color: 0xa8b8bc, fog: true, side: THREE.DoubleSide
+  })
+  const mistInst = new THREE.InstancedMesh(mistGeo, mistMat, fog.length)
+  const mistGround = new THREE.InstancedMesh(track(mistFlat, 'geo'), mistMat, fog.length)
+  for (const m of [mistInst, mistGround]) { m.frustumCulled = false; m.renderOrder = 3; group.add(m) }
   const mistBase = fog.map((f) => ({ ...f }))
-  function placeMist(t) {
+  function placeMist(t, cx, cz) {
     for (let i = 0; i < mistBase.length; i++) {
       const f = mistBase[i]
-      const dx = Math.sin(t * 0.07 + f.drift) * 1.6
-      const dz = Math.cos(t * 0.05 + f.drift * 1.7) * 1.6
-      _m4.makeScale(f.r, 1, f.r * 0.9)
-      _m4.setPosition(f.x + dx, f.h, f.z + dz)
+      const dx = Math.sin(t * 0.07 + f.drift) * 1.9
+      const dz = Math.cos(t * 0.05 + f.drift * 1.7) * 1.9
+      const x = f.x + dx, z = f.z + dz
+      // the column of mist, turned to face whoever is looking at it
+      const a = Math.atan2((cx ?? x + 1) - x, (cz ?? z) - z)
+      _q.setFromAxisAngle(UP, a)
+      _v.set(x, f.h + 0.75, z)
+      _s.set(f.r * 0.92, f.h * 1.7 + 0.8, 1)
+      _m4.compose(_v, _q, _s)
       mistInst.setMatrixAt(i, _m4)
+      // and the sheet of it lying in the road
+      _q.identity()
+      _v.set(x, f.h * 0.55, z)
+      _s.set(f.r, 1, f.r * 0.92)
+      _m4.compose(_v, _q, _s)
+      mistGround.setMatrixAt(i, _m4)
       if (fog[i]) { fog[i].dx = dx; fog[i].dz = dz }
     }
     mistInst.instanceMatrix.needsUpdate = true
+    mistGround.instanceMatrix.needsUpdate = true
   }
   placeMist(0)
 
@@ -624,19 +903,22 @@ export function buildLevel9(level, tex) {
   // ============================ moths ============================
   // A few pale flakes turning around the lamps that are actually lit. They are
   // the only movement in the level that is not the mist.
-  const MOTH_N = 70
-  const mothGeo = track(new THREE.PlaneGeometry(0.1, 0.08), 'geo')
+  const MOTH_N = 96
+  const mothGeo = track(new THREE.PlaneGeometry(0.11, 0.09), 'geo')
   const mothInst = new THREE.InstancedMesh(mothGeo, basic({
-    color: 0xcfc6a8, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, fog: true
+    color: 0xd8cfae, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: true
   }), MOTH_N)
   mothInst.frustumCulled = false
   group.add(mothInst)
+  const mothLamps = lampSpots.map((s2, i) => i).filter((i) => lampSpots[i].lamp.state !== 'dead')
   const moths = []
   for (let i = 0; i < MOTH_N; i++) {
-    const L = lampSpots[(rng() * lampSpots.length) | 0]
+    const li = mothLamps[(rng() * mothLamps.length) | 0]
+    const L = lampSpots[li]
     moths.push({
-      cx: L.x + (rng() - 0.5) * 1.4, cy: L.y - 0.2 - rng() * 1.2, cz: L.z + (rng() - 0.5) * 1.4,
-      r: 0.2 + rng() * 0.7, sp: 0.6 + rng() * 1.3, ph: rng() * 6.28
+      li,
+      cx: L.x + (rng() - 0.5) * 1.2, cy: L.y - 0.15 - rng() * 1.1, cz: L.z + (rng() - 0.5) * 1.2,
+      r: 0.18 + rng() * 0.6, sp: 0.6 + rng() * 1.4, ph: rng() * 6.28, s: 0.7 + rng() * 0.7
     })
   }
 
@@ -711,12 +993,13 @@ export function buildLevel9(level, tex) {
   const exitPlane = uses[uses.length - 1]
 
   // ============================ bake ============================
-  for (const [, b] of bins) {
+  for (const [name, b] of bins) {
     if (!b.geos.length) continue
     const merged = mergeGeometries(b.geos, false)
     for (const g of b.geos) g.dispose()
     if (!merged) continue
     const mesh = new THREE.Mesh(merged, b.mat)
+    mesh.name = 'l9:' + name
     mesh.castShadow = b.cast
     mesh.receiveShadow = b.receive
     mesh.frustumCulled = false
@@ -724,16 +1007,23 @@ export function buildLevel9(level, tex) {
     b.geos = []
   }
 
+  // anything worth a line of text: the anomaly, and the wires
+  const anomaly = houses.find((h) => h.clipWith !== undefined) || null
+  const poles = level.poles || []
+
   // ============================ state ============================
   const STATE = {
     inFog: 0,          // 0 → 1: how long the mist has been holding on to you
     patch: null,
     mangledOn: false,
+    mothNear: false,
     grabT: 0,
     arrived: false,
     entered: new Set(),
     wantExit: false,
-    signSeen: new Set()
+    signSeen: new Set(),
+    sawAnomaly: false,
+    sawWire: false
   }
   const eye = { x: level.spawn.x, z: level.spawn.z }
   const smiler = { active: false, dist: 999 }
@@ -795,15 +1085,22 @@ export function buildLevel9(level, tex) {
         if (d < nearestFlicker) nearestFlicker = d
         if (d < 16 && v > 0.5) flickerNear = true
       }
-      const fade = THREE.MathUtils.clamp(1 - d / 55, 0, 1)
+      const fade = THREE.MathUtils.clamp(1 - d / 70, 0, 1)
       // the glass itself: bright enough to bloom, dark enough to read as off
-      _lc.setRGB((0.35 + 1.9 * v) * fade + 0.03, (0.32 + 1.45 * v) * fade + 0.03, (0.3 + 0.85 * v) * fade + 0.03)
+      _lc.setRGB((0.22 + 2.1 * v) * fade + 0.03, (0.2 + 1.55 * v) * fade + 0.03, (0.18 + 0.95 * v) * fade + 0.03)
       headInst.setColorAt(i, _lc)
-      _lc.setRGB(1.5 * v * fade, 1.15 * v * fade, 0.55 * v * fade)
-      glowInst.setColorAt(i, _lc)
+      // the halo: a cold white lamp, a little blown out in the mist (faded back
+      // when you are standing under it, or it fills the screen with white)
+      const hFade = fade * Math.min(1, d / 9)
+      _lc.setRGB(1.35 * v * hFade, 1.24 * v * hFade, 0.98 * v * hFade)
+      haloInst.setColorAt(i, _lc)
+      // the pool on the wet road, warmer and lower
+      _lc.setRGB(0.8 * v * fade, 0.66 * v * fade, 0.4 * v * fade)
+      poolInst.setColorAt(i, _lc)
     }
     headInst.instanceColor && (headInst.instanceColor.needsUpdate = true)
-    glowInst.instanceColor && (glowInst.instanceColor.needsUpdate = true)
+    haloInst.instanceColor && (haloInst.instanceColor.needsUpdate = true)
+    poolInst.instanceColor && (poolInst.instanceColor.needsUpdate = true)
     flicker.active = flickerNear
   }
   function reassignPool(px, pz) {
@@ -819,8 +1116,8 @@ export function buildLevel9(level, tex) {
       const s = lampSpots[pick.i]
       p.spot = pick.i
       p.light.position.set(s.x, s.y - 0.25, s.z)
-      p.light.color.setHex(0xffd9a0)
-      p.light.intensity = 10 + 12 * fixtures[pick.i].value
+      p.light.color.setHex(0xffe2b4)
+      p.light.intensity = 46 + 40 * fixtures[pick.i].value
     })
   }
 
@@ -863,9 +1160,13 @@ export function buildLevel9(level, tex) {
 
     if (!STATE.arrived) { STATE.arrived = true; events.push({ type: 'arrive' }) }
 
+    // the sky dome travels with you, so the horizon never gets a visible edge
+    sky.position.set(px, 0, pz)
+
     // -------- lamps --------
     lampTick -= dt
     if (lampTick <= 0) { lampTick = 0.1; updateLamps(t, px, pz) }
+    aimHalos(camPos ? camPos.x : px, camPos ? camPos.z : pz)
     poolTick -= dt
     if (poolTick <= 0) { poolTick = 0.18; reassignPool(px, pz) }
 
@@ -903,19 +1204,39 @@ export function buildLevel9(level, tex) {
     }
 
     // -------- mist drift --------
-    placeMist(t)
+    placeMist(t, camPos ? camPos.x : px, camPos ? camPos.z : pz)
 
     // -------- moths: only the lit lamps get them --------
+    let mothD = Infinity
     for (let i = 0; i < moths.length; i++) {
       const m = moths[i]
+      const lit = fixtures[m.li] ? fixtures[m.li].value : 0
       const a = t * m.sp + m.ph
       _s.set(m.cx + Math.cos(a) * m.r, m.cy + Math.sin(a * 1.7) * 0.22, m.cz + Math.sin(a) * m.r)
       _q.setFromAxisAngle(UP, a * 0.7)
-      _sc.set(1, 1, 1)
+      const k = lit < 0.15 ? 0 : m.s
+      _sc.set(k, k, k)
       _m4.compose(_s, _q, _sc)
       mothInst.setMatrixAt(i, _m4)
+      if (lit > 0.4) {
+        const dx = m.cx - px, dz = m.cz - pz
+        const d = dx * dx + dz * dz
+        if (d < mothD) mothD = d
+      }
     }
     mothInst.instanceMatrix.needsUpdate = true
+    STATE.mothNear = mothD < 64
+
+    // -------- the two houses in each other, and the wires overhead --------
+    if (anomaly && !STATE.sawAnomaly && Math.hypot(px - anomaly.cx, pz - anomaly.cz) < 15) {
+      STATE.sawAnomaly = true
+      events.push({ type: 'anomaly' })
+    }
+    if (!STATE.sawWire) {
+      for (const p of poles) {
+        if (Math.hypot(px - p.x, pz - p.z) < 7) { STATE.sawWire = true; events.push({ type: 'powerline' }); break }
+      }
+    }
 
     // -------- entering a house for the first time --------
     const house = inHouse(px, pz)
@@ -952,8 +1273,10 @@ export function buildLevel9(level, tex) {
       const d = Math.hypot(s.x - px, s.z - pz)
       v = Math.max(v, THREE.MathUtils.clamp(val * (1 - d / 15), 0.14, 1))
     }
-    const pd = Math.hypot(porch.x - px, porch.z - pz)
-    v = Math.max(v, THREE.MathUtils.clamp(1 - pd / 8, 0.14, 1))
+    for (const pr of litPorches) {
+      const pd = Math.hypot(pr.x - px, pr.z - pz)
+      v = Math.max(v, THREE.MathUtils.clamp(1 - pd / 8, 0.14, 1))
+    }
     return v
   }
 
@@ -962,12 +1285,13 @@ export function buildLevel9(level, tex) {
     for (const g of disposables.geo) g.dispose()
     for (const m of disposables.mat) m.dispose()
     for (const t2 of disposables.tex) t2.dispose()
-    for (const inst of [headInst, glowInst, mistInst, mothInst]) if (inst.dispose) inst.dispose()
+    for (const inst of [headInst, haloInst, poolInst, mistInst, mothInst]) if (inst.dispose) inst.dispose()
   }
 
   return {
     group, colliders, fixtures, pickups, uses, interact, canReach,
-    figure: null, smiler, flicker, events, playerEffect, machinery: 0, jazzProx: 0, mothNear: false,
+    figure: null, smiler, flicker, events, playerEffect, machinery: 0, jazzProx: 0,
+    get mothNear() { return STATE.mothNear },
     update, nearestOnFixture, gazeIntensity: () => 0, litNear,
     inSafe, inManila: inSafe, crossedExit, exitProximity, exitPlane,
     exit: level.exit, exitPush: { x: 0, z: 1 }, exitState: null,
