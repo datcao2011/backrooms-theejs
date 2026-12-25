@@ -54,7 +54,8 @@ const BIN_DEFS = {
   emit: { cast: false, receive: false },
   glow: { cast: false, receive: false },
   sign: { cast: false, receive: false },
-  signArrow: { cast: false, receive: false }
+  signArrow: { cast: false, receive: false },
+  wheat: { cast: false, receive: true }
 }
 // Ground bins are instanced: one cell of street, repeated.
 const GROUND_BINS = ['asphalt', 'lawn', 'walk', 'kerb', 'wet']
@@ -121,6 +122,7 @@ export function buildLevel9(level, tex) {
   // Retroreflective arrow boards: the artwork is its own emissive map, so the
   // gantry glows the way a sign does when a headlight finds it — except nothing
   // here has a headlight, and there are a hundred of them.
+  MAT.wheat = stdVC({ map: tex.cropSprig, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.94, metalness: 0 })
   MAT.signArrow = stdVC({
     map: tex.arrowSigns, emissiveMap: tex.arrowSigns, emissive: 0xffffff, emissiveIntensity: 0.34,
     roughness: 0.62, metalness: 0.16, side: THREE.DoubleSide
@@ -565,6 +567,67 @@ export function buildLevel9(level, tex) {
     }
   }
 
+  // ---------- the field lot: the walkway out of the suburb ----------
+  // On the arrival block one lot is not a yard. A gravel path runs in off the
+  // sidewalk, a stile crosses it, and wheat stands on the far side — the wiki's
+  // own way down into Level 10. It is also the only warm colour on the street.
+  function wheatTuft(x, z, w, h, rot, hex) {
+    const b = B('wheat'), c = tintOf(hex)
+    const hw = w / 2
+    const ax = Math.cos(rot) * hw, az = Math.sin(rot) * hw
+    const bx = Math.cos(rot + Math.PI / 2) * hw, bz = Math.sin(rot + Math.PI / 2) * hw
+    for (let k = 0; k < 2; k++) {
+      const ux = k ? bx : ax, uz = k ? bz : az
+      const v0 = b.vert(x - ux, 0.13, z - uz, 0, 1, 0, 0, 0, c.r, c.g, c.b)
+      const v1 = b.vert(x + ux, 0.13, z + uz, 0, 1, 0, 1, 0, c.r, c.g, c.b)
+      const v2 = b.vert(x + ux, 0.13 + h, z + uz, 0, 1, 0, 1, 1, c.r, c.g, c.b)
+      const v3 = b.vert(x - ux, 0.13 + h, z - uz, 0, 1, 0, 0, 1, c.r, c.g, c.b)
+      b.quad(v0, v1, v2, v3)
+    }
+  }
+  function buildFieldLot(lot, ctx) {
+    const rng2 = mulberry32(level.hash2(level.seed ^ 0x77a1, lot.lx, lot.lz) >>> 0)
+    const nx = lot.nx, nz = lot.nz            // (0, 1): out toward the street
+    const tx = -nz, tz = nx
+    const wLot = lot.x1 - lot.x0, dLot = lot.z1 - lot.z0
+    const pathW = 1.7
+    // the lot itself: mown verge, then the crop standing in it
+    pbox('lawn', 0x5f6a4c, wLot, 0.1, dLot, lot.cx, 0.055, lot.cz, 0, 3)
+    for (let z = lot.z0 + 0.5; z < lot.z1 - 0.5; z += 0.62) {
+      for (let x = lot.x0 + 0.5; x < lot.x1 - 0.5; x += 0.52) {
+        if (Math.abs((x - lot.cx) * tx + (z - lot.cz) * tz) < pathW / 2 + 0.25) continue
+        if ((z - lot.z0) < 0.9) continue
+        const along = (x - lot.cx) * tx + (z - lot.cz) * tz
+        const outwd = (x - lot.cx) * nx + (z - lot.cz) * nz
+        if (outwd > dLot / 2 - 1.1) continue
+        const h = 0.62 + rng2() * 0.34
+        wheatTuft(x + (rng2() - 0.5) * 0.3, z + (rng2() - 0.5) * 0.3, 0.6 + rng2() * 0.3, h,
+          rng2() * Math.PI * 2, rng2() < 0.5 ? 0x9a8a52 : 0x8e7f4a)
+        void along
+      }
+    }
+    // the gravel walk in off the street
+    pbox('walk', 0x8a8478, pathW, 0.14, dLot / 2 + 0.4, lot.cx, 0.09, lot.cz + nz * dLot / 4, 0, 2)
+    // posts and rails either side of the path down to the stile
+    for (const s of [-1, 1]) {
+      pbox('wood', 0x6a6252, 0.1, 0.9, 0.1, lot.cx + tx * s * (pathW / 2 + 0.15), 0.55, lot.cz + nz * (dLot / 4 + 1.4), 0, 1.4)
+    }
+    // the stile: three steps and a top rail you put your hand on
+    const sx = lot.cx, sz = lot.cz + nz * (dLot / 4)
+    for (const s of [-1, 1]) {
+      pbox('wood', 0x7a6a52, 0.16, 1.25, 0.16, sx + tx * s * (pathW / 2 + 0.2), 0.62, sz, 0, 1.4)
+    }
+    for (const y of [0.42, 0.76, 1.1]) pbox('wood', 0x8a7a5c, pathW + 0.5, 0.11, 0.12, sx, y, sz, 0, 1.4)
+    pbox('wood', 0x8a7a5c, pathW + 0.5, 0.09, 0.34, sx, 1.16, sz, 0, 1.4)
+    // a lamp-less little board, so the way reads from the street
+    pbox('wood', 0x5a4a34, 0.09, 1.3, 0.09, sx + tx * (pathW / 2 + 1.1), 0.65, lot.cz + nz * (dLot / 4 + 2.2), 0, 1.4)
+    pbox('paper', 0xc0b48c, 0.7, 0.34, 0.04, sx + tx * (pathW / 2 + 1.1), 1.12, lot.cz + nz * (dLot / 4 + 2.2), 0, 1.2)
+    ctx.uses.push({
+      rec: { kind: 'fieldGate', prompt: 'Climb the <b>stile</b> into the wheat' },
+      x: sx, y: 1.0, z: sz, w: pathW + 0.5, h: 1.7, d: 1.4
+    })
+  }
+
   // Sign plate, both faces, mounted on its own post.
   function buildSign(sg, ctx) {
     const big = sg.kind === 'arrow'
@@ -673,7 +736,7 @@ export function buildLevel9(level, tex) {
     }
 
     // ---- the block's own ground dressing ----
-    for (const lot of cell.lots) buildYard(lot, rng)
+    for (const lot of cell.lots) { if (lot.field) buildFieldLot(lot, ctx); else buildYard(lot, rng) }
     for (const h of cell.houses) buildHouse(h, ctx)
     for (const tr of cell.trees) buildTree(tr, ctx.colliders, 'near')
 

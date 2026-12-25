@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%209%20%2B%2069%20%2B%20154-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%209%20%2B%2010%20%2B%2069%20%2B%20154-8ea6ff)
 
 ---
 
@@ -324,11 +324,87 @@ few lamps still burning and the porches of houses nobody is in.
   whole trick of the level, and it is the same trick on every street in it:
   there are as many ways out as there are streets, and a hundred miles of them
   going north. Walking back south over the same line does nothing at all.
-  **Coming soon.** *(The wiki's walkways out into the grass fields — to
-  Level 9.1 and, off the path, Level 10 — are not built yet.)*
+- **The walkway out (to Level 10).** On your own arrival block the north-east
+  lot is not a yard: a gravel path runs in off the top street, a **stile**
+  crosses it, and **wheat stands on the far side** — the only warm colour on
+  the whole street. Climb the stile (`E`) and you step out of midnight into
+  Level 10. It is the wiki's own way in: *walkways in Level 9 that lead to
+  grass fields may lead one to this level.* **Coming soon:** the other
+  walkway on the page (Level 9.1) is not built.
 
 Level 9 is reached from **Level 5** (the dark oak door in the Main Hall) and is
 also selectable from the title screen for a direct run.
+
+### LEVEL 10 — “Bumper Crop” · Survival Difficulty 1
+
+- Low Environmental Risk. Unsecure. **No Hostile Entities.**
+
+For a moment you think you have escaped. An **endless pasture of wheat and
+barley**, cut into plots by lines of trees and shrubbery that all stand at
+exactly the same height, under a **flat leaden sky that never changes** — no
+sun, no night, no shadow moving anywhere. Light rain comes and goes in
+twenty-minute spells and changes nothing. The only clock is the wind going
+over the crop in long slow waves.
+
+- **The field is infinite.** Like the suburb it is streamed: 48 m plots are
+  built around you as you walk and taken down behind you, so the crop runs to
+  the fog in every direction and there is no edge to reach. Every plot is a
+  pure function of its cell — the crop, the hedgerow, the barn, the lake,
+  the mounds, all of it — so a plot you walk away from comes back exactly as
+  you left it. **The crop sways**: the wind is a shader on the wheat, so the
+  whole field goes over at once when a gust comes through.
+- **The hedgerows.** Lines of trees and shrubbery divide the plots. The wiki
+  is oddly insistent about them: the species vary, the heights do not — none
+  of them ever outgrows another. They are walkable-through, and the trunks
+  are the only thing out here that stops you.
+- **Barns, stables, sheds.** Empty board buildings with stone sills, hay
+  lofts and ladders still against them, standing around the plots with **wood
+  and nails still in them**. The **barns and stables you can walk into** —
+  through a cart-wide doorway in the south wall — and inside you will find
+  what a wanderer could carry: Almond Water, Energy Bars, batteries, and
+  sometimes a page left for you. A barn's interior is the level's safe
+  ground. The **sheds are padlocked**; knocking gets you nothing.
+- **The lakes.** Water stands in the low ground at **one consistent
+  elevation** — the soil here will not take it — and the shore around each
+  one is bare dirt and grass the plough never touches. The wiki had it
+  tested: **safe to drink**, no algae, nothing living in it but microbes, and
+  an earthy taste. `E` at the shore stone to drink: it settles your nerves.
+  Wading through the middle costs you speed. *(The water goes somewhere else
+  on the page — the aquatic levels — but nothing is built down there yet.)*
+- **The worm mounds.** The level's one hazard, and the wiki is blunt about
+  it. Heaps of turned soil sit in every plot with **something under them**.
+  `E` digs: one spadeful gets you what somebody buried — a jar, a bar, a
+  battery, a page — and fills the hole. **Dig the same hole a second time,
+  past a metre, and the soil comes up**: a metre is all the dirt there is, and
+  under it is a mass of worms with no bottom to it. They come out all at once,
+  over your hands and your boots, looking for skin — a hard sanity hit and a
+  shove onto your back in the wheat. One dig is a gamble worth taking. Two is
+  how people from the survey teams stop putting their hands in water.
+- **The canola.** A patch of yellow flowers in the gold, exactly where the
+  wiki says one turns up. Stepping into it is offered, and it does not take
+  you anywhere: Level 184 is not built. The patch is real, though, and it is
+  the only yellow in the level.
+- **The way out: the road.** Dirt tracks run through the pasture — **two ruts
+  and a strip of grass down the middle**, the way a road looks when cars use
+  it, except that no car has ever been seen here. Nothing sown on them
+  germinates; they do not regrow. **Find a track and follow it north.** Every
+  board beside it says **LEVEL 11** and counts the metres down; at **320 m**
+  the track runs under a pair of posts and a **LEVEL 11 board**, with a wire
+  fence running out either side and a curtain of mist standing under it. Walk
+  under the board, on the track, and you are out. That is the wiki's exit and
+  the only one built: *finding a road and following it for a prolonged period
+  may eventually lead one to Level 11.* Walking 320 m anywhere else does
+  nothing. **Coming soon:** Level 11, on the other side of the mist.
+
+**Rain and fog** are the level's weather and its only real pressure: the fog
+thickens while it rains and lifts again after, the crop gets a grey sheen, and
+standing out in it drains sanity slowly. There is no night to wait for, no
+power to fail, and nothing that hunts you. Level 10 is the safest level in the
+game — and the one you are most likely to simply walk around in for an hour.
+
+Level 10 is reached from **Level 9** (the stile in the arrival block's
+north-east lot — climb it and keep walking) and is also selectable from the
+title screen for a direct run.
 
 ### LEVEL 69 — “The Road Trip of Affliction” · Survival Difficulty Unknown
 
@@ -548,7 +624,9 @@ src/
       level5.js               Level 5 gen: hotel corridor maze + Beverly Room + Boiler Room, guest doors, speakers, moth nests
       buildLevel5.js          Level 5 meshes: mahogany halls, ballroom chandelier + Mahjong, boiler machinery, steam, deathmoths, jazz
       level9.js               Level 9 gen: an INFINITE suburb — pure per-cell generator (hash(seed,kx,kz)) for blocks, houses, trees, lamps, poles, mist, arrow boards and the LEVEL 11 exit rows
-      buildLevel9.js          Level 9 meshes: 36 m tiles streamed around the player (detail ring + silhouette ring), per-tile colour bins, instanced ground patch, lamps + haloes + wet pools, mist + The Mangled, interiors, gantries
+      buildLevel9.js          Level 9 meshes: 36 m tiles streamed around the player (detail ring + silhouette ring), per-tile colour bins, instanced ground patch, lamps + haloes + wet pools, mist + The Mangled, interiors, gantries, the field-lot stile to Level 10
+      level10.js              Level 10 gen: an INFINITE pasture — pure per-cell generator (hash(seed,kx,kz)) for crop, hedgerows, barns/stables/sheds, lakes, canola, worm mounds, mile boards, ns/ew dirt tracks, fog
+      buildLevel10.js         Level 10 meshes: 48 m tiles streamed around you, per-tile bins, alpha-tested crop tufts with a wind shader, barns you can enter, lakes + reeds, rain/mist instances, worm eruption, the LEVEL 11 track gate
       level69.js              Level 69 gen: the highway, nine abandoned cars, lamp standards, the service tunnel
       buildLevel69.js         Level 69 meshes: road/walls/cars in the fog, hazard lights, the Beings From Above, tunnel
       level154.js             Level 154 gen: black corridor maze + five symbol-doored laser rooms

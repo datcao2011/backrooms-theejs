@@ -650,6 +650,64 @@ Do not enter the houses with two front doors. We are still counting how many the
 
 — M.E.G. Outpost Survey Team`, 
   },
+  'l10-arrival': {
+    title: '— folded into a nail tin, in the first barn —',
+    body: `So you came over the stile too. Sit down on the hay bale, you look like you need it.
+
+This is Level 10. Everyone up top calls it \"Bumper Crop\" and everyone is very impressed that there is a farm on this side of things, as if a farm were the same as being safe. It is safe. Mostly. That is the trouble.
+
+The sky does not change. Not for the night, not for the season. It is the same grey at what should be dawn as it is at what should be dusk, and after a week you stop counting and start watching the crop instead, because the crop is the only thing here that moves.
+
+There are barns. There are sheds with nails in them. There is water in the low places, clean and cold and tasting of the ground. Help yourself to all of it.
+
+And do not dig deep. One spadeful is a gamble you can survive. Past a metre you find out what the soil is standing on.
+
+— W.`,
+  },
+  'l10-field': {
+    title: '— under a stone at the corner of a barley plot —',
+    body: `I have walked this level for eleven days and I can tell you the shape of it: wheat, barley, a line of trees, more wheat. The plots all come out the same size. The trees all come out the same height, whichever species you name — they do not outgrow each other, they just stand there being exactly as tall as each other.
+
+The wind is the only clock. It comes over the crop in long slow waves, and between waves the field holds its breath, and you can hear your own blood.
+
+There is a game I used to play at home. Put an apple core on the step, watch it every day until it is not an apple core any more. I tried it here. Three weeks, and it was still an apple core. Something came up out of the soil in the night and ate it, and then went back down and left the shape of it pressed into the dirt, which is somehow worse than rot.
+
+Do not try the canola. I know what the page says. I am telling you not to.
+
+— W.`,
+  },
+  'l10-worms': {
+    title: '— nailed to a fence post, the nail rusted through the paper —',
+    body: `READ THIS BEFORE YOU DIG.
+
+The soil on this level is one metre deep. I am not being poetic. One metre of dirt, and then you are through it, and under the dirt there is no rock and no clay, there is only worms — a mass of them, moving, in the dark, with no bottom to it that anyone has found.
+
+Dig a small hole and you can take what is in it. Somebody has buried things out here for years: jars, bars, batteries, pages. Take them and fill the hole back in.
+
+Dig deeper than a metre and they come up. All of them, at once, over your hands and your boots and up your sleeves, and they are not curious, they are looking for somewhere to be. Two people from my group went in for that. One of them is fine. One of them still will not put her hands in water.
+
+Carry a spade, not a pick. Fill your holes.
+
+— W.`,
+  },
+  'l10-road': {
+    title: '— pinned under a mile board with a roofing nail —',
+    body: `M.E.G. FIELD NOTE — SURVEY 10/07 — BUMPER CROP
+
+Access: walkways out of the Level 9 suburb that end in grass rather than a yard. There is one on the arrival block there, north-east lot: gravel path, stile, wheat. Step over the stile and you are here.
+
+Conditions: permanent overcast. No mains, no lamps, no night. Light rain, 20-40 minute intervals, no thunder. Fog in the low ground at all hours. Ambient temperature 11°C, dead stable.
+
+Water: drinkable. Earthy. No algae, no fauna, microbial load negligible. Lakes all sit at the same elevation — the soil will not take the water, which is worth thinking about.
+
+Entity: none confirmed, other than the worms beneath the topsoil. One metre of soil, then them. Do not excavate past a metre.
+
+Exit: the dirt tracks. Two ruts, a strip of grass down the middle, and they do not regrow where they have been driven on — nothing sown on them will germinate. Follow one north for a long time, past the boards, and it hands you to Level 11. The boards count the metres for you. Keep to the track.
+
+No outposts. It is not worth building one here; the way out is a road, not a settlement.
+
+— M.E.G. Outpost Survey Team`,
+  },
   'l69-fragment': {
     title: 'OBJECT 69 — THE FRAGMENT OF DESTIVINATIA · hidden compartment, under the seat',
     body: `The compartment is where nobody thinks to look: bottom centre of the car, under the seat, under the carpet, a slot cut to one shape and no other.

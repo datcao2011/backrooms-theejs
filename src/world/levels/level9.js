@@ -153,6 +153,18 @@ export function buildCell(seed, kx, kz) {
       })
     }
   }
+  // The walkway out of the suburb. On the arrival block the north-east lot is
+  // not a yard at all: it is a gravel path, a stile, and wheat standing on the
+  // far side of it. (Wiki: walkways in Level 9 that lead to grass fields may
+  // lead one to Level 10.) The lot faces north, out onto the block's top street.
+  const fieldLot = isArrival ? cell.lots[3] : null
+  if (fieldLot) {
+    fieldLot.field = true
+    fieldLot.dir = 3; fieldLot.nx = 0; fieldLot.nz = 1
+    fieldLot.fence = null; fieldLot.hedge = false; fieldLot.mailbox = false
+    fieldLot.drive = 0; fieldLot.bushes = []
+  }
+
   const arrivalLot = isArrival ? cell.lots[0] : null
   if (arrivalLot) {
     // the street you step out onto has to be the one on the wiki page: lamps
@@ -167,6 +179,7 @@ export function buildCell(seed, kx, kz) {
   // ---------- houses ----------
   const pOccupy = isArrival ? 1 : 0.8
   for (const lot of cell.lots) {
+    if (lot.field) continue
     const forced = lot === arrivalLot || (kx === ARRIVAL_KX - 1 && kz === ARRIVAL_KZ && lot.lx === 1)
     if (!forced && rng() >= pOccupy) continue
     const n = { x: lot.nx, z: lot.nz }

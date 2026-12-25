@@ -1119,7 +1119,150 @@ export function makeTextures() {
     }, { srgb: false, repeat: true })
   }
 
+  // ===================== Level 10 — “Bumper Crop” =====================
+  // A tuft of standing crop, drawn near-white so the per-cell tint decides
+  // whether it is wheat gold, barley pale or canola yellow. Alpha-tested: the
+  // field stays in the opaque pass, one draw call per tile.
+  const cropSprig = canvasTex(256, (ctx, S) => {
+    ctx.clearRect(0, 0, S, S)
+    const baseX = S * 0.5, baseY = S * 0.99
+    for (let i = 0; i < 13; i++) {
+      const t = (i / 12) * 2 - 1
+      const topX = baseX + t * S * 0.29 + (Math.random() - 0.5) * 14
+      const topY = S * (0.05 + Math.random() * 0.34)
+      const bend = (Math.random() - 0.5) * 26
+      const stem = 200 + Math.random() * 40
+      ctx.strokeStyle = `rgba(${stem | 0},${(stem * 0.97) | 0},${(stem * 0.84) | 0},0.92)`
+      ctx.lineWidth = 2 + Math.random() * 1.8
+      ctx.beginPath()
+      ctx.moveTo(baseX + t * 7, baseY)
+      ctx.quadraticCurveTo(baseX + t * S * 0.17 + bend, (baseY + topY) / 2, topX, topY)
+      ctx.stroke()
+      // the ear: a run of fat little grains up the last third of each stem
+      const ears = 6 + ((Math.random() * 4) | 0)
+      for (let k = 0; k < ears; k++) {
+        const u = k / ears
+        const x = topX + bend * 0.14 * u + (k % 2 ? 3.0 : -3.0)
+        const y = topY + u * S * 0.17
+        ctx.fillStyle = `rgba(255,252,236,${0.5 + Math.random() * 0.5})`
+        ctx.beginPath()
+        ctx.ellipse(x, y, 2.5, 5.4, (k % 2 ? 0.42 : -0.42), 0, 7)
+        ctx.fill()
+      }
+    }
+    // a few bent, broken stems: a real field is not a brush
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = 'rgba(190,186,158,0.8)'
+      ctx.lineWidth = 2.2
+      ctx.beginPath()
+      const x = S * (0.25 + Math.random() * 0.5)
+      ctx.moveTo(x, baseY)
+      ctx.quadraticCurveTo(x + 22, S * 0.62, x + 44, S * 0.8)
+      ctx.stroke()
+    }
+  })
+
+  // Field soil: bare, stubbled earth between the drills — the crop ground the
+  // whole level is tinted from.
+  const fieldSoil = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#8a7a5e'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 42000, ['#9c8b6b', '#6e6048', '#a89877', '#5e5340'], 0.2, 0.75, 2.3)
+      // cut straw left standing in the stubble
+      for (let i = 0; i < 2200; i++) {
+        const x = Math.random() * S, y = Math.random() * S
+        ctx.strokeStyle = `rgba(${186 + Math.random() * 50 | 0},${166 + Math.random() * 40 | 0},${118 + Math.random() * 40 | 0},0.4)`
+        ctx.lineWidth = 1.1
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random() - 0.5) * 6, y - 3 - Math.random() * 6); ctx.stroke()
+      }
+      // the drills themselves: faint, dead straight, and the plot's only ruler
+      for (let c = 0; c < 6; c++) {
+        const x = c * (S / 6)
+        const g = ctx.createLinearGradient(x - 6, 0, x + 6, 0)
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(40,32,20,0.2)'); g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = g; ctx.fillRect(x - 6, 0, 12, S)
+      }
+      dampBlotches(ctx, S, 9, 'rgba(22,18,12,1)', 0.3)
+      dampBlotches(ctx, S, 5, 'rgba(96,112,64,1)', 0.14)   // weeds in the wet corners
+    }, { repeat: true }),
+    bump: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 30000, ['#5a5a5a', '#aeaeae', '#6e6e6e'], 0.3, 0.9, 2.2)
+      for (let i = 0; i < 1400; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#9a9a9a' : '#6a6a6a'
+        ctx.fillRect(Math.random() * S, Math.random() * S, 2, 1)
+      }
+    }, { srgb: false, repeat: true })
+  }
+
+  // Lake water: long shallow waves, no foam, nothing living in it.
+  const lakeWater = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#8f9d97'; ctx.fillRect(0, 0, S, S)
+    for (let i = 0; i < 90; i++) {
+      const y = Math.random() * S
+      ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(214,222,216,0.30)' : 'rgba(96,110,104,0.30)'
+      ctx.lineWidth = 1 + Math.random() * 3.4
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      for (let x = 0; x <= S; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.03 + i) * (3 + Math.random() * 4))
+      ctx.stroke()
+    }
+    dampBlotches(ctx, S, 6, 'rgba(40,52,48,1)', 0.22)
+  }, { repeat: true })
+
+  // Daylight grass for the hedgerows and verges (Level 9's lawn map is painted
+  // for midnight and would read as black under this level's overcast).
+  const fieldGrass = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#6f7f4a'; ctx.fillRect(0, 0, S, S)
+    for (let i = 0; i < 46000; i++) {
+      const x = Math.random() * S, y = Math.random() * S
+      ctx.fillStyle = ['rgba(126,146,84,0.55)', 'rgba(88,104,58,0.55)', 'rgba(150,162,102,0.4)'][(Math.random() * 3) | 0]
+      ctx.globalAlpha = 0.3 + Math.random() * 0.6
+      ctx.fillRect(x, y, 1.2, 1 + Math.random() * 2.6)
+    }
+    ctx.globalAlpha = 1
+    dampBlotches(ctx, S, 9, 'rgba(58,68,38,1)', 0.3)
+    dampBlotches(ctx, S, 4, 'rgba(150,148,104,1)', 0.16)   // dry, sun-bleached patches
+    speckle(ctx, S, 3000, ['#c8c48e', '#7a8a52'], 0.15, 0.4, 1.6)
+  }, { repeat: true })
+
+  // The mile boards: one painted plank sign, read at range through the rain.
+  const fieldSigns = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#2f4034'; ctx.fillRect(0, 0, S, S)
+    // weathered paint, grime running down from the top edge
+    speckle(ctx, S, 24000, ['#37493c', '#28362c', '#4a5c4c'], 0.2, 0.7, 2.4)
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = 'rgba(20,28,22,0.18)'
+      const x = Math.random() * S
+      ctx.fillRect(x, 0, 2 + Math.random() * 8, 40 + Math.random() * 220)
+    }
+    ctx.strokeStyle = '#e8e6d6'; ctx.lineWidth = 9
+    ctx.strokeRect(22, 22, S - 44, S - 44)
+    ctx.fillStyle = '#efeee0'
+    ctx.font = 'bold 74px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText('LEVEL 11', S / 2, 168)
+    // the arrow: north, and only ever north
+    ctx.beginPath()
+    ctx.moveTo(S / 2, 218); ctx.lineTo(S / 2, 400)
+    ctx.lineWidth = 18; ctx.strokeStyle = '#efeee0'; ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(S / 2, 214); ctx.lineTo(S / 2 - 52, 292); ctx.lineTo(S / 2 + 52, 292); ctx.closePath()
+    ctx.fill()
+    ctx.font = 'bold 44px monospace'
+    ctx.fillText('KEEP TO THE TRACK', S / 2, 452)
+    // scratches and a little mud
+    for (let i = 0; i < 40; i++) {
+      ctx.strokeStyle = `rgba(${200 + Math.random() * 40 | 0},${200 + Math.random() * 40 | 0},${190 + Math.random() * 40 | 0},0.16)`
+      ctx.lineWidth = 1
+      const x = Math.random() * S, y = Math.random() * S
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.random() * 40 - 20, y + Math.random() * 10 - 5); ctx.stroke()
+    }
+    dampBlotches(ctx, S, 4, 'rgba(80,70,46,1)', 0.22)
+  })
+
   return {
+    cropSprig, fieldSoil, fieldGrass, lakeWater, fieldSigns,
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,
     utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,
