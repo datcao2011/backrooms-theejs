@@ -493,14 +493,18 @@ The title screen is a **Liminal Space / VHS found-footage** interface: the live
 three.js scene of Level 0 keeps drifting behind a thin UI (no opaque card), with
 a subtle vignette, faint scanlines and CSS film grain over it. Branding sits
 top-left (`Backrooms ThreeJS` + the muted `Backrooms wikidot playable in webGL`
-watermark); the four primary actions — **START**, **SETTINGS**, **WIKIDOT**,
-**ABOUT** — stack vertically on the left so the right of the screen shows the
-world. Buttons slide/fade in staggered, shift horizontally on hover with a crisp
-left highlight bar and a fluorescent flicker, and the START panel is a clean
-level dossier + seed bar. **SETTINGS** opens a translucent `backdrop-filter`
-modal with working **Graphics Quality** (Low/Med/High), **Master Volume**,
-**Resolution Scale** (50–100 %) and **Look Sensitivity** controls (persisted to
-`localStorage`); **ABOUT** shows the dossier, controls and lore attribution.
+watermark); the five primary actions — **START**, **SETTINGS**, **WIKIDOT**,
+**CHANGE LOG**, **ABOUT** — stack vertically on the left so the right of the
+screen shows the world. Buttons slide/fade in staggered, shift horizontally on
+hover with a crisp left highlight bar and a fluorescent flicker, and the START
+panel is a clean level dossier + seed bar. **SETTINGS** opens a translucent
+`backdrop-filter` modal with working **Graphics Quality** (Low/Med/High),
+**Master Volume**, **Resolution Scale** (50–100 %) and **Look Sensitivity**
+controls (persisted to `localStorage`); **CHANGE LOG** shows a concise,
+newest-first summary of the Git milestones with dates and times in UTC+7;
+**ABOUT** shows the dossier, controls and lore attribution. The **CHANGE LOG**
+is updated after every completed change with a short description and its date/time
+in UTC+7.
 The layout is responsive down to landscape mobile (`100dvh` + safe-area insets).
 
 A looping **menu track** (`src/audio/menu.mp3`) plays behind the menu — it

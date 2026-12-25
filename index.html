@@ -87,8 +87,11 @@
         <a class="navBtn" id="navWikidot" href="https://backrooms-wiki.wikidot.com/" target="_blank" rel="noopener noreferrer">
           <span class="navIdx">03</span><span class="navLabel">WIKIDOT</span><span class="navBar"></span>
         </a>
+        <button class="navBtn" id="navChangelog" type="button">
+          <span class="navIdx">04</span><span class="navLabel">CHANGE LOG</span><span class="navBar"></span>
+        </button>
         <button class="navBtn" id="navAbout" type="button">
-          <span class="navIdx">04</span><span class="navLabel">ABOUT</span><span class="navBar"></span>
+          <span class="navIdx">05</span><span class="navLabel">ABOUT</span><span class="navBar"></span>
         </button>
       </nav>
 
@@ -163,7 +166,7 @@
     </div>
 
     <!-- ======================= ABOUT MODAL ======================= -->
-    <div id="aboutModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="About">
+    <div id="aboutModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="ABOUT">
       <div class="modalCard">
         <div class="modalHead">
           <span class="modalKicker">DOSSIER // FIELD NOTES</span>
@@ -181,6 +184,79 @@
           <div class="aboutSection">LORE</div>
           <div class="citation">Lore adapted from “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned Utility Halls”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Entity 5 — Clumps”, “Entity 8 — Hounds”, “Object 1 — Almond Water”, “Object 17 — Liquid Silence” &amp; “Object 56 — The Ultimate Backrooms Cookbook”, Backrooms Wikidot (CC BY-SA 3.0). Fan-made prototype — not affiliated.</div>
         </div>
+      </div>
+    </div>
+
+    <!-- ======================= CHANGE LOG MODAL ======================= -->
+    <div id="changelogModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="CHANGE LOG">
+      <div class="modalCard changelogCard">
+        <div class="modalHead">
+          <span class="modalKicker">COMMIT LOG // UTC+7</span>
+          <button class="modalClose" data-close="changelog" type="button" aria-label="Close">✕</button>
+        </div>
+        <p class="changelogIntro">Selected milestones from the Git history, newest first. Related commits are grouped; times are UTC+7.</p>
+        <ol class="changelogList">
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T15:28:24+07:00">25 Dec 2026 · 15:28</time>
+            <p class="changelogText"><b>Interface</b> — Uppercased CHANGE LOG/ABOUT labels; added the rule to log every completed change.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T14:22:19+07:00">25 Dec 2026 · 14:22–14:52</time>
+            <p class="changelogText"><b>Level 9</b> — Trees, power lines and working lamps; infinite streamed suburb with LEVEL 11 gantries; fixed white tree materials.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T13:31:11+07:00">25 Dec 2026 · 13:31</time>
+            <p class="changelogText"><b>Level 9</b> — The Suburbs added behind Level 5’s dark oak door.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-25T11:29:22+07:00">25 Dec 2026 · 11:29–13:05</time>
+            <p class="changelogText"><b>Fixes</b> — Level 69 headlights/cones, HUD text collisions, and Level 3’s octagon-bulb render loop.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-24T22:41:06+07:00">24 Dec 2026 · 22:41</time>
+            <p class="changelogText"><b>Level 69</b> — The Road Trip of Affliction added.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-24T19:58:52+07:00">24 Dec 2026 · 19:58–20:50</time>
+            <p class="changelogText"><b>Level 5</b> — Guest rooms, reception and furnished corridors; ceiling lighting and clipping fixes.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-24T15:07:23+07:00">24 Dec 2026 · 15:07–15:55</time>
+            <p class="changelogText"><b>Level 5</b> — Terror Hotel added, with its hotel music.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-24T14:38:58+07:00">24 Dec 2026 · 14:38–14:59</time>
+            <p class="changelogText"><b>Level 154</b> — The Laser Game added; distinct doors and jump-over lasers.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-24T13:13:53+07:00">24 Dec 2026 · 13:13–13:59</time>
+            <p class="changelogText"><b>Interface</b> — Liminal/VHS main menu; looping menu music fades out on entry.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-24T11:48:51+07:00">24 Dec 2026 · 11:48–11:56</time>
+            <p class="changelogText"><b>Level 3</b> — Darker ambient floors; electrified sludge pools and snapped live wires.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-24T11:24:46+07:00">24 Dec 2026 · 11:24–11:40</time>
+            <p class="changelogText"><b>Level 4</b> — Abandoned Office added; desk pickups and Level 3 doorway fixes.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-23T23:08:56+07:00">23 Dec 2026 · 23:08</time>
+            <p class="changelogText"><b>Level 3</b> — Electrical Station added.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-23T22:30:52+07:00">23 Dec 2026 · 22:30</time>
+            <p class="changelogText"><b>Level 2</b> — Abandoned Utility Halls added.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-23T16:50:30+07:00">23 Dec 2026 · 16:50–18:05</time>
+            <p class="changelogText"><b>Level 1</b> — Habitable Zone, level picker, documentation and exit/darkness fixes.</p>
+          </li>
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-23T12:34:39+07:00">23 Dec 2026 · 12:34–13:01</time>
+            <p class="changelogText"><b>Foundation</b> — Playable Level 0, GitHub Pages/iOS fixes, note-reader fix, darker lighting and iPhone Coming Soon layout.</p>
+          </li>
+        </ol>
       </div>
     </div>
 
