@@ -768,6 +768,8 @@ const mainNav = $('mainNav')
 const startPanel = $('startPanel')
 const settingsModal = $('settingsModal')
 const aboutModal = $('aboutModal')
+const changelogModal = $('changelogModal')
+const menuModals = { settings: settingsModal, about: aboutModal, changelog: changelogModal }
 
 function openStartPanel() {
   startPanel.classList.remove('hidden')
@@ -788,20 +790,22 @@ $('startClose').addEventListener('click', closeStartPanel)
 function openModal(el) { el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('open')) }
 function closeModal(el) { el.classList.remove('open'); setTimeout(() => el.classList.add('hidden'), 300) }
 $('navSettings').addEventListener('click', () => { closeStartPanel(); openModal(settingsModal) })
+$('navChangelog').addEventListener('click', () => { closeStartPanel(); openModal(changelogModal) })
 $('navAbout').addEventListener('click', () => { closeStartPanel(); openModal(aboutModal) })
 for (const btn of document.querySelectorAll('.modalClose')) {
   btn.addEventListener('click', () => {
-    closeModal(btn.getAttribute('data-close') === 'settings' ? settingsModal : aboutModal)
+    const modal = menuModals[btn.getAttribute('data-close')]
+    if (modal) closeModal(modal)
   })
 }
 // clicking the dim backdrop (not the card) closes the modal
-for (const m of [settingsModal, aboutModal]) {
+for (const m of Object.values(menuModals)) {
   m.addEventListener('pointerdown', (e) => { if (e.target === m) closeModal(m) })
 }
 document.addEventListener('keydown', (e) => {
   if (e.code !== 'Escape') return
-  if (settingsModal.classList.contains('open')) closeModal(settingsModal)
-  else if (aboutModal.classList.contains('open')) closeModal(aboutModal)
+  const openModalEl = Object.values(menuModals).find((modal) => modal.classList.contains('open'))
+  if (openModalEl) closeModal(openModalEl)
   else if (!startPanel.classList.contains('hidden')) closeStartPanel()
 })
 

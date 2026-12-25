@@ -79,6 +79,7 @@ button{font-family:inherit;cursor:pointer;}
 .navBtn:nth-child(2){animation-delay:.18s}
 .navBtn:nth-child(3){animation-delay:.26s}
 .navBtn:nth-child(4){animation-delay:.34s}
+.navBtn:nth-child(5){animation-delay:.42s}
 .navIdx{font-size:.62em;letter-spacing:.1em;color:var(--ui-faint);min-width:1.8em;}
 .navLabel{position:relative;white-space:nowrap;}
 /* crisp highlight bar on the left */
@@ -140,7 +141,7 @@ button{font-family:inherit;cursor:pointer;}
   transform:skewX(-18deg);transition:left .5s ease;}
 .enterBtn:hover::after{left:120%;}
 
-/* ---- shared modal (SETTINGS / ABOUT) ---- */
+/* ---- shared modal (SETTINGS / ABOUT / CHANGE LOG) ---- */
 .modal{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;
   padding:calc(env(safe-area-inset-top) + 3vmin) calc(env(safe-area-inset-right) + 3vmin)
           calc(env(safe-area-inset-bottom) + 3vmin) calc(env(safe-area-inset-left) + 3vmin);
@@ -193,6 +194,16 @@ button{font-family:inherit;cursor:pointer;}
 .controlsGrid b{background:rgba(232,228,201,.08);border:1px solid var(--ui-line);border-bottom-width:2px;
   padding:1px 6px;border-radius:1px;color:var(--ui-ink);font-size:11px;}
 .citation{font-family:var(--ui-mono);font-size:10.5px;color:var(--ui-faint);line-height:1.55;}
+
+/* change log */
+.changelogCard{width:min(92vw,640px);}
+.changelogIntro{font-family:var(--ui-mono);font-size:10.5px;line-height:1.6;color:var(--ui-muted);margin:0 0 12px;}
+.changelogList{list-style:none;margin:0;padding:0;}
+.changelogItem{display:grid;grid-template-columns:180px minmax(0,1fr);gap:14px;padding:10px 0;border-top:1px solid var(--ui-line);}
+.changelogItem:first-child{border-top:0;padding-top:0;}
+.changelogTime{font-family:var(--ui-mono);font-size:10.5px;line-height:1.5;color:var(--ui-accent);white-space:nowrap;}
+.changelogText{font-family:var(--ui-mono);font-size:11.5px;line-height:1.55;color:rgba(232,228,201,.8);margin:0;}
+.changelogText b{color:var(--ui-ink);font-weight:600;}
 
 /* ---------- PAUSE / COMING SOON ---------- */
 #pauseOverlay{position:fixed;inset:0;z-index:65;display:flex;align-items:center;justify-content:center;
@@ -304,6 +315,8 @@ body.touch #hotbar{bottom:10px;transform:translateX(-50%) scale(.86);transform-o
 body.touch #itemName{bottom:96px;}
 
 @media (max-width:640px){
+  .changelogItem{grid-template-columns:1fr;gap:4px;}
+  .changelogTime{white-space:normal;}
   .lvlBtn{padding:7px 9px;letter-spacing:.06em;white-space:nowrap;}
   .controlsGrid{grid-template-columns:repeat(2,1fr);}
   .sidePanel{width:min(80vw,430px);}
