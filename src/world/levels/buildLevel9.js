@@ -106,6 +106,10 @@ export function buildLevel9(level, tex) {
   MAT.trim = stdVC({ roughness: 0.62, metalness: 0.04 })
   MAT.wood = stdVC({ map: tex.hotelWood, roughness: 0.82, metalness: 0.03 })
   MAT.metal = stdVC({ map: tex.rust, roughness: 0.48, metalness: 0.72 })
+  // Trees: bark is a matte near-black at midnight, and the canopy is faceted so
+  // the street reads as separate crowns instead of one smooth green mass.
+  MAT.bark = stdVC({ roughness: 0.96, metalness: 0 })
+  MAT.canopy = stdVC({ roughness: 1, metalness: 0, flatShading: true })
   MAT.foliage = stdVC({ map: tex.lawn.map, roughness: 1, metalness: 0 })
   MAT.glass = stdVC({ color: 0x05070a, roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.74 })
   MAT.paper = stdVC({ map: tex.paper, roughness: 0.92, metalness: 0, side: THREE.DoubleSide })
@@ -123,6 +127,7 @@ export function buildLevel9(level, tex) {
   })
 
   // ---------- the sink: whatever cell is being built right now ----------
+  const warnedBins = new Set()
   let SINK = null
   function B(name) {
     let b = SINK.get(name)
@@ -1051,7 +1056,18 @@ export function buildLevel9(level, tex) {
       const geo = b.toGeometry()
       if (!geo) continue
       const def = BIN_DEFS[name] || { cast: true, receive: true }
-      const mesh = new THREE.Mesh(geo, MAT[name])
+      // A bin with no material used to get three's default white unlit
+      // MeshBasicMaterial — every tree in the suburb glowing like a lamp. Say
+      // so loudly and fall back to something dark instead of shining.
+      let mat = MAT[name]
+      if (!mat) {
+        if (!warnedBins.has(name)) {
+          warnedBins.add(name)
+          console.warn(`buildLevel9: no material for bin "${name}" — falling back to "trim"`)
+        }
+        mat = MAT.trim
+      }
+      const mesh = new THREE.Mesh(geo, mat)
       mesh.name = 'l9:' + name
       mesh.castShadow = def.cast
       mesh.receiveShadow = def.receive
