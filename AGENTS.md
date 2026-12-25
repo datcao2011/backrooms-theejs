@@ -65,7 +65,11 @@ src/
 └── ui/
     └── Settings.js              # Persistent menu settings store (quality / volume / resolution scale / sensitivity)
 
+scripts/
+└── smoke.mjs                    # Headless `npm run smoke`: builds every registered level and runs the per-frame world API (update, per-frame queries, every `use`, dispose) — catches levels that throw mid-frame and therefore render black in the browser
+
 3. Where Specific Systems Live (Quick Reference)
+ * Verification (`npm run smoke` → scripts/smoke.mjs): node-only, no browser. Stubs `document` for the procedural textures, builds every level in the LevelManager registry across four seeds, runs 120 frames of `world.update` plus the per-frame queries main.js makes, interacts with every `use`, and fails on any thrown error, NaN geometry or malformed fixture/collider. Run it after touching any level's per-frame code — main.js calls `world.update()` inside the render loop, so one exception there freezes/blank the whole level even though the level builds fine in isolation.
  * 3D Graphics, Lighting & Post-Processing: src/postprocessing/composer.js + src/shaders/*
    * Mandatory Visuals: Do NOT disable EffectComposer, ACESFilmicToneMapping, UnrealBloomPass, PCFSoftShadowMap, or the 3-orb eye afterimage shader when adding new levels.
  * Mobile Joystick & Touch Buttons: src/player/MobileControls.js (and corresponding CSS in index.html or src/style.css).
@@ -107,6 +111,7 @@ When asked to build a new level:
    * Reuse the existing composer.js post-processing stack and adjust fog color/density, bloom strength, and light colors to match the new level's mood.
    * Never rewrite or break MobileControls.js, PCControls.js, or HotbarUI.js when only adding a level.
 5. Conventions & Rules
+ * Never Let a Frame Throw: `world.update()` runs inside the render loop, so any exception (a missing fixture field, an undefined geometry, a bad index) leaves the level black. Every fixture entry must be the shape the level's own per-frame pass expects — e.g. Level 3's tube pass indexes `f.tubeIdx`, so a fixture with no tubes must carry `tubeIdx: null` and be skipped there. Keep `npm run smoke` green.
  * Performance vs. Visuals: Keep AAA cinematic lighting/shaders intact; optimize via instancing (InstancedMesh), chunking, and proper dispose() calls rather than deleting post-processing.
  * No Unnecessary External Assets: Prefer procedural canvas textures and Web Audio API synthesis so the game stays lightweight and works cleanly on GitHub Pages / static hosts.
  * Mobile First Parity: Every new interaction (doors, notes, switches, items) must work through InteractionSystem.js so both E (PC) and the on-screen Interact button (Mobile) trigger it automatically.

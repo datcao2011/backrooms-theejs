@@ -1455,7 +1455,12 @@ export function buildLevel3(level, tex) {
     const bulbLight = new THREE.PointLight(0xffeccb, 7.5, 6.5, 2)
     bulbLight.position.set(c.x, WALL_H - 0.5, c.z)
     group.add(bulbLight)
-    fixtures.push({ x: c.x, z: c.z, state: 'on', value: 1, seed: rng() * 10 })
+    // the bulb is a fixture too (it feeds litNear and the pooled lights) but it
+    // owns no fluorescent tube instances, so tubeIdx stays null
+    fixtures.push({
+      x: c.x, z: c.z, y: WALL_H - 0.42, state: 'steady', zone: 'hall', value: 1,
+      phase: rng() * 100, gated: false, base: ZONE_LIGHT.hall[0], tubeIdx: null, bulb: true
+    })
 
     // the car: brandless, beige, parked broadside to the door
     const CL = car.len, CW = car.wid
@@ -1765,11 +1770,12 @@ export function buildLevel3(level, tex) {
   // ---------- fixtures helpers ----------
   const _tc = new THREE.Color()
   function fixtureValue(f, t) {
+    const phase = f.phase || 0
     if (f.zone === 'elevator' && !state.powered) return 0
     if (f.state === 'dead') return f.zone === 'elevator' && state.powered ? 0.8 : 0
-    if (f.state === 'steady') return 0.97 + 0.03 * Math.sin(t * 3.1 + f.phase)
+    if (f.state === 'steady') return 0.97 + 0.03 * Math.sin(t * 3.1 + phase)
     if (surgeT > 0) return 1.15 // the breaker throws, everything strikes at once
-    const n = Math.sin(Math.floor(t * 18) + f.phase * 39.7) * 43758.5453
+    const n = Math.sin(Math.floor(t * 18) + phase * 39.7) * 43758.5453
     const r = n - Math.floor(n)
     return r < 0.14 ? 0.05 : r < 0.3 ? 0.35 : 0.85
   }
@@ -2196,6 +2202,7 @@ export function buildLevel3(level, tex) {
     // fixtures: values, tube colours, pooled real lights
     for (const f of fixtures) f.value = fixtureValue(f, t)
     fixtures.forEach((f, fi) => {
+      if (!f.tubeIdx) return // bare bulbs and other tube-less fixtures
       _tc.copy(ZONE_LIGHT[f.zone][0]).multiplyScalar(f.value)
       const a = f.tubeIdx[0], b = f.tubeIdx[1]
       tubeInst.setColorAt(a, _tc); tubeInst.setColorAt(b, _tc)

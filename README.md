@@ -365,6 +365,7 @@ screen for a direct run.
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # production build in dist/
+npm run smoke    # headless check: every level builds and survives a simulated frame
 ```
 
 Every visit uses a seed (`?seed=…` in the URL): each level is regenerated,
