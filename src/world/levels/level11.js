@@ -134,24 +134,40 @@ export function buildCell(seed, kx, kz) {
     { id: `${kx}:${kz}:l3`, x: bx0 + 12, z: bz0 + 1.1, ax: 0, az: -1, color: lampColor, on: lampOn(3) }
   )
 
-  // Street trees along sidewalks
-  if (rng() < 0.85 || isArrival) {
-    const spots = [
-      [bx0 + 1.4, bz0 + 15],
-      [bx0 + 1.4, bz1 - 14],
-      [bx1 - 1.4, bz0 + 20],
-      [bx0 + 22, bz0 + 1.4]
-    ]
-    for (const [tx, tz] of spots) {
-      if (rng() < 0.72 || isArrival) {
-        trees.push({
-          x: tx,
-          z: tz,
-          h: 4.5 + rng() * 3.0,
-          r: 1.6 + rng() * 0.9
-        })
+  // Street trees — a regular sidewalk row on every block edge (pit 1.5 m off
+  // the kerb, ~8.5 m rhythm with jitter), so each avenue reads as a lined
+  // canyon of shade trees like the reference shot. A spot that would crowd a
+  // lamp standard (arm height, Maintenance access) is skipped outright.
+  {
+    const clearOfLamps = (x, z) => lamps.every((l) => Math.hypot(x - l.x, z - l.z) >= 2.0)
+    const rhythm = []
+    for (let s = 8; s <= BLOCK - 8; s += 8.5) rhythm.push(s)
+    for (const s of rhythm) {
+      const roll = rng() < 0.8
+      const j = () => (rng() - 0.5) * 1.6
+      const spots = [
+        [bx0 + 1.5, bz0 + s + j()],
+        [bx1 - 1.5, bz0 + s + j()],
+        [bx0 + s + j(), bz0 + 1.5],
+        [bx0 + s + j(), bz1 - 1.5]
+      ]
+      for (const [tx, tz] of spots) {
+        if (!roll || !clearOfLamps(tx, tz)) continue
+        trees.push({ x: tx, z: tz, h: 4.5 + rng() * 3.0, r: 1.6 + rng() * 0.9 })
       }
     }
+  }
+
+  // Traffic signal on a block corner: red head under a mast arm pointing over
+  // the roadway, optional blue street-name plate on the pole. At most one per
+  // cell (the block's SW corner), plus a second one on the arrival's NW corner
+  // so the opening shot looks up the avenue at a lit red
+  const signals = []
+  if (isArrival || rng() < 0.45) {
+    signals.push({ x: bx0 + 0.9, z: bz0 + 0.9, sign: rng() < 0.8 })
+  }
+  if (isArrival) {
+    signals.push({ x: bx0 + 0.9, z: bz1 - 0.9, sign: true })
   }
 
   // Buildings or Park
@@ -213,6 +229,15 @@ export function buildCell(seed, kx, kz) {
         // 1/3 unenterable solid concrete monolith per lore — the arrival keeps
         // its first building open so the level opens on an enterable lobby
         const solid = rng() < 0.34
+        const first = isArrival && buildings.length === 0
+        // Sealed low buildings get a ground-floor shopfront (glass band +
+        // white lettering sign); tall walls carry the vertical orange panel
+        const shop = !first && solid && h < 20 && rng() < 0.7
+        const meg = (first && h >= 12) || (!first && h >= 12 && rng() < 0.14)
+        // Towers: non-solid tall buildings with a climbable stair core — the
+        // arrival hub is always one so the first block teaches the climb
+        const tower = !solid && h >= 22 && (first || rng() < 0.45)
+        const towerN = tower ? Math.max(2, Math.min(7, Math.round((h - 0.16) / 3.2) - 1)) : 0
 
         buildings.push({
           cx, cz, w, d, h,
@@ -221,7 +246,10 @@ export function buildCell(seed, kx, kz) {
           glass: pal.glass,
           penthouse,
           awning,
-          solid: isArrival && buildings.length === 0 ? false : solid,
+          shop,
+          meg: meg && !tower ? { face: (cx - bx0) <= (cz - bz0) ? 'W' : 'S' } : null,
+          tower: towerN,
+          solid: first ? false : solid,
           lobby: null, // filled below for non-solid buildings
           floors: Math.max(1, Math.floor(h / 3.4))
         })
@@ -235,6 +263,22 @@ export function buildCell(seed, kx, kz) {
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i]
       if (!b.solid) b.lobby = { face: (b.cx - bx0) <= (b.cz - bz0) ? 'W' : 'S' }
+    }
+
+    // Climbable towers carry loot on an upper storey (west half of the plate,
+    // clear of the east stair shaft); one item per tower
+    let ti = 0
+    for (const b of buildings) {
+      if (!b.tower || rng() < 0.15) continue
+      const fi = 2 + ((rng() * (b.tower - 1)) | 0)
+      loot.push({
+        id: `l11:${kx}:${kz}:f${ti++}`,
+        kind: LOOT_ITEMS[(rng() * LOOT_ITEMS.length) | 0],
+        x: b.cx - b.w * 0.5 + 1.2 + rng() * Math.max(1, b.w * 0.45),
+        z: b.cz + (rng() - 0.5) * b.d * 0.5,
+        y: 0.16 + 3.2 * fi + 0.55,
+        noteId: NOTE_IDS[(rng() * NOTE_IDS.length) | 0]
+      })
     }
 
     // Billboards ride on tall buildings only (never a low roof) — poles added
@@ -337,6 +381,7 @@ export function buildCell(seed, kx, kz) {
     buildings,
     trees,
     lamps,
+    signals,
     cars,
     barricades,
     billboards,

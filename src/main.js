@@ -176,13 +176,13 @@ function applyLevelMood(name) {
     amb.color.set(0xa8b0a2); amb.intensity = 0.26
     overheadShadow.color.set(0xf2f4ea)
   } else if (name === 'level11') {
-    // quiet empty metropolis: cool overcast slate daylight with soft urban haze
-    // so skyscrapers read cleanly down the avenues while streetlamps stay warm
-    scene.background.set(0x8894a0)
-    scene.fog.color.set(0x8e9aa6); scene.fog.density = 0.011
-    hemi.color.set(0xcfd9e3); hemi.groundColor.set(0x45494f); hemi.intensity = 0.58
-    amb.color.set(0x7c8792); amb.intensity = 0.24
-    overheadShadow.color.set(0xf0f4f8)
+    // quiet empty metropolis: bright hazy daylight — pale tin-coloured sky,
+    // soft wash over the far avenues, streetlamps still warm when they run
+    scene.background.set(0x96a1ac)
+    scene.fog.color.set(0xa0aab2); scene.fog.density = 0.0095
+    hemi.color.set(0xd4dde6); hemi.groundColor.set(0x474b51); hemi.intensity = 0.62
+    amb.color.set(0x848f9a); amb.intensity = 0.26
+    overheadShadow.color.set(0xf2f5f8)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)

@@ -116,5 +116,69 @@ check('safe zones are inside lobby interiors', safeInside)
 const a = buildCell(level.seed, 3, 4), b2 = buildCell(level.seed, 3, 4)
 check('buildCell is a pure function of (seed,kx,kz)', JSON.stringify(a) === JSON.stringify(b2))
 
+// 11. Street furniture grounding — BinBuilder.cylinder is BASE-anchored
+// (y..y+len); the floating trees/lamps regression
+const { BinBuilder, cylinder: cylPrim, setTransform: st, frameInto: fi } = await import('../src/world/geom/BinBuilder.js')
+{
+  const bin = new BinBuilder('check:cyl')
+  const m = new THREE.Matrix4()
+  fi(m, 0, 2, 0, 0); st(bin, m)
+  cylPrim(bin, 0.5, 0.5, 4, 6, 1, 1, 1, true)
+  const g = bin.toGeometry()
+  g.computeBoundingBox()
+  const ok = Math.abs(g.boundingBox.min.y - 2) < 0.02 && Math.abs(g.boundingBox.max.y - 6) < 0.02
+  check('cylinder is base-anchored (spans y..y+len)', ok, `min ${g.boundingBox.min.y.toFixed(2)} max ${g.boundingBox.max.y.toFixed(2)}`)
+}
+
+// 12. The redesigned street: tree rows line every sidewalk, signals exist
+// (arrival forced), trees never clash with lamp standards
+let edgeTrees = 0, signalCells = 0, arrivalSignal = false, treeLampClash = false
+let shops = 0, megs = 0
+for (let kx = 0; kx < 8; kx++) for (let kz = 0; kz < 8; kz++) {
+  const cell = buildCell(level.seed, kx, kz)
+  for (const t of cell.trees) {
+    const offW = Math.abs(t.x - (cell.ox + 14 + 1.5)) < 0.5
+    const offE = Math.abs(t.x - (cell.ox + 48 - 1.5)) < 0.5
+    const offS = Math.abs(t.z - (cell.oz + 14 + 1.5)) < 0.5
+    const offN = Math.abs(t.z - (cell.oz + 48 - 1.5)) < 0.5
+    if (offW || offE || offS || offN) edgeTrees++
+    for (const l of cell.lamps) {
+      if (Math.hypot(t.x - l.x, t.z - l.z) < 1.6) treeLampClash = true
+    }
+  }
+  if (cell.signals && cell.signals.length) { signalCells++; if (cell.isArrival) arrivalSignal = true }
+  for (const b of cell.buildings) {
+    if (b.shop) shops++
+    if (b.meg) megs++
+  }
+}
+check('street trees line the sidewalks', edgeTrees > 40, `${edgeTrees} edge trees in 64 cells`)
+check('trees never stand on a lamp post', !treeLampClash)
+check('traffic signals rolled across cells', signalCells > 8, `${signalCells}/64`)
+check('arrival cell carries its two signals', arrivalSignal)
+check('shopfronts on sealed low buildings', shops > 5, `${shops} in 64 cells`)
+check('vertical wall panels present', megs >= 1, `${megs} in 64 cells`)
+
+// 13. Climbable towers: platforms live in the streamed tiles, groundAt lifts
+// you onto slabs and stair risers but not slab edges
+let towers = 0
+for (let kx = 0; kx < 8; kx++) for (let kz = 0; kz < 8; kz++) {
+  const cell = buildCell(level.seed, kx, kz)
+  towers += cell.buildings.filter((b) => b.tower).length
+}
+check('towers generated across cells', towers >= 1, `${towers} in 64 cells`)
+const ups = world.platforms.filter((p) => p.y > 3)
+check('tower platforms are live in the built ring', ups.length > 20, `${ups.length} raised platforms`)
+{
+  const p = ups[0]
+  const cx2 = (p.x0 + p.x1) * 0.5, cz2 = (p.z0 + p.z1) * 0.5
+  const on = world.groundAt(cx2, cz2, p.y)
+  const below = world.groundAt(cx2, cz2, p.y - 2)
+  check('groundAt climbs onto a slab', Math.abs(on - p.y) < 0.01, `${on.toFixed(2)} vs ${p.y.toFixed(2)}`)
+  check('groundAt refuses a slab from far below', below < p.y - 0.5, `${below.toFixed(2)} < ${p.y.toFixed(2)}`)
+}
+const stairTops = world.platforms.filter((p) => p.y > 3 && (p.x1 - p.x0) < 1.5 && (p.z1 - p.z0) < 0.35)
+check('stair risers exist as step-up platforms', stairTops.length >= 9, `${stairTops.length} risers`)
+
 console.log(fails ? `\n${fails} FAILURE(S)` : '\nALL CHECKS PASSED')
 process.exit(fails ? 1 : 0)

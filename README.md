@@ -440,11 +440,23 @@ when nobody is looking.
   in. A lobby is a safe haven — sanity recovers inside one, and the HUD tells
   you when you have found it. The arrival block opens on one straight away.
 - **The streets are dressed, not inhabited.** Streetlamps (most of them lit,
-  their heads hanging over the roadway), street trees, parked cars you cannot
-  start, roadworks barricades, benches, billboards on masts above the taller
-  blocks, and loot along the sidewalks: Almond Water, batteries, a spare
-  flashlight, and wanderers' notes. Notes read like the place was left
-  mid-sentence — because it was.
+  their heads hanging over the roadway), rows of street trees lining every
+  sidewalk, zebra crossings and pale-yellow lane lines, traffic signals stuck
+  on red with blue street-name plates, parked cars you cannot start, roadworks
+  barricades, benches, billboards on masts above the taller blocks, vertical
+  orange advertising panels bolted to high walls, shopfronts with white
+  lettering behind glass on the sealed low buildings, and loot along the
+  sidewalks: Almond Water, batteries, a spare flashlight, and wanderers'
+  notes. Notes read like the place was left mid-sentence — because it was.
+- **Some towers you can climb.** The taller open buildings are real towers:
+  a stair core of concrete risers climbs from the lobby up the east side, and
+  every storey is a floor you can walk — desks and chairs, a filing cabinet,
+  cold ceiling panels, a rail around the stairwell, and on one of the upper
+  floors somebody's abandoned carry (an item or a note). The slab edges are
+  honest: you walk up the risers, you do not walk off a slab, and stepping
+  into the stairwell hole drops you one storey onto the landing below. The
+  roof above the top storey is sealed. The arrival block's hub is a tower, so
+  the climb is taught in the first minute.
 - **The way out is north, and it is barricaded.** Every ~240 m on every
   north–south avenue stands an **exit gantry**: two posts, a beam, a lit green
   sign panel, and a barricade across the road. Walk into the band past it

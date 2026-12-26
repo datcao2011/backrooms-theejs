@@ -13,6 +13,10 @@ const LOBBY_H = 3.2   // ground-floor lobby ceiling
 const LOBBY_WT = 0.3  // lobby wall thickness
 const DOOR_W = 2.6    // doorway width
 const DOOR_H = 2.7    // doorway height
+const FLOOR_H = 3.2   // tower storey pitch (slab top to slab top)
+const SLAB_T = 0.3    // tower slab thickness
+const STAIR_W = 1.3   // stair run width
+const N_RISERS = 9    // risers per storey (0.356 m each — walkable)
 const _m = new THREE.Matrix4()
 const _c = new THREE.Color()
 
@@ -63,7 +67,8 @@ function makeMaterials() {
     road: new THREE.MeshStandardMaterial({ color: 0x35393f, roughness: 0.88, metalness: 0.04 }),
     sidewalk: new THREE.MeshStandardMaterial({ color: 0x8f9296, roughness: 0.9, metalness: 0.02 }),
     park: new THREE.MeshStandardMaterial({ color: 0x4b6343, roughness: 0.95, metalness: 0.0 }),
-    stripe: new THREE.MeshStandardMaterial({ color: 0xd8d6cc, roughness: 0.85, metalness: 0.0 })
+    stripe: new THREE.MeshStandardMaterial({ color: 0xd8d6cc, roughness: 0.85, metalness: 0.0 }),
+    stripeYellow: new THREE.MeshStandardMaterial({ color: 0xb9a45c, roughness: 0.85, metalness: 0.0 })
   }
 }
 
@@ -89,17 +94,25 @@ function buildGroundPatch(mats) {
   const swInst = new THREE.InstancedMesh(swGeo, mats.sidewalk, count)
   swInst.receiveShadow = true
 
-  // Center lane dash markings along west road (x = ROAD * 0.5)
+  // Center lane dash markings along west road (x = ROAD * 0.5) — pale yellow
   const dashGeo = new THREE.BoxGeometry(0.18, 0.02, 3.2)
-  const dashInst = new THREE.InstancedMesh(dashGeo, mats.stripe, count * 3)
+  const dashInst = new THREE.InstancedMesh(dashGeo, mats.stripeYellow, count * 3)
 
   // Center lane dash markings along south road (z = ROAD * 0.5)
   const dashZGeo = new THREE.BoxGeometry(3.2, 0.02, 0.18)
-  const dashZInst = new THREE.InstancedMesh(dashZGeo, mats.stripe, count * 3)
+  const dashZInst = new THREE.InstancedMesh(dashZGeo, mats.stripeYellow, count * 3)
+
+  // Zebra crosswalks on the two approaches this cell owns (west road, just
+  // north of the intersection; south road, just east of it) — the four
+  // neighbouring cells fill in the other arms
+  const zebraZGeo = new THREE.BoxGeometry(0.55, 0.02, 2.7)
+  const zebraZInst = new THREE.InstancedMesh(zebraZGeo, mats.stripe, count * 11)
+  const zebraXGeo = new THREE.BoxGeometry(2.7, 0.02, 0.55)
+  const zebraXInst = new THREE.InstancedMesh(zebraXGeo, mats.stripe, count * 11)
 
   const mat = new THREE.Matrix4()
   const half = (GROUND_CELLS - 1) * 0.5
-  let i = 0, di = 0
+  let i = 0, di = 0, zi = 0
   for (let gz = -half; gz <= half; gz++) {
     for (let gx = -half; gx <= half; gx++) {
       const ox = gx * CELL
@@ -115,6 +128,13 @@ function buildGroundPatch(mats) {
         dashZInst.setMatrixAt(di, mat)
         di++
       }
+      for (let k = 0; k < 11; k++) {
+        mat.makeTranslation(ox + 0.8 + k * 1.15, 0.012, oz + ROAD + 1.6)
+        zebraZInst.setMatrixAt(zi, mat)
+        mat.makeTranslation(ox + ROAD + 1.6, 0.012, oz + 0.8 + k * 1.15)
+        zebraXInst.setMatrixAt(zi, mat)
+        zi++
+      }
       i++
     }
   }
@@ -122,7 +142,9 @@ function buildGroundPatch(mats) {
   swInst.instanceMatrix.needsUpdate = true
   dashInst.instanceMatrix.needsUpdate = true
   dashZInst.instanceMatrix.needsUpdate = true
-  group.add(roadInst, swInst, dashInst, dashZInst)
+  zebraZInst.instanceMatrix.needsUpdate = true
+  zebraXInst.instanceMatrix.needsUpdate = true
+  group.add(roadInst, swInst, dashInst, dashZInst, zebraZInst, zebraXInst)
   return group
 }
 
@@ -132,7 +154,7 @@ function buildGroundPatch(mats) {
 // door face differs between 'S' (door on -z, the south road) and 'W' (door on
 // -x, the west road) — colliders are split around the doorway so you can
 // actually walk in.
-function buildLobby(b, bins, colliders) {
+function buildLobby(b, bins, colliders, tower) {
   const B = 0.16
   const cx = b.cx, cz = b.cz
   const w = b.w, d = b.d
@@ -142,8 +164,11 @@ function buildLobby(b, bins, colliders) {
   const wallHex = 0x6e7276, trimHex = b.trim
   const segW = (face === 'S' ? w : d) - DOOR_W
 
-  // Upper mass from LOBBY_H up (the mass's underside is the lobby ceiling)
-  addBox(bins.wall, cx, B + LOBBY_H + (b.h - LOBBY_H) * 0.5, cz, w, b.h - LOBBY_H, d, b.wall, 0, 5)
+  // Upper mass from LOBBY_H up (the mass's underside is the lobby ceiling) —
+  // towers build storey rings instead, so they skip the monolithic shell
+  if (!tower) {
+    addBox(bins.wall, cx, B + LOBBY_H + (b.h - LOBBY_H) * 0.5, cz, w, b.h - LOBBY_H, d, b.wall, 0, 5)
+  }
 
   // Ground walls. Door wall split around the gap, the rest solid.
   const wy = B + LOBBY_H * 0.5
@@ -220,6 +245,94 @@ function buildLobby(b, bins, colliders) {
   }
 }
 
+// Climbable tower: the lobby ground floor (from buildLobby, minus the solid
+// upper mass) plus per-storey wall rings, slab floors that are real platforms,
+// a 9-riser stair core up the east side and office furniture on every storey.
+// Only the GROUND walls get colliders — the level's colliders are 2D and block
+// at every height, so upper rings are dressing and the stair core stays clear.
+// The roof slab is walkable; anything of the building above it is a sealed
+// shell box (visual, from the generic band loop).
+function buildTower(b, bins, colliders, platforms, level, cell) {
+  buildLobby(b, bins, colliders, true)
+  const B = 0.16
+  const n = b.tower
+  const x0 = b.cx - b.w * 0.5, x1 = b.cx + b.w * 0.5
+  const z0 = b.cz - b.d * 0.5, z1 = b.cz + b.d * 0.5
+  const sx0 = x1 - STAIR_W - 0.3, sx1 = x1 - 0.3          // shaft strip (east)
+  const hz0 = z0 + 0.6, hz1 = hz0 + (N_RISERS - 1) * 0.3  // slab hole (stair run)
+  const rise = FLOOR_H / N_RISERS
+  const trng = mulberry32(hash2(level.seed ^ 0x9e37, cell.kx * 3 + 1, cell.kz * 5 + 2))
+
+  // slab plate minus the shaft hole → three platform rects + their meshes
+  const slab = (Y) => {
+    const segs = [
+      [x0, sx0, z0, z1],
+      [sx0, x1, z0, hz0],
+      [sx0, x1, hz1, z1]
+    ]
+    for (const [a, c, e, g] of segs) {
+      if (c - a < 0.2 || g - e < 0.2) continue
+      addBox(bins.trim, (a + c) * 0.5, Y - SLAB_T * 0.5, (e + g) * 0.5, c - a, SLAB_T, g - e, 0x4b5056, 0, 4)
+      platforms.push({ x0: a, x1: c, z0: e, z1: g, y: Y })
+    }
+  }
+
+  for (let i = 1; i <= n; i++) {
+    const Y = B + FLOOR_H * i          // this storey's floor surface
+    const yPrev = Y - FLOOR_H
+    const wallH = FLOOR_H - SLAB_T
+
+    // storey wall ring (visual only — 2D colliders here would seal the lobby)
+    addBox(bins.wall, b.cx, Y + wallH * 0.5, z0 + 0.125, b.w, wallH, 0.25, 0x6e7276, 0, 5)
+    addBox(bins.wall, b.cx, Y + wallH * 0.5, z1 - 0.125, b.w, wallH, 0.25, 0x6e7276, 0, 5)
+    addBox(bins.wall, x0 + 0.125, Y + wallH * 0.5, b.cz, 0.25, wallH, b.d - 0.5, 0x6e7276, 0, 5)
+    addBox(bins.wall, x1 - 0.125, Y + wallH * 0.5, b.cz, 0.25, wallH, b.d - 0.5, 0x6e7276, 0, 5)
+
+    // slab floor with the stair hole
+    slab(Y)
+
+    // the stair: N_RISERS steps up the shaft, top riser lands at slab level
+    for (let k = 0; k < N_RISERS; k++) {
+      const top = yPrev + rise * (k + 1)
+      const zc = hz0 + 0.3 * (k + 0.5)
+      addBox(bins.trim, (sx0 + sx1) * 0.5, (yPrev + top) * 0.5, zc, STAIR_W, top - yPrev, 0.32, 0x565b60, 0, 3)
+      platforms.push({ x0: sx0, x1: sx1, z0: hz0 + 0.3 * k, z1: hz0 + 0.3 * (k + 1), y: top })
+    }
+
+    // landing rail along the hole's west edge (dressing, not a wall)
+    addBox(bins.metal, sx0, Y + 0.55, (hz0 + hz1) * 0.5, 0.07, 1.1, hz1 - hz0, 0x3a3f45, 0, 2)
+
+    // furniture: two desks against the west wall, chairs, a filing cabinet,
+    // cold ceiling panels — x kept clear of the stair shaft
+    const fy = Y + 0.4
+    for (let d2 = 0; d2 < 2; d2++) {
+      const dz = z0 + 1.6 + d2 * (b.d - 3.6) * 0.7 + trng() * 0.8
+      const dx = x0 + 1.0 + trng() * 1.2
+      if (dz < hz1 + 1.2 && dz > hz0 - 1.2) continue // never under the stair
+      addBox(bins.trim, dx, fy, dz, 0.8, 0.72, 1.5, 0x585048, 0, 2)
+      addBox(bins.trim, dx + 0.75, fy, dz + (trng() - 0.5), 0.5, 0.5, 0.5, 0x3c4045, 0, 1)
+      colliders.push({ minX: dx - 0.4, maxX: dx + 1.0, minZ: dz - 0.75, maxZ: dz + 0.75 })
+    }
+    const cabZ = z0 + 1.2 + trng() * Math.max(0.5, b.d - 2.4)
+    if (cabZ > hz1 + 1.0 || cabZ < hz0 - 1.0) {
+      addBox(bins.trim, x0 + 0.45, Y + 0.9, cabZ, 0.5, 1.8, 0.6, 0x494f55, 0, 2)
+    }
+    addBox(bins.emit, b.cx - b.w * 0.2, Y + wallH - 0.12, b.cz, 1.6, 0.05, 1.2, 0xdfe8f0, 0, 2)
+  }
+
+  // roof slab (walkable, no hole) + parapet dressing
+  const Yroof = B + FLOOR_H * (n + 1)
+  addBox(bins.trim, b.cx, Yroof - SLAB_T * 0.5, b.cz, b.w, SLAB_T, b.d, 0x4b5056, 0, 4)
+  platforms.push({ x0, x1, z0, z1, y: Yroof })
+
+  // sealed shell for any height above the roof (the tower still reads as its
+  // full b.h; the generic window bands wrap it)
+  if (b.h > Yroof - B + 1) {
+    const shellH = B + b.h - Yroof
+    addBox(bins.wall, b.cx, Yroof + shellH * 0.5, b.cz, b.w, shellH, b.d, b.wall, 0, 5)
+  }
+}
+
 function buildNearTile(cell, mats, level, shared) {
   const bins = makeTileBins()
   const group = new THREE.Group()
@@ -229,6 +342,7 @@ function buildNearTile(cell, mats, level, shared) {
   const pickups = []
   const lamps = []
   const parkMeshes = []
+  const platforms = []
 
   // Park turf patch
   if (cell.isPark) {
@@ -242,9 +356,12 @@ function buildNearTile(cell, mats, level, shared) {
   }
 
   // Buildings — solid monoliths stay sealed boxes; the rest open into a lobby
+  const bx0 = cell.ox + ROAD, bz0 = cell.oz + ROAD
   for (const b of cell.buildings) {
     const base = 0.16
-    if (b.lobby) {
+    if (b.tower) {
+      buildTower(b, bins, colliders, platforms, level, cell)
+    } else if (b.lobby) {
       buildLobby(b, bins, colliders)
     } else {
       addBox(bins.wall, b.cx, base + b.h * 0.5, b.cz, b.w, b.h, b.d, b.wall, 0, 5)
@@ -281,20 +398,68 @@ function buildNearTile(cell, mats, level, shared) {
     if (b.awning) {
       addBox(bins.barricade, b.cx, base + 3.2, b.cz - b.d * 0.5 - 0.9, Math.min(b.w * 0.55, 6), 0.22, 1.8, 0x3f4c59, 0, 2)
     }
+
+    // Ground-floor shopfront on sealed low buildings — a glass band around
+    // the base plus a white lettering sign on the street-facing side
+    if (b.shop) {
+      const face = (b.cx - bx0) <= (b.cz - bz0) ? 'W' : 'S'
+      addBox(bins.glass, b.cx, base + 1.5, b.cz, b.w + 0.14, 3.0, b.d + 0.14, 0x2a3642, 0, 4)
+      if (face === 'S') {
+        const sw = Math.min(b.w * 0.7, 6.5)
+        addBox(bins.trim, b.cx, base + 3.9, b.cz - b.d * 0.5 - 0.06, sw + 0.3, 0.78, 0.05, 0x2f3338, 0, 2)
+        addBox(bins.emit, b.cx, base + 3.9, b.cz - b.d * 0.5 - 0.1, sw, 0.55, 0.06, 0xece8dd, 0, 2)
+        for (let k = 0; k < 3; k++) {
+          addBox(bins.trim, b.cx + sw * (0.25 + k * 0.25), base + 3.9, b.cz - b.d * 0.5 - 0.14, 0.09, 0.4, 0.03, 0x2f3338, 0, 1)
+        }
+      } else {
+        const sd = Math.min(b.d * 0.7, 6.5)
+        addBox(bins.trim, b.cx - b.w * 0.5 - 0.06, base + 3.9, b.cz, 0.05, 0.78, sd + 0.3, 0x2f3338, 0, 2)
+        addBox(bins.emit, b.cx - b.w * 0.5 - 0.1, base + 3.9, b.cz, 0.06, 0.55, sd, 0xece8dd, 0, 2)
+        for (let k = 0; k < 3; k++) {
+          addBox(bins.trim, b.cx - b.w * 0.5 - 0.14, base + 3.9, b.cz + sd * (0.25 + k * 0.25), 0.03, 0.4, 0.09, 0x2f3338, 0, 1)
+        }
+      }
+    }
+
+    // Vertical orange wall panel — the avenue's landmark advertising (white
+    // letter bars on an emissive orange board, flush on the street face)
+    if (b.meg) {
+      const ph = Math.min(6.4, b.h - 4.5)
+      const yC = base + 3.3 + ph * 0.5
+      if (b.meg.face === 'W') {
+        const px = b.cx - b.w * 0.5 - 0.14
+        addBox(bins.trim, px + 0.06, yC, b.cz, 0.08, ph + 0.3, 1.9, 0x2f3338, 0, 2)
+        addBox(bins.emit, px, yC, b.cz, 0.12, ph, 1.7, 0xd8622c, 0, 2)
+        for (let k = 0; k < 3; k++) {
+          addBox(bins.emit, px - 0.09, base + 3.9 + k * 1.7, b.cz, 0.05, 0.62, 1.25, 0xf2ede2, 0, 1)
+        }
+      } else {
+        const pz = b.cz - b.d * 0.5 - 0.14
+        addBox(bins.trim, b.cx, yC, pz + 0.06, 1.9, ph + 0.3, 0.08, 0x2f3338, 0, 2)
+        addBox(bins.emit, b.cx, yC, pz, 1.7, ph, 0.12, 0xd8622c, 0, 2)
+        for (let k = 0; k < 3; k++) {
+          addBox(bins.emit, b.cx, base + 3.9 + k * 1.7, pz - 0.09, 1.25, 0.62, 0.05, 0xf2ede2, 0, 1)
+        }
+      }
+    }
   }
 
-  // Billboards — panel on masts down to the sidewalk (they used to float)
+  // Billboards — panel on masts down to the sidewalk. cylinder() is
+  // BASE-anchored, so the mast y is the ground and its length reaches the
+  // panel's bottom edge (passing the panel's centre y made every mast float)
   for (const bb of cell.billboards) {
+    const mastLen = Math.max(0.5, bb.y - (bb.h + 0.3) * 0.5 - 0.16)
     for (const s of [-1, 1]) {
-      addCyl(bins.metal, bb.x + s * bb.w * 0.35, 0.16 + bb.y * 0.5, bb.z - 0.5, 0.09, 0.07, bb.y, 6, 0x2f3338)
+      addCyl(bins.metal, bb.x + s * bb.w * 0.35, 0.16, bb.z - 0.5, 0.09, 0.07, mastLen, 6, 0x2f3338)
     }
     addBox(bins.trim, bb.x, bb.y, bb.z, bb.w + 0.3, bb.h + 0.3, 0.25, 0x2f3338, 0, 2)
     addBox(bins.emit, bb.x, bb.y, bb.z + bb.facingZ * 0.16, bb.w, bb.h, 0.06, 0x8ea0ad, 0, 2)
   }
 
-  // Trees
+  // Trees — trunk base ON the sidewalk (0.16), canopy centred just past the
+  // trunk top (again: cylinder() y is the BASE, not the centre)
   for (const t of cell.trees) {
-    addCyl(bins.bark, t.x, 0.16 + t.h * 0.32, t.z, 0.22, 0.14, t.h * 0.64, 6, 0x4d3f32)
+    addCyl(bins.bark, t.x, 0.16, t.z, 0.22, 0.14, t.h * 0.64, 6, 0x4d3f32)
     addBlob(bins.canopy, t.x, 0.16 + t.h * 0.72, t.z, t.r, 0x3b5938)
     colliders.push({
       minX: t.x - 0.32, maxX: t.x + 0.32,
@@ -302,9 +467,30 @@ function buildNearTile(cell, mats, level, shared) {
     })
   }
 
-  // Streetlamps — the arm points the way the lamp record says (over the road)
+  // Traffic signals — pole from the sidewalk up, mast arm reaching over the
+  // roadway, a red head hanging over the intersection (amber/green dark) and
+  // an optional blue street-name plate on the pole
+  for (const s of cell.signals) {
+    addCyl(bins.metal, s.x, 0.16, s.z, 0.09, 0.07, 4.8, 6, 0x2c3136)
+    addBox(bins.metal, s.x - 1.6, 4.85, s.z, 3.2, 0.1, 0.12, 0x2c3136, 0, 2)
+    addBox(bins.metal, s.x - 3.1, 4.42, s.z, 0.34, 0.92, 0.26, 0x22262b, 0, 2)
+    addBox(bins.emit, s.x - 3.1, 4.68, s.z - 0.15, 0.2, 0.2, 0.05, 0xe83b2f, 0, 1)
+    addBox(bins.emit, s.x - 3.1, 4.42, s.z - 0.15, 0.2, 0.2, 0.05, 0x241d16, 0, 1)
+    addBox(bins.emit, s.x - 3.1, 4.16, s.z - 0.15, 0.2, 0.2, 0.05, 0x14201a, 0, 1)
+    if (s.sign) {
+      addBox(bins.sign, s.x - 0.12, 3.3, s.z, 0.06, 0.3, 1.15, 0x1d5c86, 0, 2)
+      addBox(bins.emit, s.x - 0.17, 3.3, s.z, 0.02, 0.12, 0.95, 0xe8ecf0, 0, 2)
+    }
+    colliders.push({
+      minX: s.x - 0.16, maxX: s.x + 0.16,
+      minZ: s.z - 0.16, maxZ: s.z + 0.16
+    })
+  }
+
+  // Streetlamps — pole base on the sidewalk, arm over the road (the record's
+  // ax/az says which way)
   for (const l of cell.lamps) {
-    addCyl(bins.metal, l.x, 3.1, l.z, 0.1, 0.07, 6.0, 6, 0x32373d)
+    addCyl(bins.metal, l.x, 0.16, l.z, 0.1, 0.07, 6.0, 6, 0x32373d)
     addBox(bins.metal, l.x + l.ax * 0.45, 6.0, l.z + l.az * 0.45,
       l.ax ? 1.1 : 0.16, 0.12, l.az ? 1.1 : 0.16, 0x32373d, 0, 2)
     addBox(bins.emit, l.x + l.ax * 0.85, 5.9, l.z + l.az * 0.85, 0.55, 0.1, 0.28, l.on ? l.color : 0x2a2e33, 0, 2)
@@ -363,8 +549,8 @@ function buildNearTile(cell, mats, level, shared) {
   // mesh so [E] works (the walk-through band still triggers on its own)
   if (cell.exit) {
     const ex = cell.exit.x, ez = cell.exit.z
-    addCyl(bins.metal, ex - 5.8, 3.0, ez, 0.18, 0.15, 6.0, 6, 0x3b4046)
-    addCyl(bins.metal, ex + 5.8, 3.0, ez, 0.18, 0.15, 6.0, 6, 0x3b4046)
+    addCyl(bins.metal, ex - 5.8, 0.16, ez, 0.18, 0.15, 6.0, 6, 0x3b4046)
+    addCyl(bins.metal, ex + 5.8, 0.16, ez, 0.18, 0.15, 6.0, 6, 0x3b4046)
     addBox(bins.metal, ex, 5.7, ez, 12.2, 0.4, 0.4, 0x3b4046, 0, 2)
     addBox(bins.sign, ex, 4.9, ez - 0.28, 5.6, 1.5, 0.16, 0x208050, 0, 2)
     addBox(bins.barricade, ex, 0.85, ez + 0.2, 3.2, 0.35, 0.2, 0xe87b23, 0, 2)
@@ -401,7 +587,7 @@ function buildNearTile(cell, mats, level, shared) {
     group.add(mesh)
   }
 
-  return { group, colliders, uses, pickups, lamps, parkMeshes, cell, key: `${cell.kx}:${cell.kz}` }
+  return { group, colliders, uses, pickups, lamps, parkMeshes, platforms, cell, key: `${cell.kx}:${cell.kz}` }
 }
 
 function makePickup(rec, level, shared) {
@@ -481,6 +667,7 @@ export function buildLevel11(level) {
   const world = {
     group,
     colliders: [],
+    platforms: [],
     fixtures: [],
     pickups: [],
     uses: [],
@@ -528,12 +715,19 @@ export function buildLevel11(level) {
     inManila() { return false },
     inFog() { return false },
     litNear() { return 0.9 },
-    // the sidewalk block is 0.16 above the asphalt — probe per position so the
-    // player stops floating 16 cm over every road
-    groundAt(x, z) {
+    // The floor under your feet: road 0, sidewalk block 0.16, plus whatever
+    // tower slab or stair riser you are level with (Level 10's platform
+    // contract — a 0.36 m riser is walked up, a 3.2 m slab edge is not)
+    groundAt(x, z, y = 0) {
       const lx = x - Math.floor(x / CELL) * CELL
       const lz = z - Math.floor(z / CELL) * CELL
-      return (lx >= ROAD && lz >= ROAD) ? 0.16 : 0
+      let g = (lx >= ROAD && lz >= ROAD) ? 0.16 : 0
+      for (const p of world.platforms) {
+        if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue
+        if (y < p.y - 0.42) continue
+        if (p.y > g) g = p.y
+      }
+      return g
     },
     canReach() { return true },
     interact(u) {
@@ -580,11 +774,13 @@ export function buildLevel11(level) {
 
   function rebuildLists() {
     world.colliders.length = 0
+    world.platforms.length = 0
     world.uses.length = 0
     world.pickups.length = 0
     world.interactionRoots.length = 0
     for (const t of nearTiles.values()) {
       for (const c of t.colliders) world.colliders.push(c)
+      for (const p of t.platforms) world.platforms.push(p)
       for (const m of t.uses) { world.uses.push(m); world.interactionRoots.push(m) }
       for (const p of t.pickups) { world.pickups.push(p); world.interactionRoots.push(p.mesh) }
     }
