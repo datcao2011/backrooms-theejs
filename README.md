@@ -421,7 +421,8 @@ title screen for a direct run.
 - Safe. Unsecure. Low Entity Count.
 
 An endless Western metropolis, empty of traffic and people, aligned in quiet
-grid blocks of concrete and glass under a cool overcast haze. You arrive on a
+grid blocks of concrete and glass under a hazy gradient sky — pale blue-grey
+up top, warm grey at the horizon, the far avenues dissolving into it. You arrive on a
 sidewalk facing north down an empty canyon of skyscrapers. The lights still
 work. The cars have no fuel. The city moves its roadworks and billboards only
 when nobody is looking.
@@ -439,15 +440,31 @@ when nobody is looking.
   desk, a bench, warm ceiling panels, and a floor that is dry and quiet. Walk
   in. A lobby is a safe haven — sanity recovers inside one, and the HUD tells
   you when you have found it. The arrival block opens on one straight away.
+- **Every facade is painted, not a placeholder.** Buildings carry procedural
+  canvas textures at one storey per tile — **glass curtain walls** downtown
+  (mullions, spandrel slab lines, a few windows still lit warm), **brick**
+  courses with sashed windows, **concrete panels** with ribbon windows and
+  damp stains, and **painted stucco** with cracked 4-pane windows — so the
+  skyline reads at every distance and the far silhouettes wear the same
+  palette and window pattern (no pop-in at the streaming edge). Glass,
+  paint and car bodywork reflect a small gradient sky so the canyon shines.
+- **The ground floor does business, or did.** Sealed low buildings have
+  glass **shopfronts** with a glazed door, a push bar and a real painted
+  sign — CAFÉ, LIQUOR, DELI, MARKET, PHARMACY, HARDWARE, LAUNDRY 24H,
+  BODEGA — and the tall blocks bolt on **billboards with actual ads**
+  (ALMOND WATER, MEGAHILL MALL, CITY AQUARIUM, and one that just says
+  LOST? KEEP WALKING.).
 - **The streets are dressed, not inhabited.** Streetlamps (most of them lit,
-  their heads hanging over the roadway), rows of street trees lining every
-  sidewalk, zebra crossings and pale-yellow lane lines, traffic signals stuck
-  on red with blue street-name plates, parked cars you cannot start, roadworks
-  barricades, benches, billboards on masts above the taller blocks, vertical
-  orange advertising panels bolted to high walls, shopfronts with white
-  lettering behind glass on the sealed low buildings, and loot along the
-  sidewalks: Almond Water, batteries, a spare flashlight, and wanderers'
-  notes. Notes read like the place was left mid-sentence — because it was.
+  their heads hanging over the roadway, a green trash bin beside every other
+  one), rows of multi-cluster street trees lining every sidewalk, zebra
+  crossings, pale-yellow lane lines, cracked asphalt with patched repairs
+  and manhole covers, paving-slab sidewalks behind stone kerbs, traffic
+  signals stuck on red with blue street-name plates, parked cars you cannot
+  start (round wheels, bumpers, dead headlights), roadworks barricades,
+  benches, rooftop **water towers** on the tall roofs, vertical orange
+  advertising panels bolted to high walls, and loot along the sidewalks:
+  Almond Water, batteries, a spare flashlight, and wanderers' notes. Notes
+  read like the place was left mid-sentence — because it was.
 - **Some towers you can climb.** The taller open buildings are real towers:
   a stair core of concrete risers climbs from the lobby up the east side, and
   every storey is a floor you can walk — desks and chairs, a filing cabinet,

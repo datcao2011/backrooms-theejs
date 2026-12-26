@@ -1336,3 +1336,309 @@ export function makeTextures() {
     siding, shingle, lawn, sidewalk, streetSigns, arrowSigns, mistSpot
   }
 }
+
+// ---------- Level 11: the city ----------
+// Facade tiles are exactly ONE STOREY tall (3.2 m per tile, ~3.2 m wide), drawn
+// neutral grey so the building's vertex colour does the palette work; lit
+// windows live on a separate emissive canvas so the tint never dims them.
+
+function facadeSet(draw, drawBump, drawEmit) {
+  return {
+    map: canvasTex(512, draw, { repeat: true }),
+    bump: canvasTex(256, drawBump, { srgb: false, repeat: true }),
+    emit: canvasTex(256, drawEmit, { repeat: true })
+  }
+}
+
+export function makeCityTextures() {
+  // --- curtain-wall glass: 3 window bays per storey, spandrel slab line ---
+  const glass = facadeSet(
+    (ctx, S) => {
+      ctx.fillStyle = '#a9b0b6'; ctx.fillRect(0, 0, S, S) // neutral spandrel
+      const y0 = S * 0.2, y1 = S * 0.84, bay = S / 3
+      for (let b = 0; b < 3; b++) {
+        const x0 = b * bay
+        ctx.fillStyle = '#59636d'; ctx.fillRect(x0 + 5, y0, bay - 10, y1 - y0)
+        const g = ctx.createLinearGradient(0, y0, 0, y1)
+        g.addColorStop(0, 'rgba(214,226,235,0.36)'); g.addColorStop(0.45, 'rgba(122,136,148,0.1)')
+        g.addColorStop(1, 'rgba(28,34,40,0.24)')
+        ctx.fillStyle = g; ctx.fillRect(x0 + 5, y0, bay - 10, y1 - y0)
+      }
+      ctx.fillStyle = '#7e868d'
+      for (let b = 0; b <= 3; b++) ctx.fillRect(b * bay - 3, y0 - 6, 6, y1 - y0 + 12)
+      ctx.fillStyle = '#8b9298'; ctx.fillRect(0, y1, S, S - y1)
+      ctx.fillStyle = 'rgba(40,46,52,0.5)'; ctx.fillRect(0, y1 - 3, S, 3)
+      for (let i = 0; i < 5; i++) {
+        const x = Math.random() * S
+        ctx.fillStyle = 'rgba(46,52,58,0.12)'
+        ctx.fillRect(x, y0, 2 + Math.random() * 4, y1 - y0)
+      }
+      speckle(ctx, S, 900, ['#00000018', '#ffffff18'], 0.03, 0.08)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#6a6a6a'; ctx.fillRect(0, 0, S, S)
+      const y0 = S * 0.2, y1 = S * 0.84, bay = S / 3
+      ctx.fillStyle = '#c8c8c8'
+      for (let b = 0; b <= 3; b++) ctx.fillRect(b * bay - 2, y0, 4, y1 - y0)
+      ctx.fillStyle = '#484848'; ctx.fillRect(0, y0, S, y1 - y0)
+      ctx.fillStyle = '#d0d0d0'; ctx.fillRect(0, y1, S, S - y1)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S)
+      const y0 = S * 0.2, y1 = S * 0.84, bay = S / 3
+      for (let b = 0; b < 3; b++) {
+        if (Math.random() > 0.16) continue
+        ctx.fillStyle = Math.random() < 0.5 ? '#ffd9a4' : '#e8f0f4'
+        ctx.globalAlpha = 0.9
+        ctx.fillRect(b * bay + 6, y0 + 4, bay - 12, y1 - y0 - 8)
+        ctx.globalAlpha = 1
+      }
+    }
+  )
+
+  // --- brick: ~14 courses, one sashed window per tile, sill + lintel ---
+  const brick = facadeSet(
+    (ctx, S) => {
+      ctx.fillStyle = '#b0a494'; ctx.fillRect(0, 0, S, S)
+      const rows = 14
+      for (let r = 0; r < rows; r++) {
+        const y = r * (S / rows)
+        const bh = S / rows - 2
+        for (let x = (r % 2) * 24 - 24; x < S; x += 48) {
+          const v = (Math.random() * 16 - 8) | 0
+          ctx.fillStyle = `rgb(${178 + v},${158 + v},${140 + v})`
+          ctx.fillRect(x, y, 46, bh)
+        }
+      }
+      const wx = 152, wy = 110, ww = 208, wh = 268
+      ctx.fillStyle = '#8d8578'; ctx.fillRect(wx - 12, wy - 12, ww + 24, wh + 24)
+      ctx.fillStyle = '#454e56'; ctx.fillRect(wx, wy, ww, wh)
+      ctx.fillStyle = '#d8d2c4'
+      ctx.fillRect(wx + ww / 2 - 5, wy, 10, wh); ctx.fillRect(wx, wy + wh / 2 - 5, ww, 10)
+      ctx.fillStyle = '#cfc8ba'; ctx.fillRect(wx - 16, wy + wh, ww + 32, 18)
+      ctx.fillStyle = '#c2bbae'; ctx.fillRect(wx - 12, wy - 26, ww + 24, 16)
+      for (let i = 0; i < 6; i++) {
+        const x = wx + Math.random() * ww
+        ctx.fillStyle = 'rgba(50,44,36,0.16)'
+        ctx.fillRect(x, wy + wh + 18, 3 + Math.random() * 5, 30 + Math.random() * 60)
+      }
+      speckle(ctx, S, 1200, ['#00000014', '#ffffff12'], 0.04, 0.1)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      for (let r = 0; r < 14; r++) {
+        ctx.fillStyle = '#5c5c5c'; ctx.fillRect(0, r * (S / 14), S, 2)
+      }
+      ctx.fillStyle = '#383838'; ctx.fillRect(140, 98, 232, 292)
+      ctx.fillStyle = '#b8b8b8'; ctx.fillRect(136, 378, 240, 10)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S)
+      if (Math.random() < 0.34) {
+        ctx.fillStyle = Math.random() < 0.55 ? '#ffce96' : '#dfe8ee'
+        ctx.globalAlpha = 0.9
+        ctx.fillRect(76, 55, 104, 134)
+        ctx.globalAlpha = 1
+      }
+    }
+  )
+
+  // --- concrete panels + ribbon window, damp stains ---
+  const concrete = facadeSet(
+    (ctx, S) => {
+      ctx.fillStyle = '#a8abab'; ctx.fillRect(0, 0, S, S)
+      const ry0 = S * 0.3, ry1 = S * 0.58
+      ctx.fillStyle = '#4a525a'; ctx.fillRect(0, ry0, S, ry1 - ry0)
+      const g = ctx.createLinearGradient(0, ry0, 0, ry1)
+      g.addColorStop(0, 'rgba(200,214,224,0.3)'); g.addColorStop(1, 'rgba(24,30,36,0.26)')
+      ctx.fillStyle = g; ctx.fillRect(0, ry0, S, ry1 - ry0)
+      ctx.fillStyle = '#7a8087'
+      for (let x = 0; x <= S; x += 128) ctx.fillRect(x - 2, ry0, 4, ry1 - ry0)
+      ctx.fillStyle = '#93969a'; ctx.fillRect(0, S * 0.92, S, S * 0.08)
+      ctx.fillStyle = 'rgba(38,42,46,0.45)'; ctx.fillRect(0, S * 0.92 - 2, S, 3)
+      for (const x of [0, 256]) {
+        ctx.fillStyle = 'rgba(60,64,68,0.4)'; ctx.fillRect(x - 2, 0, 4, S)
+      }
+      dampBlotches(ctx, S, 8, 'rgba(64,68,60,1)', 0.26)
+      speckle(ctx, S, 2600, ['#00000016', '#ffffff14'], 0.03, 0.09)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#787878'; ctx.fillRect(0, 0, S, S)
+      ctx.fillStyle = '#4c4c4c'; ctx.fillRect(0, S * 0.3, S, S * 0.28)
+      for (const x of [0, 128, 256, 384, 512]) {
+        ctx.fillStyle = '#b0b0b0'; ctx.fillRect(x - 2, S * 0.3, 4, S * 0.28)
+      }
+      ctx.fillStyle = '#505050'; ctx.fillRect(0, 0, 3, S); ctx.fillRect(255, 0, 6, S)
+      ctx.fillStyle = '#c4c4c4'; ctx.fillRect(0, S * 0.92, S, S * 0.08)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S)
+      const seg = 128
+      for (let k = 0; k < 4; k++) {
+        if (Math.random() > 0.2) continue
+        ctx.fillStyle = Math.random() < 0.5 ? '#ffd9a4' : '#dfe8ee'
+        ctx.globalAlpha = 0.88
+        ctx.fillRect(k * seg + 4, S * 0.3 + 3, seg - 8, S * 0.28 - 6)
+        ctx.globalAlpha = 1
+      }
+    }
+  )
+
+  // --- painted stucco: punched 4-pane window, cracks, stains ---
+  const stucco = facadeSet(
+    (ctx, S) => {
+      ctx.fillStyle = '#b5b0a5'; ctx.fillRect(0, 0, S, S)
+      dampBlotches(ctx, S, 6, 'rgba(120,116,104,1)', 0.14)
+      const wx = 172, wy = 118, ww = 168, wh = 252
+      ctx.fillStyle = '#e2dccb'; ctx.fillRect(wx - 14, wy - 14, ww + 28, wh + 28)
+      ctx.fillStyle = '#414a52'; ctx.fillRect(wx, wy, ww, wh)
+      ctx.fillStyle = '#d8d2c4'
+      ctx.fillRect(wx + ww / 2 - 4, wy, 8, wh); ctx.fillRect(wx, wy + wh / 2 - 4, ww, 8)
+      ctx.fillStyle = '#cfc8ba'; ctx.fillRect(wx - 20, wy + wh, ww + 40, 16)
+      ctx.fillStyle = 'rgba(40,38,32,0.2)'; ctx.fillRect(wx - 20, wy + wh + 16, ww + 40, 8)
+      ctx.strokeStyle = 'rgba(52,48,40,0.35)'; ctx.lineWidth = 1.2
+      for (let i = 0; i < 7; i++) {
+        ctx.beginPath()
+        let x = Math.random() * S, y = Math.random() * S
+        ctx.moveTo(x, y)
+        for (let k = 0; k < 4; k++) { x += Math.random() * 60 - 30; y += Math.random() * 60 - 30; ctx.lineTo(x, y) }
+        ctx.stroke()
+      }
+      speckle(ctx, S, 1600, ['#00000012', '#ffffff12'], 0.03, 0.08)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#828282'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 2400, ['#6e6e6e', '#909090'], 0.1, 0.25)
+      ctx.fillStyle = '#404040'; ctx.fillRect(158, 104, 196, 280)
+      ctx.fillStyle = '#c8c8c8'; ctx.fillRect(152, 370, 208, 10)
+    },
+    (ctx, S) => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S)
+      if (Math.random() < 0.3) {
+        ctx.fillStyle = Math.random() < 0.55 ? '#ffce96' : '#dfe8ee'
+        ctx.globalAlpha = 0.9
+        ctx.fillRect(86, 59, 84, 126)
+        ctx.globalAlpha = 1
+      }
+    }
+  )
+
+  // --- asphalt: cracked, patched, oil-stained ---
+  const asphalt = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#3c4045'; ctx.fillRect(0, 0, S, S)
+    speckle(ctx, S, 9000, ['#2c3034', '#464b50', '#34383c'], 0.14, 0.4, 2.2)
+    ctx.strokeStyle = 'rgba(18,20,22,0.5)'; ctx.lineWidth = 1.6
+    for (let i = 0; i < 16; i++) {
+      ctx.beginPath()
+      let x = Math.random() * S, y = Math.random() * S
+      ctx.moveTo(x, y)
+      for (let k = 0; k < 5; k++) { x += Math.random() * 90 - 45; y += Math.random() * 90 - 45; ctx.lineTo(x, y) }
+      ctx.stroke()
+    }
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(${52 + Math.random() * 10 | 0},${56 + Math.random() * 10 | 0},${60 + Math.random() * 10 | 0},0.5)`
+      ctx.fillRect(Math.random() * S, Math.random() * S, 60 + Math.random() * 120, 24 + Math.random() * 60)
+    }
+    dampBlotches(ctx, S, 6, 'rgba(20,22,26,1)', 0.3)
+  }, { repeat: true })
+
+  // --- pavement: 0.8 m slab grid with joints and stained slabs ---
+  const pavement = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#9da0a2'; ctx.fillRect(0, 0, S, S)
+    for (let y = 0; y < S; y += 128) {
+      for (let x = 0; x < S; x += 128) {
+        const v = (Math.random() * 14 - 7) | 0
+        ctx.fillStyle = `rgb(${157 + v},${160 + v},${162 + v})`
+        ctx.fillRect(x, y, 128, 128)
+      }
+    }
+    ctx.fillStyle = '#76797c'
+    for (let k = 0; k <= S; k += 128) { ctx.fillRect(k - 2, 0, 4, S); ctx.fillRect(0, k - 2, S, 4) }
+    speckle(ctx, S, 3400, ['#00000016', '#ffffff18', '#6f7275'], 0.08, 0.28)
+    dampBlotches(ctx, S, 7, 'rgba(96,92,84,1)', 0.2)
+  }, { repeat: true })
+
+  // --- manhole cover: dark disc with a ring and radial ribs ---
+  const manhole = canvasTex(128, (ctx, S) => {
+    ctx.fillStyle = '#26292d'; ctx.fillRect(0, 0, S, S)
+    ctx.strokeStyle = '#3a3e43'; ctx.lineWidth = 8
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, S * 0.42, 0, 7); ctx.stroke()
+    ctx.strokeStyle = '#1c1f22'; ctx.lineWidth = 4
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4
+      ctx.beginPath(); ctx.moveTo(S / 2, S / 2)
+      ctx.lineTo(S / 2 + Math.cos(a) * S * 0.4, S / 2 + Math.sin(a) * S * 0.4); ctx.stroke()
+    }
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, S * 0.14, 0, 7); ctx.stroke()
+    speckle(ctx, S, 400, ['#00000040', '#43474c'], 0.1, 0.3)
+  })
+
+  // --- shop sign atlas: 2 × 4 cells (256 × 128 each), MeshBasic-lit ---
+  const SHOPS = [
+    ['CAFÉ', '#e8dfc8', '#1e4232'], ['LIQUOR', '#f2c14e', '#241c10'],
+    ['DELI', '#d8402c', '#efe4d0'], ['MARKET', '#f0f0ea', '#23486e'],
+    ['PHARMACY', '#4ade8a', '#10241c'], ['HARDWARE', '#e8b84a', '#2a2010'],
+    ['LAUNDRY 24H', '#d8e6f2', '#1c3038'], ['BODEGA', '#f2e8d8', '#4a2418']
+  ]
+  const shopSigns = canvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#14171b'; ctx.fillRect(0, 0, S, S)
+    SHOPS.forEach(([name, ink, bg], i) => {
+      const cx = (i % 2) * 256, cy = ((i / 2) | 0) * 128
+      ctx.fillStyle = bg; ctx.fillRect(cx + 6, cy + 6, 244, 116)
+      ctx.strokeStyle = ink; ctx.lineWidth = 5
+      ctx.strokeRect(cx + 16, cy + 16, 224, 96)
+      ctx.fillStyle = ink
+      ctx.font = 'bold 44px Arial, sans-serif'
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText(name, cx + 128, cy + 66)
+    })
+  })
+
+  // --- billboard ad atlas: 2 × 2 cells (512 × 256 each) ---
+  const billAds = canvasTex(1024, (ctx, S) => {
+    const cell = (i, draw) => {
+      const cx = (i % 2) * 512, cy = ((i / 2) | 0) * 256
+      ctx.save(); ctx.translate(cx, cy); draw(); ctx.restore()
+    }
+    cell(0, () => {
+      ctx.fillStyle = '#ece5d2'; ctx.fillRect(0, 0, 512, 256)
+      ctx.fillStyle = '#23486e'
+      ctx.font = 'bold 92px Georgia, serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('ALMOND', 256, 112)
+      ctx.fillText('WATER', 256, 208)
+      ctx.fillStyle = '#8c6f2f'; ctx.fillRect(40, 118, 432, 8)
+      ctx.font = '26px Georgia, serif'
+      ctx.fillStyle = '#6a5a2f'
+      ctx.fillText('it is still in the stores', 256, 146)
+    })
+    cell(1, () => {
+      ctx.fillStyle = '#d8622c'; ctx.fillRect(0, 0, 512, 256)
+      ctx.fillStyle = '#f4efe2'
+      ctx.font = 'bold 108px Arial Black, Arial, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('MEGAHILL', 256, 150)
+      ctx.font = 'bold 34px Arial, sans-serif'
+      ctx.fillText('MALL — EXIT 9', 256, 210)
+    })
+    cell(2, () => {
+      ctx.fillStyle = '#2c4a6b'; ctx.fillRect(0, 0, 512, 256)
+      ctx.fillStyle = '#dfe8f0'
+      ctx.font = 'bold 64px Arial, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('CITY AQUARIUM', 256, 116)
+      ctx.font = '32px Arial, sans-serif'
+      ctx.fillText('two blocks from anywhere', 256, 178)
+    })
+    cell(3, () => {
+      ctx.fillStyle = '#23262b'; ctx.fillRect(0, 0, 512, 256)
+      ctx.fillStyle = '#c9c4b4'
+      ctx.font = 'bold 58px Arial, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('LOST?', 256, 108)
+      ctx.fillText('KEEP WALKING.', 256, 186)
+    })
+  })
+
+  return { facade: { glass, brick, concrete, stucco }, asphalt, pavement, manhole, shopSigns, billAds }
+}

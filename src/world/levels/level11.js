@@ -223,6 +223,13 @@ export function buildCell(seed, kx, kz) {
         else h = 4.5 + rng() * 5.0
 
         const pal = BUILDING_PALETTES[(rng() * BUILDING_PALETTES.length) | 0]
+        // Facade style rides on the palette (no extra rng draw — the seeded
+        // layout stays byte-identical): downtown heights are glass curtain
+        // walls, the warm palettes are stucco, the muted brick palette is
+        // brick, the grey ones are concrete panels
+        const palIdx = BUILDING_PALETTES.indexOf(pal)
+        const style = h >= 22 ? 'glass'
+          : ['concrete', 'stucco', 'glass', 'brick', 'stucco', 'concrete'][palIdx]
         const penthouse = district === 'high' && rng() < 0.65
         const awning = h < 18 && rng() < 0.55
         const billboard = r === 0 && c === 0 && h >= 10 && rng() < 0.25
@@ -244,6 +251,7 @@ export function buildCell(seed, kx, kz) {
           wall: pal.wall,
           trim: pal.trim,
           glass: pal.glass,
+          style,
           penthouse,
           awning,
           shop,

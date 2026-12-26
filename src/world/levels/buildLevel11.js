@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import {
-  BinBuilder, setTransform, box, cylinder, blob, frameInto
+  BinBuilder, setTransform, box, plane, cylinder, cone, blob, frameInto
 } from '../geom/BinBuilder.js'
+import { makeCityTextures } from '../textures.js'
 import { thermosMesh, energyBarMesh, batteryMesh, flashlightPropMesh } from '../props/propBuilders.js'
 import {
   CELL, ROAD, SIDEWALK, BLOCK, NEAR_R, FAR_R, EXIT_FIRST, EXIT_EVERY,
@@ -18,6 +19,7 @@ const SLAB_T = 0.3    // tower slab thickness
 const STAIR_W = 1.3   // stair run width
 const N_RISERS = 9    // risers per storey (0.356 m each — walkable)
 const _m = new THREE.Matrix4()
+const _m2 = new THREE.Matrix4()
 const _c = new THREE.Color()
 
 function rgb(hex) {
@@ -32,9 +34,29 @@ function addBox(bin, x, y, z, w, h, d, hex, ry = 0, uvPer = 4) {
   box(bin, w, h, d, r, g, b, uvPer)
 }
 
+// Single textured quad facing local +z (shop signs, billboard art) with an
+// atlas sub-rect in UVs
+function addPlane(bin, x, y, z, w, h, hex, ry, u0, v0, u1, v1) {
+  frameInto(_m, x, y, z, ry)
+  setTransform(bin, _m)
+  const [r, g, b] = rgb(hex)
+  plane(bin, w, h, r, g, b, u0, v0, u1, v1)
+}
+
 function addCyl(bin, x, y, z, r0, r1, len, seg, hex, ry = 0) {
   frameInto(_m, x, y, z, ry)
   setTransform(bin, _m)
+  const [r, g, b] = rgb(hex)
+  cylinder(bin, r0, r1, len, seg, r, g, b, true)
+}
+
+// Cylinder lying on its side: axis 'x' or 'z' (car wheels, rollers)
+function addCylAxis(bin, x, y, z, r0, r1, len, seg, hex, axis) {
+  _m2.identity()
+  if (axis === 'x') _m2.makeRotationZ(Math.PI / 2)
+  else _m2.makeRotationX(Math.PI / 2)
+  _m2.setPosition(x, y, z)
+  setTransform(bin, _m2)
   const [r, g, b] = rgb(hex)
   cylinder(bin, r0, r1, len, seg, r, g, b, true)
 }
@@ -46,6 +68,31 @@ function addBlob(bin, x, y, z, radius, hex) {
   blob(bin, radius, r, g, b)
 }
 
+// Cool overcast env for the city's glass and paint — six gradient canvas
+// faces (pale sky above, hazy horizon at the sides, asphalt bounce below).
+// A plain CubeTexture: no renderer/PMREM needed inside a level builder.
+function cityEnvCube() {
+  const face = (top, bottom) => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const ctx = c.getContext('2d')
+    const g = ctx.createLinearGradient(0, 0, 0, 64)
+    g.addColorStop(0, top); g.addColorStop(1, bottom)
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64)
+    return c
+  }
+  const side = () => face('#a9bac6', '#d6d6cc')
+  const cube = new THREE.CubeTexture([
+    side(), side(),
+    face('#9fb2c2', '#aebecb'),
+    face('#5a5e5c', '#53565a'),
+    side(), side()
+  ])
+  cube.colorSpace = THREE.SRGBColorSpace
+  cube.needsUpdate = true
+  return cube
+}
+
 function makeMaterials() {
   const std = (opts = {}) => new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -53,19 +100,41 @@ function makeMaterials() {
     metalness: 0.05,
     ...opts
   })
+  const city = makeCityTextures()
+  const env = cityEnvCube()
+  // Facade = one 3.2 m (one storey) tile per repeat; uvPer 3.2 on every box
+  // keeps window rows and slab lines on storey lines
+  const facadeMat = (f, extra = {}) => new THREE.MeshStandardMaterial({
+    map: f.map, bumpMap: f.bump, bumpScale: 0.35,
+    emissiveMap: f.emit, emissive: new THREE.Color(0xffc689), emissiveIntensity: 0.55,
+    vertexColors: true, roughness: 0.86, metalness: 0.06,
+    ...extra
+  })
   return {
+    city, env,
+    disposables: [],
     wall: std({ roughness: 0.82, metalness: 0.08 }),
+    facade: {
+      glass: facadeMat(city.facade.glass, { roughness: 0.5, metalness: 0.42, envMap: env, envMapIntensity: 0.9 }),
+      brick: facadeMat(city.facade.brick, { roughness: 0.92, metalness: 0.0 }),
+      concrete: facadeMat(city.facade.concrete, { roughness: 0.9, metalness: 0.04 }),
+      stucco: facadeMat(city.facade.stucco, { roughness: 0.88, metalness: 0.02 })
+    },
     trim: std({ roughness: 0.72, metalness: 0.15 }),
-    glass: std({ roughness: 0.18, metalness: 0.75 }),
-    metal: std({ roughness: 0.45, metalness: 0.65 }),
+    glass: std({ roughness: 0.18, metalness: 0.75, envMap: env, envMapIntensity: 0.7 }),
+    metal: std({ roughness: 0.45, metalness: 0.65, envMap: env, envMapIntensity: 0.5 }),
     bark: std({ roughness: 0.92, metalness: 0.0 }),
     canopy: std({ roughness: 0.88, metalness: 0.0 }),
-    car: std({ roughness: 0.35, metalness: 0.55 }),
+    car: std({ roughness: 0.35, metalness: 0.55, envMap: env, envMapIntensity: 0.75 }),
     emit: new THREE.MeshBasicMaterial({ vertexColors: true }),
     barricade: std({ roughness: 0.65, metalness: 0.2 }),
     sign: new THREE.MeshBasicMaterial({ vertexColors: true }),
-    road: new THREE.MeshStandardMaterial({ color: 0x35393f, roughness: 0.88, metalness: 0.04 }),
-    sidewalk: new THREE.MeshStandardMaterial({ color: 0x8f9296, roughness: 0.9, metalness: 0.02 }),
+    shopSign: new THREE.MeshBasicMaterial({ map: city.shopSigns }),
+    billAd: new THREE.MeshBasicMaterial({ map: city.billAds }),
+    road: new THREE.MeshStandardMaterial({ map: city.asphalt, roughness: 0.93, metalness: 0.04 }),
+    sidewalk: new THREE.MeshStandardMaterial({ map: city.pavement, roughness: 0.92, metalness: 0.02 }),
+    kerb: new THREE.MeshStandardMaterial({ map: city.pavement, color: 0xd8d8d2, roughness: 0.9, metalness: 0.02 }),
+    manhole: new THREE.MeshStandardMaterial({ map: city.manhole, roughness: 0.7, metalness: 0.5 }),
     park: new THREE.MeshStandardMaterial({ color: 0x4b6343, roughness: 0.95, metalness: 0.0 }),
     stripe: new THREE.MeshStandardMaterial({ color: 0xd8d6cc, roughness: 0.85, metalness: 0.0 }),
     stripeYellow: new THREE.MeshStandardMaterial({ color: 0xb9a45c, roughness: 0.85, metalness: 0.0 })
@@ -73,9 +142,15 @@ function makeMaterials() {
 }
 
 function makeTileBins() {
-  const names = ['wall', 'trim', 'glass', 'metal', 'bark', 'canopy', 'car', 'emit', 'barricade', 'sign']
+  const names = ['wall', 'trim', 'glass', 'metal', 'bark', 'canopy', 'car', 'emit', 'barricade', 'sign', 'shopSign', 'billAd']
   const bins = {}
   for (const n of names) bins[n] = new BinBuilder(`l11:${n}`)
+  bins.facade = {
+    glass: new BinBuilder('l11:facade:glass'),
+    brick: new BinBuilder('l11:facade:brick'),
+    concrete: new BinBuilder('l11:facade:concrete'),
+    stucco: new BinBuilder('l11:facade:stucco')
+  }
   return bins
 }
 
@@ -83,6 +158,18 @@ function buildGroundPatch(mats) {
   const group = new THREE.Group()
   group.name = 'l11:ground'
   const count = GROUND_CELLS * GROUND_CELLS
+
+  // Texture phase: the road tile repeats every 6 m, the pavement slab (0.8 m
+  // joints on a 1.6 m canvas) every 1.6 m; the kerb gets its own squashed
+  // clone so one texture serves three scales
+  mats.city.asphalt.repeat.set(CELL / 6, CELL / 6)
+  mats.city.pavement.repeat.set(BLOCK / 1.6, BLOCK / 1.6)
+  const kerbTex = mats.city.pavement.clone()
+  kerbTex.needsUpdate = true
+  kerbTex.repeat.set((BLOCK + 0.8) / 1.6, 0.28)
+  mats.kerb.map = kerbTex
+  mats.kerb.needsUpdate = true
+  mats.disposables.push(kerbTex)
 
   // Road base slab (covers whole cell at y = 0)
   const roadGeo = new THREE.BoxGeometry(CELL, 0.2, CELL)
@@ -93,6 +180,17 @@ function buildGroundPatch(mats) {
   const swGeo = new THREE.BoxGeometry(BLOCK, 0.16, BLOCK)
   const swInst = new THREE.InstancedMesh(swGeo, mats.sidewalk, count)
   swInst.receiveShadow = true
+
+  // Kerb stones along all four block rims (visual only — the 3 cm lip above
+  // the sidewalk is under the walk step and no collider)
+  const kerbGeo = new THREE.BoxGeometry(BLOCK + 0.8, 0.2, 0.42)
+  const kerbInst = new THREE.InstancedMesh(kerbGeo, mats.kerb, count * 4)
+  kerbInst.receiveShadow = true
+
+  // Two manhole covers per cell, on this cell's own west and south road bands
+  const mhGeo = new THREE.CircleGeometry(0.52, 14)
+  mhGeo.rotateX(-Math.PI / 2)
+  const mhInst = new THREE.InstancedMesh(mhGeo, mats.manhole, count * 2)
 
   // Center lane dash markings along west road (x = ROAD * 0.5) — pale yellow
   const dashGeo = new THREE.BoxGeometry(0.18, 0.02, 3.2)
@@ -112,7 +210,7 @@ function buildGroundPatch(mats) {
 
   const mat = new THREE.Matrix4()
   const half = (GROUND_CELLS - 1) * 0.5
-  let i = 0, di = 0, zi = 0
+  let i = 0, di = 0, zi = 0, ki = 0, mi = 0
   for (let gz = -half; gz <= half; gz++) {
     for (let gx = -half; gx <= half; gx++) {
       const ox = gx * CELL
@@ -121,6 +219,15 @@ function buildGroundPatch(mats) {
       roadInst.setMatrixAt(i, mat)
       mat.makeTranslation(ox + ROAD + BLOCK * 0.5, 0.08, oz + ROAD + BLOCK * 0.5)
       swInst.setMatrixAt(i, mat)
+      // block rims: west/south kerbs face this cell's roads, east/north the
+      // neighbouring cells' bands — all four rims belong to THIS block
+      const cxm = ox + ROAD + BLOCK * 0.5, czm = oz + ROAD + BLOCK * 0.5
+      mat.makeTranslation(ox + ROAD - 0.21, 0.09, czm); kerbInst.setMatrixAt(ki++, mat)
+      mat.makeTranslation(ox + CELL + 0.21, 0.09, czm); kerbInst.setMatrixAt(ki++, mat)
+      mat.makeRotationY(Math.PI / 2); mat.setPosition(cxm, 0.09, oz + ROAD - 0.21); kerbInst.setMatrixAt(ki++, mat)
+      mat.makeRotationY(Math.PI / 2); mat.setPosition(cxm, 0.09, oz + CELL + 0.21); kerbInst.setMatrixAt(ki++, mat)
+      mat.makeTranslation(ox + 4.5, 0.014, oz + ROAD + 9); mhInst.setMatrixAt(mi++, mat)
+      mat.makeTranslation(ox + ROAD + 9, 0.014, oz + 4.5); mhInst.setMatrixAt(mi++, mat)
       for (let d = 0; d < 3; d++) {
         mat.makeTranslation(ox + ROAD * 0.5, 0.01, oz + ROAD + 6 + d * 11)
         dashInst.setMatrixAt(di, mat)
@@ -140,11 +247,13 @@ function buildGroundPatch(mats) {
   }
   roadInst.instanceMatrix.needsUpdate = true
   swInst.instanceMatrix.needsUpdate = true
+  kerbInst.instanceMatrix.needsUpdate = true
+  mhInst.instanceMatrix.needsUpdate = true
   dashInst.instanceMatrix.needsUpdate = true
   dashZInst.instanceMatrix.needsUpdate = true
   zebraZInst.instanceMatrix.needsUpdate = true
   zebraXInst.instanceMatrix.needsUpdate = true
-  group.add(roadInst, swInst, dashInst, dashZInst, zebraZInst, zebraXInst)
+  group.add(roadInst, swInst, kerbInst, mhInst, dashInst, dashZInst, zebraZInst, zebraXInst)
   return group
 }
 
@@ -163,11 +272,12 @@ function buildLobby(b, bins, colliders, tower) {
   const face = b.lobby.face
   const wallHex = 0x6e7276, trimHex = b.trim
   const segW = (face === 'S' ? w : d) - DOOR_W
+  const fb = bins.facade[b.style] // everything above the ground floor
 
   // Upper mass from LOBBY_H up (the mass's underside is the lobby ceiling) —
   // towers build storey rings instead, so they skip the monolithic shell
   if (!tower) {
-    addBox(bins.wall, cx, B + LOBBY_H + (b.h - LOBBY_H) * 0.5, cz, w, b.h - LOBBY_H, d, b.wall, 0, 5)
+    addBox(fb, cx, B + LOBBY_H + (b.h - LOBBY_H) * 0.5, cz, w, b.h - LOBBY_H, d, b.wall, 0, 3.2)
   }
 
   // Ground walls. Door wall split around the gap, the rest solid.
@@ -254,6 +364,7 @@ function buildLobby(b, bins, colliders, tower) {
 // shell box (visual, from the generic band loop).
 function buildTower(b, bins, colliders, platforms, level, cell) {
   buildLobby(b, bins, colliders, true)
+  const fb = bins.facade[b.style]
   const B = 0.16
   const n = b.tower
   const x0 = b.cx - b.w * 0.5, x1 = b.cx + b.w * 0.5
@@ -282,11 +393,12 @@ function buildTower(b, bins, colliders, platforms, level, cell) {
     const yPrev = Y - FLOOR_H
     const wallH = FLOOR_H - SLAB_T
 
-    // storey wall ring (visual only — 2D colliders here would seal the lobby)
-    addBox(bins.wall, b.cx, Y + wallH * 0.5, z0 + 0.125, b.w, wallH, 0.25, 0x6e7276, 0, 5)
-    addBox(bins.wall, b.cx, Y + wallH * 0.5, z1 - 0.125, b.w, wallH, 0.25, 0x6e7276, 0, 5)
-    addBox(bins.wall, x0 + 0.125, Y + wallH * 0.5, b.cz, 0.25, wallH, b.d - 0.5, 0x6e7276, 0, 5)
-    addBox(bins.wall, x1 - 0.125, Y + wallH * 0.5, b.cz, 0.25, wallH, b.d - 0.5, 0x6e7276, 0, 5)
+    // storey wall ring (visual only — 2D colliders here would seal the lobby);
+    // facade texture, one storey per tile so the windows line up per ring
+    addBox(fb, b.cx, Y + wallH * 0.5, z0 + 0.125, b.w, wallH, 0.25, b.wall, 0, 3.2)
+    addBox(fb, b.cx, Y + wallH * 0.5, z1 - 0.125, b.w, wallH, 0.25, b.wall, 0, 3.2)
+    addBox(fb, x0 + 0.125, Y + wallH * 0.5, b.cz, 0.25, wallH, b.d - 0.5, b.wall, 0, 3.2)
+    addBox(fb, x1 - 0.125, Y + wallH * 0.5, b.cz, 0.25, wallH, b.d - 0.5, b.wall, 0, 3.2)
 
     // slab floor with the stair hole
     slab(Y)
@@ -326,10 +438,10 @@ function buildTower(b, bins, colliders, platforms, level, cell) {
   platforms.push({ x0, x1, z0, z1, y: Yroof })
 
   // sealed shell for any height above the roof (the tower still reads as its
-  // full b.h; the generic window bands wrap it)
+  // full b.h; the facade texture wraps it)
   if (b.h > Yroof - B + 1) {
     const shellH = B + b.h - Yroof
-    addBox(bins.wall, b.cx, Yroof + shellH * 0.5, b.cz, b.w, shellH, b.d, b.wall, 0, 5)
+    addBox(fb, b.cx, Yroof + shellH * 0.5, b.cz, b.w, shellH, b.d, b.wall, 0, 3.2)
   }
 }
 
@@ -355,7 +467,9 @@ function buildNearTile(cell, mats, level, shared) {
     parkMeshes.push(pm)
   }
 
-  // Buildings — solid monoliths stay sealed boxes; the rest open into a lobby
+  // Buildings — solid monoliths stay sealed boxes; the rest open into a lobby.
+  // Everything above the ground floor is drawn with the facade-bin material of
+  // the building's style: one 3.2 m tile per storey of procedural windows
   const bx0 = cell.ox + ROAD, bz0 = cell.oz + ROAD
   for (const b of cell.buildings) {
     const base = 0.16
@@ -364,7 +478,7 @@ function buildNearTile(cell, mats, level, shared) {
     } else if (b.lobby) {
       buildLobby(b, bins, colliders)
     } else {
-      addBox(bins.wall, b.cx, base + b.h * 0.5, b.cz, b.w, b.h, b.d, b.wall, 0, 5)
+      addBox(bins.facade[b.style], b.cx, base + b.h * 0.5, b.cz, b.w, b.h, b.d, b.wall, 0, 3.2)
       // Ground-floor dark plinth band
       addBox(bins.trim, b.cx, base + 1.8, b.cz, b.w + 0.18, 3.6, b.d + 0.18, b.trim, 0, 4)
       colliders.push({
@@ -377,13 +491,24 @@ function buildNearTile(cell, mats, level, shared) {
     // Parapet / cornice trim
     addBox(bins.trim, b.cx, base + b.h + 0.25, b.cz, b.w + 0.45, 0.5, b.d + 0.45, b.trim, 0, 4)
 
-    // Mirror-tinted horizontal window bands (fast & crisp skyscrapers!)
-    const maxBands = Math.min(b.floors, 12)
-    const stepY = (b.h - 4.0) / Math.max(1, maxBands)
-    for (let f = 0; f < maxBands; f++) {
-      const wy = base + 4.4 + f * stepY
-      if (wy + 1.4 > base + b.h - 0.5) break
-      addBox(bins.glass, b.cx, wy, b.cz, b.w + 0.08, 1.55, b.d + 0.08, b.glass, 0, 4)
+    // Rooftop water tower on tall roofs (the classic city silhouette). Chosen
+    // by hash — never the cell rng — so the seeded layout is untouched. Only
+    // on buildings whose roof you cannot walk on.
+    if (!b.tower && b.h >= 24 && hash2(level.seed ^ 0x77aa, (b.cx * 3) | 0, (b.cz * 3) | 0) % 100 < 34) {
+      const tx = b.cx + (hash2(level.seed ^ 0x77ab, (b.cx * 5) | 0, (b.cz * 7) | 0) % 100 / 100 - 0.5) * b.w * 0.3
+      const tz = b.cz + (hash2(level.seed ^ 0x77ac, (b.cx * 7) | 0, (b.cz * 5) | 0) % 100 / 100 - 0.5) * b.d * 0.3
+      const ry = base + b.h + 0.5
+      for (const sx of [-0.55, 0.55]) {
+        for (const sz of [-0.55, 0.55]) {
+          addCyl(bins.metal, tx + sx, ry, tz + sz, 0.06, 0.05, 1.5, 5, 0x33383d)
+        }
+      }
+      addCyl(bins.trim, tx, ry + 1.5, tz, 0.95, 0.9, 1.9, 10, 0x6b5646)
+      addCyl(bins.metal, tx, ry + 3.4, tz, 0.08, 0.08, 0.35, 5, 0x33383d)
+      _m2.identity(); _m2.setPosition(tx, ry + 3.55, tz)
+      setTransform(bins.trim, _m2)
+      const [cr, cg, cb] = rgb(0x4a4038)
+      cone(bins.trim, 1.0, 0.55, 10, cr, cg, cb)
     }
 
     // Rooftop penthouse / mechanical box
@@ -399,25 +524,29 @@ function buildNearTile(cell, mats, level, shared) {
       addBox(bins.barricade, b.cx, base + 3.2, b.cz - b.d * 0.5 - 0.9, Math.min(b.w * 0.55, 6), 0.22, 1.8, 0x3f4c59, 0, 2)
     }
 
-    // Ground-floor shopfront on sealed low buildings — a glass band around
-    // the base plus a white lettering sign on the street-facing side
+    // Ground-floor shopfront on sealed low buildings — glass band, a real
+    // canvas sign from the shop atlas (UV slice picked by hash, no rng) and a
+    // glazed door with a push bar
     if (b.shop) {
       const face = (b.cx - bx0) <= (b.cz - bz0) ? 'W' : 'S'
       addBox(bins.glass, b.cx, base + 1.5, b.cz, b.w + 0.14, 3.0, b.d + 0.14, 0x2a3642, 0, 4)
+      const si = hash2(level.seed ^ 0x51a7, (b.cx * 3) | 0, (b.cz * 3) | 0) % 8
+      const su0 = (si % 2) * 0.5, sv0 = 1 - (((si / 2) | 0) + 1) * 0.25
+      const di = hash2(level.seed ^ 0x51a9, (b.cx * 5) | 0, (b.cz * 7) | 0) % 2 ? -1 : 1
       if (face === 'S') {
         const sw = Math.min(b.w * 0.7, 6.5)
-        addBox(bins.trim, b.cx, base + 3.9, b.cz - b.d * 0.5 - 0.06, sw + 0.3, 0.78, 0.05, 0x2f3338, 0, 2)
-        addBox(bins.emit, b.cx, base + 3.9, b.cz - b.d * 0.5 - 0.1, sw, 0.55, 0.06, 0xece8dd, 0, 2)
-        for (let k = 0; k < 3; k++) {
-          addBox(bins.trim, b.cx + sw * (0.25 + k * 0.25), base + 3.9, b.cz - b.d * 0.5 - 0.14, 0.09, 0.4, 0.03, 0x2f3338, 0, 1)
-        }
+        addBox(bins.trim, b.cx, base + 3.9, b.cz - b.d * 0.5 - 0.06, sw + 0.4, 0.92, 0.1, 0x2f3338, 0, 2)
+        addPlane(bins.shopSign, b.cx, base + 3.9, b.cz - b.d * 0.5 - 0.13, sw, 0.68, 0xffffff, Math.PI, su0, sv0, su0 + 0.5, sv0 + 0.25)
+        const dx = b.cx + di * (sw * 0.5 - 0.55)
+        addBox(bins.trim, dx, base + 1.3, b.cz - b.d * 0.5 - 0.1, 1.1, 2.3, 0.08, 0x3c4c5a, 0, 2)
+        addBox(bins.metal, dx + di * 0.38, base + 1.05, b.cz - b.d * 0.5 - 0.16, 0.34, 0.06, 0.05, 0xb8bcc2, 0, 1)
       } else {
         const sd = Math.min(b.d * 0.7, 6.5)
-        addBox(bins.trim, b.cx - b.w * 0.5 - 0.06, base + 3.9, b.cz, 0.05, 0.78, sd + 0.3, 0x2f3338, 0, 2)
-        addBox(bins.emit, b.cx - b.w * 0.5 - 0.1, base + 3.9, b.cz, 0.06, 0.55, sd, 0xece8dd, 0, 2)
-        for (let k = 0; k < 3; k++) {
-          addBox(bins.trim, b.cx - b.w * 0.5 - 0.14, base + 3.9, b.cz + sd * (0.25 + k * 0.25), 0.03, 0.4, 0.09, 0x2f3338, 0, 1)
-        }
+        addBox(bins.trim, b.cx - b.w * 0.5 - 0.06, base + 3.9, b.cz, 0.1, 0.92, sd + 0.4, 0x2f3338, 0, 2)
+        addPlane(bins.shopSign, b.cx - b.w * 0.5 - 0.13, base + 3.9, b.cz, sd, 0.68, 0xffffff, -Math.PI / 2, su0, sv0, su0 + 0.5, sv0 + 0.25)
+        const dz = b.cz + di * (sd * 0.5 - 0.55)
+        addBox(bins.trim, b.cx - b.w * 0.5 - 0.1, base + 1.3, dz, 0.08, 2.3, 1.1, 0x3c4c5a, 0, 2)
+        addBox(bins.metal, b.cx - b.w * 0.5 - 0.16, base + 1.05, dz + di * 0.38, 0.05, 0.06, 0.34, 0xb8bcc2, 0, 1)
       }
     }
 
@@ -444,7 +573,8 @@ function buildNearTile(cell, mats, level, shared) {
     }
   }
 
-  // Billboards — panel on masts down to the sidewalk. cylinder() is
+  // Billboards — panel on masts down to the sidewalk carrying real ad art
+  // from the billboard atlas (UV slice by hash — no rng draws). cylinder() is
   // BASE-anchored, so the mast y is the ground and its length reaches the
   // panel's bottom edge (passing the panel's centre y made every mast float)
   for (const bb of cell.billboards) {
@@ -453,14 +583,29 @@ function buildNearTile(cell, mats, level, shared) {
       addCyl(bins.metal, bb.x + s * bb.w * 0.35, 0.16, bb.z - 0.5, 0.09, 0.07, mastLen, 6, 0x2f3338)
     }
     addBox(bins.trim, bb.x, bb.y, bb.z, bb.w + 0.3, bb.h + 0.3, 0.25, 0x2f3338, 0, 2)
-    addBox(bins.emit, bb.x, bb.y, bb.z + bb.facingZ * 0.16, bb.w, bb.h, 0.06, 0x8ea0ad, 0, 2)
+    const ai = hash2(level.seed ^ 0x3dfb, (bb.x * 3) | 0, (bb.z * 3) | 0) % 4
+    const au0 = (ai % 2) * 0.5, av0 = 1 - (((ai / 2) | 0) + 1) * 0.5
+    addPlane(bins.billAd, bb.x, bb.y, bb.z + bb.facingZ * 0.14, bb.w, bb.h, 0xffffff, Math.PI, au0, av0, au0 + 0.5, av0 + 0.5)
   }
 
-  // Trees — trunk base ON the sidewalk (0.16), canopy centred just past the
-  // trunk top (again: cylinder() y is the BASE, not the centre)
+  // Trees — trunk base ON the sidewalk (0.16; cylinder() y is the BASE), and
+  // a canopy of several offset leaf clusters in two greens instead of one
+  // lollipop blob. Cluster layout is hash-seeded per tree, never the cell rng.
   for (const t of cell.trees) {
     addCyl(bins.bark, t.x, 0.16, t.z, 0.22, 0.14, t.h * 0.64, 6, 0x4d3f32)
-    addBlob(bins.canopy, t.x, 0.16 + t.h * 0.72, t.z, t.r, 0x3b5938)
+    const cr = mulberry32(hash2(level.seed ^ 0x1c7, (t.x * 10) | 0, (t.z * 10) | 0))
+    addBlob(bins.canopy, t.x, 0.16 + t.h * 0.74, t.z, t.r * 0.85, 0x3b5938)
+    const nClusters = 3 + (cr() < 0.5 ? 1 : 0)
+    for (let k = 0; k < nClusters; k++) {
+      const a = cr() * Math.PI * 2
+      const rr = t.r * (0.45 + cr() * 0.35)
+      addBlob(bins.canopy,
+        t.x + Math.cos(a) * rr,
+        0.16 + t.h * (0.6 + cr() * 0.28),
+        t.z + Math.sin(a) * rr,
+        t.r * (0.45 + cr() * 0.3),
+        k % 2 ? 0x44683f : 0x375334)
+    }
     colliders.push({
       minX: t.x - 0.32, maxX: t.x + 0.32,
       minZ: t.z - 0.32, maxZ: t.z + 0.32
@@ -488,7 +633,8 @@ function buildNearTile(cell, mats, level, shared) {
   }
 
   // Streetlamps — pole base on the sidewalk, arm over the road (the record's
-  // ax/az says which way)
+  // ax/az says which way), and a green trash bin beside every second lamp
+  // (hash-picked — the cell rng never learns about it)
   for (const l of cell.lamps) {
     addCyl(bins.metal, l.x, 0.16, l.z, 0.1, 0.07, 6.0, 6, 0x32373d)
     addBox(bins.metal, l.x + l.ax * 0.45, 6.0, l.z + l.az * 0.45,
@@ -499,6 +645,12 @@ function buildNearTile(cell, mats, level, shared) {
       minZ: l.z - 0.18, maxZ: l.z + 0.18
     })
     if (l.on) lamps.push({ x: l.x + l.ax * 0.85, y: 5.7, z: l.z + l.az * 0.85, color: l.color })
+    if (hash2(level.seed ^ 0xb17a, (l.x * 3) | 0, (l.z * 3) | 0) % 100 < 45) {
+      const bx2 = l.x - l.az * 0.9 + l.ax * 0.2
+      const bz2 = l.z - l.ax * 0.9 + l.az * 0.2
+      addCyl(bins.metal, bx2, 0.16, bz2, 0.3, 0.26, 0.92, 8, 0x2f4636)
+      addCyl(bins.metal, bx2, 1.08, bz2, 0.33, 0.3, 0.09, 8, 0x26362c)
+    }
   }
 
   // Benches (collider follows the bench's rotation)
@@ -512,21 +664,45 @@ function buildNearTile(cell, mats, level, shared) {
     })
   }
 
-  // Parked cars (no fuel)
+  // Parked cars (no fuel) — hood/cabin/trunk silhouette, glazed cabin, round
+  // wheels, bumpers, headlights and taillights. Sizes are built in the car's
+  // own frame (length first) and swapped per axis, so both orientations dress
+  // identically.
   for (const c of cell.cars) {
     const alongZ = Math.abs(Math.cos(c.yaw)) > 0.5
     const hw = (alongZ ? c.w : c.len) * 0.5
     const hd = (alongZ ? c.len : c.w) * 0.5
-    addBox(bins.car, c.x, 0.56, c.z, c.w, 0.68, c.len, c.color, c.yaw, 2)
-    addBox(bins.glass, c.x, 1.12, c.z - (alongZ ? 0.15 : 0), c.w * 0.86, 0.54, c.len * 0.52, 0x16202a, c.yaw, 2)
-    addBox(bins.car, c.x, 1.41, c.z - (alongZ ? 0.15 : 0), c.w * 0.84, 0.08, c.len * 0.46, c.color, c.yaw, 2)
-    // Wheels
-    const wx = c.w * 0.46, wz = c.len * 0.32
+    const L = c.len, W = c.w
+    const szx = (l, w) => (alongZ ? [w, l] : [l, w]) // length-dim, width-dim → x,z sizes
+    const off = (d) => (alongZ ? [0, d] : [d, 0])    // along-length offset → x,z
+    const at = (d) => [c.x + off(d)[0], c.z + off(d)[1]]
+    const put = (bin, d, y, l, w, h, hex, uvp = 2) => {
+      const [x, z] = at(d); const [sx2, sz2] = szx(l, w)
+      addBox(bin, x, y, z, sx2, h, sz2, hex, c.yaw, uvp)
+    }
+    put(bins.car, 0, 0.42, L, W, 0.52, c.color)
+    put(bins.car, 0, 0.74, L, W, 0.24, c.color)
+    put(bins.car, L * 0.26, 0.95, L * 0.27, W * 0.96, 0.18, c.color)   // hood
+    put(bins.car, -L * 0.28, 0.95, L * 0.2, W * 0.96, 0.18, c.color)   // trunk
+    put(bins.glass, -L * 0.02, 1.16, L * 0.46, W * 0.88, 0.42, 0x16202a)
+    put(bins.car, -L * 0.02, 1.42, L * 0.41, W * 0.8, 0.07, c.color)   // roof
+    put(bins.trim, L * 0.5, 0.36, 0.1, W * 0.94, 0.16, 0x22262a)       // front bumper
+    put(bins.trim, -L * 0.5, 0.36, 0.1, W * 0.94, 0.16, 0x22262a)      // rear bumper
+    put(bins.trim, L * 0.5, 0.62, 0.04, W * 0.5, 0.2, 0x1a1d20, 1)     // grille
+    const lx = W * 0.34
+    for (const s of [-1, 1]) {
+      const [fx, fz] = alongZ ? [c.x + s * lx, c.z + L * 0.5] : [c.x + L * 0.5, c.z + s * lx]
+      addBox(bins.emit, fx, 0.66, fz, alongZ ? 0.26 : 0.06, 0.12, alongZ ? 0.06 : 0.26, 0xdde6ec, c.yaw, 1)
+      const [bx3, bz3] = alongZ ? [c.x + s * lx, c.z - L * 0.5] : [c.x - L * 0.5, c.z + s * lx]
+      addBox(bins.emit, bx3, 0.66, bz3, alongZ ? 0.26 : 0.06, 0.12, alongZ ? 0.06 : 0.26, 0x8c1f1f, c.yaw, 1)
+    }
+    const wx = W * 0.44, wz = L * 0.31
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const ox = alongZ ? sx * wx : sz * wz
         const oz = alongZ ? sz * wz : sx * wx
-        addBox(bins.metal, c.x + ox, 0.28, c.z + oz, 0.22, 0.52, 0.52, 0x1a1c1f, c.yaw, 1)
+        addCylAxis(bins.metal, c.x + ox, 0.3, c.z + oz, 0.27, 0.27, 0.2, 10, 0x1a1c1f, alongZ ? 'x' : 'z')
+        addCylAxis(bins.metal, c.x + ox, 0.3, c.z + oz, 0.13, 0.13, 0.21, 8, 0x82878c, alongZ ? 'x' : 'z')
       }
     }
     colliders.push({
@@ -578,6 +754,18 @@ function buildNearTile(cell, mats, level, shared) {
 
   // Bake non-empty bins into meshes
   for (const [name, bin] of Object.entries(bins)) {
+    if (name === 'facade') {
+      for (const [st, fb] of Object.entries(bin)) {
+        const fgeo = fb.toGeometry()
+        if (!fgeo) continue
+        const fm = new THREE.Mesh(fgeo, mats.facade[st])
+        fm.name = `l11:facade:${st}`
+        fm.castShadow = true
+        fm.receiveShadow = true
+        group.add(fm)
+      }
+      continue
+    }
     const geo = bin.toGeometry()
     if (!geo) continue
     const mesh = new THREE.Mesh(geo, mats[name])
@@ -617,19 +805,25 @@ function makePickup(rec, level, shared) {
   return out
 }
 
-function buildFarTile(cell, mats) {
+function buildFarTile(cell, mats, level) {
+  // Silhouettes read through the haze at 60–120 m: same palette (vertex
+  // colour) and the same facade family as the near ring — one coarse-tiled
+  // bin per tile (the hash-picked dominant style) kills the pop-in
+  const styles = ['glass', 'brick', 'concrete', 'stucco']
+  const dom = styles[hash2(level.seed ^ 0xfad, cell.kx, cell.kz) % 4]
   const wall = new BinBuilder('l11:far:wall')
   const canopy = new BinBuilder('l11:far:canopy')
   for (const b of cell.buildings) {
-    addBox(wall, b.cx, b.h * 0.5, b.cz, b.w, b.h, b.d, b.wall, 0, 8)
+    addBox(wall, b.cx, b.h * 0.5, b.cz, b.w, b.h, b.d, b.wall, 0, 9.6)
   }
   for (const t of cell.trees) {
     addBlob(canopy, t.x, t.h * 0.72, t.z, t.r, 0x3b5938)
+    addBlob(canopy, t.x + t.r * 0.4, t.h * 0.86, t.z - t.r * 0.3, t.r * 0.6, 0x44683f)
   }
   const group = new THREE.Group()
   group.name = `l11:far:${cell.kx}:${cell.kz}`
   const wg = wall.toGeometry()
-  if (wg) group.add(new THREE.Mesh(wg, mats.wall))
+  if (wg) group.add(new THREE.Mesh(wg, mats.facade[dom]))
   const cg = canopy.toGeometry()
   if (cg) group.add(new THREE.Mesh(cg, mats.canopy))
   return { group, key: `${cell.kx}:${cell.kz}` }
@@ -642,6 +836,36 @@ export function buildLevel11(level) {
   const ground = buildGroundPatch(mats)
   group.add(ground)
 
+  // The sky: a dome that follows the player — pale grey-blue zenith sinking
+  // into a warm haze band at the horizon, so the avenues fade into depth
+  // instead of a flat paint colour
+  const sky = (() => {
+    const R = 118
+    const geo = new THREE.SphereGeometry(R, 20, 12)
+    const pos = geo.attributes.position
+    const cols = new Float32Array(pos.count * 3)
+    const zenith = new THREE.Color(0x9fb2c2)
+    const horizon = new THREE.Color(0xd8dbd2)
+    const c = new THREE.Color()
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i) / R
+      if (y <= 0) c.copy(horizon)
+      else {
+        c.copy(horizon).lerp(zenith, Math.min(1, y * 1.8))
+      }
+      cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false
+    }))
+    m.renderOrder = -1
+    m.frustumCulled = false
+    m.name = 'l11:sky'
+    return m
+  })()
+  group.add(sky)
+
   // Shared interaction/pickup resources (skipped by tile disposal, freed here)
   const useBox = new THREE.BoxGeometry(1, 1, 1)
   const useMat = new THREE.MeshBasicMaterial({ visible: false })
@@ -652,7 +876,10 @@ export function buildLevel11(level) {
   const noteMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c2, roughness: 0.95, side: THREE.DoubleSide })
   const shared = { useBox, useMat, ringGeo, ringMat, noteGeo, noteMat }
   const sharedGeos = new Set([useBox, ringGeo, noteGeo])
-  const sharedMats = new Set([...Object.values(mats), useMat, ringMat, noteMat])
+  const sharedMats = new Set([
+    ...Object.values(mats).filter((m) => m && m.isMaterial),
+    ...Object.values(mats.facade), useMat, ringMat, noteMat
+  ])
 
   // Roaming 4-light pool for nearby working streetlamps
   const lampLights = []
@@ -751,7 +978,9 @@ export function buildLevel11(level) {
       for (const t of farTiles.values()) disposeTileGroup(t.group)
       nearTiles.clear()
       farTiles.clear()
-      for (const m of Object.values(mats)) m.dispose()
+      for (const m of Object.values(mats)) if (m && m.dispose) m.dispose()
+      for (const t of mats.disposables) t.dispose()
+      mats.env.dispose()
       for (const g of sharedGeos) g.dispose()
       for (const m of sharedMats) m.dispose()
     }
@@ -847,7 +1076,7 @@ export function buildLevel11(level) {
       if (farTiles.has(k)) continue
       const [kx, kz] = k.split(':').map(Number)
       const cell = buildCell(level.seed, kx, kz)
-      const tile = buildFarTile(cell, mats)
+      const tile = buildFarTile(cell, mats, level)
       group.add(tile.group)
       farTiles.set(k, tile)
     }
@@ -883,6 +1112,7 @@ export function buildLevel11(level) {
 
   world.update = function (dt, t = 0, px = level.arrival.x, pz = level.arrival.z) {
     plan(px, pz, false)
+    sky.position.set(px, 0, pz) // the horizon never gets a visible edge
     lampTick += dt
     if (lampTick > 0.12) {
       lampTick = 0

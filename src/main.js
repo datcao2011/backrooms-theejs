@@ -111,6 +111,7 @@ const controller = new PlayerController(camera, spawnPos, 0)
 // headless-test hook: expose the live player transform with ?debugpos
 if (new URLSearchParams(location.search).has('debugpos')) {
   window.__game = () => ({ x: controller.pos.x, z: controller.pos.z, yaw: controller.yaw, level: levelName, state: game.state })
+  window.__stats = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length })
 }
 const audio = new AudioEngine()
 audio.setMasterVolume(getSettings().volume)
@@ -176,13 +177,14 @@ function applyLevelMood(name) {
     amb.color.set(0xa8b0a2); amb.intensity = 0.26
     overheadShadow.color.set(0xf2f4ea)
   } else if (name === 'level11') {
-    // quiet empty metropolis: bright hazy daylight — pale tin-coloured sky,
-    // soft wash over the far avenues, streetlamps still warm when they run
-    scene.background.set(0x96a1ac)
-    scene.fog.color.set(0xa0aab2); scene.fog.density = 0.0095
-    hemi.color.set(0xd4dde6); hemi.groundColor.set(0x474b51); hemi.intensity = 0.62
-    amb.color.set(0x848f9a); amb.intensity = 0.26
-    overheadShadow.color.set(0xf2f5f8)
+    // quiet empty metropolis: bright hazy daylight — pale blue-grey zenith
+    // sinking into a warm haze band, soft wash over the far avenues,
+    // streetlamps still warm when they run
+    scene.background.set(0xd8dbd2)
+    scene.fog.color.set(0xc6cdc9); scene.fog.density = 0.011
+    hemi.color.set(0xdde6ee); hemi.groundColor.set(0x565a58); hemi.intensity = 0.72
+    amb.color.set(0x99a3ad); amb.intensity = 0.3
+    overheadShadow.color.set(0xf4f7fa)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -1686,6 +1688,10 @@ let batteryUiTimer = 0
 
 function animate() {
   requestAnimationFrame(animate)
+  // ?debugpos stats: accumulate the whole frame (scene + shadow + post passes)
+  // in renderer.info instead of only the composer's last pass
+  renderer.info.autoReset = false
+  renderer.info.reset()
   const dt = Math.min(clock.getDelta(), 0.05)
   elapsed += dt
   const t = elapsed
