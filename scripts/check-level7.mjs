@@ -208,7 +208,56 @@ check('the rock behind the cave is solid', blockers(0, -70).length > 0)
     `tiny ${world.tinyGroup.position.y.toFixed(1)}, thing ${world.thingGroup.position.y.toFixed(1)}`)
 }
 
-// ---------- 8. the depth-driven lighting targets ----------
+// ---------- 8. draw-time material contract ----------
+// This is the check that would have caught the bug that shipped: the room's
+// wall material held `tex.l7Room` (the whole {map} set) in its `map` slot
+// instead of `tex.l7Room.map`. Nothing throws at build time — three throws
+// while DRAWING, in refreshMaterialUniforms() ->
+// uniform.value.copy(map.matrix), because a plain object has no .matrix. One
+// exception inside renderer.render() and the canvas freezes on its last
+// image, which is exactly "the level is frozen as soon as you enter it".
+{
+  const SLOTS = [
+    'map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap',
+    'alphaMap', 'aoMap', 'lightMap', 'specularMap', 'specularColorMap',
+    'clearcoatMap', 'clearcoatRoughnessMap', 'clearcoatNormalMap',
+    'sheenColorMap', 'sheenRoughnessMap', 'iridescenceMap',
+    'iridescenceThicknessMap', 'transmissionMap', 'thicknessMap',
+    'anisotropyMap', 'displacementMap', 'envMap', 'gradientMap'
+  ]
+  const bad = []
+  const transform = new THREE.Matrix3()
+  world.group.traverse((o) => {
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []
+    for (const m of mats) {
+      if (!m) continue
+      for (const k of SLOTS) {
+        const v = m[k]
+        if (v === undefined || v === null) continue
+        if (v.isTexture !== true) { bad.push(`${m.type}.${k} is ${v.constructor ? v.constructor.name : typeof v}`); continue }
+        try { transform.copy(v.matrix) } catch (e) { bad.push(`${m.type}.${k}: ${e.message}`) }
+      }
+    }
+  })
+  check('every texture slot survives the draw-time matrix refresh', bad.length === 0, bad.join('; '))
+}
+
+// the one custom material: its uniforms have to be the types the GLSL declares
+{
+  const mat = world.water && world.water.material
+  const u = mat && mat.uniforms
+  check('the sea is the custom surface shader', !!(mat && mat.isShaderMaterial), mat && mat.type)
+  check('the sea\'s wave arrays are vec4[5] + float[5]',
+    !!u && u.uWaveA.value.length === 5 && u.uWaveA.value.every((v) => v.isVector4) &&
+    u.uWaveW.value.length === 5 && u.uWaveW.value.every(Number.isFinite))
+  check('the sea\'s colour uniforms are Colors',
+    !!u && ['uDeep', 'uShallow', 'uCeil', 'uUnder'].every((k) => u[k].value.isColor) &&
+    u.uLightDir.value.isVector3 && Number.isFinite(u.uAmp.value) && Number.isFinite(u.uOpacity.value))
+  check('the sea draws both sides, fogged, with no alpha',
+    mat.side === THREE.DoubleSide && mat.fog === true && mat.transparent === false)
+}
+
+// ---------- 9. the depth-driven lighting targets ----------
 check('zone names match the wiki', level.zoneAt(-5).name === 'THE DAYLIGHT ZONE' &&
   level.zoneAt(-30).name === 'THE TWILIGHT ZONE' &&
   level.zoneAt(-60).name === 'THE MIDNIGHT ZONE' &&
