@@ -71,7 +71,7 @@ export function buildLevel7(level, tex) {
   MAT.rock = stdVC({ map: tex.l7Rock.map, bumpMap: tex.l7Rock.bump, bumpScale: 0.55, roughness: 0.93, metalness: 0.03 })
   MAT.rockWet = stdVC({ map: tex.l7Rock.map, bumpMap: tex.l7Rock.bump, bumpScale: 0.35, roughness: 0.52, metalness: 0.14 })
   MAT.ceil = stdVC({ map: tex.l7Ceil.map, bumpMap: tex.l7Ceil.bump, bumpScale: 0.3, roughness: 0.88, metalness: 0.02 })
-  MAT.room = stdVC({ map: tex.l7Room, roughness: 0.9, metalness: 0.02 })
+  MAT.room = stdVC({ map: tex.l7Room.map, roughness: 0.9, metalness: 0.02 })
   MAT.carpet = stdVC({ map: tex.carpetMap, bumpMap: tex.carpetBump, bumpScale: 0.05, roughness: 0.96, metalness: 0 })
   MAT.seafloor = stdVC({ map: tex.carpetMap, bumpMap: tex.carpetBump, bumpScale: 0.08, roughness: 0.98, metalness: 0 })
   MAT.steel = stdVC({ map: tex.rust, roughness: 0.52, metalness: 0.55 })

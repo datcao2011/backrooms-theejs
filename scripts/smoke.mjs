@@ -58,6 +58,38 @@ function geometrySanity(world, name, seed) {
   if (bad) fail(name, seed, `${bad} mesh(es) with non-finite vertices`)
 }
 
+// A texture slot that holds something which is not a THREE.Texture is fatal at
+// DRAW time, not build time: three's refreshMaterialUniforms() calls
+// uniform.value.copy(map.matrix) for it, map.matrix is undefined, the frame
+// throws and the canvas freezes on its last image. The classic way to hit it is
+// `map: tex.someSet` where the texture set exposes `tex.someSet.map` (Level 7's
+// entrance-room walls shipped with exactly that bug). Nothing else in this test
+// can see it, so check every material slot that three expects to be a texture.
+const TEXTURE_SLOTS = [
+  'map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap',
+  'alphaMap', 'aoMap', 'lightMap', 'specularMap', 'specularColorMap',
+  'clearcoatMap', 'clearcoatRoughnessMap', 'clearcoatNormalMap',
+  'sheenColorMap', 'sheenRoughnessMap', 'iridescenceMap',
+  'iridescenceThicknessMap', 'transmissionMap', 'thicknessMap',
+  'anisotropyMap', 'displacementMap', 'envMap', 'gradientMap'
+]
+function materialSanity(world, name, seed) {
+  const bad = new Map()
+  world.group.traverse((o) => {
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []
+    for (const m of mats) {
+      if (!m) continue
+      for (const k of TEXTURE_SLOTS) {
+        const v = m[k]
+        if (v === undefined || v === null || v.isTexture === true) continue
+        const t = v && v.constructor ? v.constructor.name : typeof v
+        bad.set(`${m.type}.${k}=${t}`, true)
+      }
+    }
+  })
+  if (bad.size) fail(name, seed, `${bad.size} material texture slot(s) holding a non-texture (three throws while drawing it, so the screen freezes): ${[...bad.keys()].join(', ')}`)
+}
+
 // Colliders are AABBs {minX,maxX,minZ,maxZ} (level 2 tags them with a `seg`
 // descriptor as well) or, when the box fields are absent, segments
 // {ax,az,bx,bz,r}. Self-crossing boxes (min > max) do not break rendering, so
@@ -122,6 +154,7 @@ for (const name of LEVELS) {
       for (let pass = 0; pass < 2; pass++) for (const rec of uses) world.interact?.(rec)
       world.events?.splice(0)
       geometrySanity(world, name, seed)
+      materialSanity(world, name, seed)
       colliderSanity(world, name, seed)
       fixtureSanity(world, name, seed)
       world.dispose?.()
