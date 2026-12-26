@@ -2,17 +2,19 @@ import * as THREE from 'three'
 import {
   BinBuilder, setTransform, box, cylinder, blob, frameInto
 } from '../geom/BinBuilder.js'
+import { thermosMesh, energyBarMesh, batteryMesh, flashlightPropMesh } from '../props/propBuilders.js'
 import {
-  CELL, ROAD, SIDEWALK, BLOCK, NEAR_R, FAR_R, EXIT_FIRST, EXIT_EVERY, EXIT_HALF,
-  buildCell, isExitRow
+  CELL, ROAD, SIDEWALK, BLOCK, NEAR_R, FAR_R, EXIT_FIRST, EXIT_EVERY,
+  buildCell, isExitRow, mulberry32, hash2
 } from './level11.js'
 
 const GROUND_CELLS = 7
+const LOBBY_H = 3.2   // ground-floor lobby ceiling
+const LOBBY_WT = 0.3  // lobby wall thickness
+const DOOR_W = 2.6    // doorway width
+const DOOR_H = 2.7    // doorway height
 const _m = new THREE.Matrix4()
 const _c = new THREE.Color()
-const _q = new THREE.Quaternion()
-const _v = new THREE.Vector3()
-const _s = new THREE.Vector3(1, 1, 1)
 
 function rgb(hex) {
   _c.setHex(hex)
@@ -124,12 +126,107 @@ function buildGroundPatch(mats) {
   return group
 }
 
-function buildNearTile(cell, mats, level) {
+// Ground-floor lobby: the wall box is raised to LOBBY_H, the ground floor is
+// built from four wall segments with a real doorway on the street face, and
+// the interior gets columns, a desk, a bench and warm ceiling panels. Only the
+// door face differs between 'S' (door on -z, the south road) and 'W' (door on
+// -x, the west road) — colliders are split around the doorway so you can
+// actually walk in.
+function buildLobby(b, bins, colliders) {
+  const B = 0.16
+  const cx = b.cx, cz = b.cz
+  const w = b.w, d = b.d
+  const x0 = cx - w * 0.5, x1 = cx + w * 0.5
+  const z0 = cz - d * 0.5, z1 = cz + d * 0.5
+  const face = b.lobby.face
+  const wallHex = 0x6e7276, trimHex = b.trim
+  const segW = (face === 'S' ? w : d) - DOOR_W
+
+  // Upper mass from LOBBY_H up (the mass's underside is the lobby ceiling)
+  addBox(bins.wall, cx, B + LOBBY_H + (b.h - LOBBY_H) * 0.5, cz, w, b.h - LOBBY_H, d, b.wall, 0, 5)
+
+  // Ground walls. Door wall split around the gap, the rest solid.
+  const wy = B + LOBBY_H * 0.5
+  if (face === 'S') {
+    addBox(bins.wall, x0 + segW * 0.25, wy, z0 + LOBBY_WT * 0.5, segW * 0.5, LOBBY_H, LOBBY_WT, wallHex, 0, 5)
+    addBox(bins.wall, x1 - segW * 0.25, wy, z0 + LOBBY_WT * 0.5, segW * 0.5, LOBBY_H, LOBBY_WT, wallHex, 0, 5)
+    addBox(bins.wall, cx, wy, z1 - LOBBY_WT * 0.5, w, LOBBY_H, LOBBY_WT, wallHex, 0, 5)
+    addBox(bins.wall, x0 + LOBBY_WT * 0.5, wy, cz, LOBBY_WT, LOBBY_H, d - LOBBY_WT * 2, wallHex, 0, 5)
+    addBox(bins.wall, x1 - LOBBY_WT * 0.5, wy, cz, LOBBY_WT, LOBBY_H, d - LOBBY_WT * 2, wallHex, 0, 5)
+    colliders.push(
+      { minX: x0, maxX: x0 + segW * 0.5, minZ: z0, maxZ: z0 + LOBBY_WT },
+      { minX: x1 - segW * 0.5, maxX: x1, minZ: z0, maxZ: z0 + LOBBY_WT },
+      { minX: x0, maxX: x1, minZ: z1 - LOBBY_WT, maxZ: z1 },
+      { minX: x0, maxX: x0 + LOBBY_WT, minZ: z0, maxZ: z1 },
+      { minX: x1 - LOBBY_WT, maxX: x1, minZ: z0, maxZ: z1 }
+    )
+  } else {
+    addBox(bins.wall, x0 + LOBBY_WT * 0.5, wy, z0 + segW * 0.25, LOBBY_WT, LOBBY_H, segW * 0.5, wallHex, 0, 5)
+    addBox(bins.wall, x0 + LOBBY_WT * 0.5, wy, z1 - segW * 0.25, LOBBY_WT, LOBBY_H, segW * 0.5, wallHex, 0, 5)
+    addBox(bins.wall, x1 - LOBBY_WT * 0.5, wy, cz, LOBBY_WT, LOBBY_H, d, wallHex, 0, 5)
+    addBox(bins.wall, cx, wy, z0 + LOBBY_WT * 0.5, w - LOBBY_WT * 2, LOBBY_H, LOBBY_WT, wallHex, 0, 5)
+    addBox(bins.wall, cx, wy, z1 - LOBBY_WT * 0.5, w - LOBBY_WT * 2, LOBBY_H, LOBBY_WT, wallHex, 0, 5)
+    colliders.push(
+      { minX: x0, maxX: x0 + LOBBY_WT, minZ: z0, maxZ: z0 + segW * 0.5 },
+      { minX: x0, maxX: x0 + LOBBY_WT, minZ: z1 - segW * 0.5, maxZ: z1 },
+      { minX: x1 - LOBBY_WT, maxX: x1, minZ: z0, maxZ: z1 },
+      { minX: x0, maxX: x1, minZ: z0, maxZ: z0 + LOBBY_WT },
+      { minX: x0, maxX: x1, minZ: z1 - LOBBY_WT, maxZ: z1 }
+    )
+  }
+
+  // Door dressing: lintel over the gap, dark jambs, lit sign strip outside
+  const lintelH = LOBBY_H - DOOR_H
+  if (face === 'S') {
+    addBox(bins.trim, cx, B + DOOR_H + lintelH * 0.5, z0 + LOBBY_WT * 0.5, DOOR_W, lintelH, LOBBY_WT, trimHex, 0, 4)
+    addBox(bins.trim, cx - DOOR_W * 0.5 + 0.06, B + DOOR_H * 0.5, z0 + LOBBY_WT * 0.5, 0.12, DOOR_H, LOBBY_WT + 0.08, 0x17191c, 0, 2)
+    addBox(bins.trim, cx + DOOR_W * 0.5 - 0.06, B + DOOR_H * 0.5, z0 + LOBBY_WT * 0.5, 0.12, DOOR_H, LOBBY_WT + 0.08, 0x17191c, 0, 2)
+    addBox(bins.emit, cx, B + LOBBY_H - 0.32, z0 - 0.07, Math.min(DOOR_W + 1.6, w * 0.6), 0.3, 0.08, 0xffe2b0, 0, 2)
+  } else {
+    addBox(bins.trim, x0 + LOBBY_WT * 0.5, B + DOOR_H + lintelH * 0.5, cz, LOBBY_WT, lintelH, DOOR_W, trimHex, 0, 4)
+    addBox(bins.trim, x0 + LOBBY_WT * 0.5, B + DOOR_H * 0.5, cz - DOOR_W * 0.5 + 0.06, LOBBY_WT + 0.08, DOOR_H, 0.12, 0x17191c, 0, 2)
+    addBox(bins.trim, x0 + LOBBY_WT * 0.5, B + DOOR_H * 0.5, cz + DOOR_W * 0.5 - 0.06, LOBBY_WT + 0.08, DOOR_H, 0.12, 0x17191c, 0, 2)
+    addBox(bins.emit, x0 - 0.07, B + LOBBY_H - 0.32, cz, 0.08, 0.3, Math.min(DOOR_W + 1.6, d * 0.6), 0xffe2b0, 0, 2)
+  }
+
+  // Interior dressing: darker floor, two columns, reception desk, bench,
+  // warm ceiling panels — plus their colliders
+  addBox(bins.trim, cx, B + 0.02, cz, w - LOBBY_WT * 2, 0.05, d - LOBBY_WT * 2, 0x3c4045, 0, 4)
+  const colXs = face === 'S' ? [cx - w * 0.2, cx + w * 0.2] : [cx, cx]
+  const colZs = face === 'S' ? [cz, cz] : [cz - d * 0.2, cz + d * 0.2]
+  for (let i = 0; i < 2; i++) {
+    addBox(bins.wall, colXs[i], B + LOBBY_H * 0.5, colZs[i], 0.42, LOBBY_H, 0.42, wallHex, 0, 3)
+    colliders.push({ minX: colXs[i] - 0.24, maxX: colXs[i] + 0.24, minZ: colZs[i] - 0.24, maxZ: colZs[i] + 0.24 })
+  }
+  let deskX, deskZ, deskW, deskD
+  if (face === 'S') {
+    deskX = cx; deskZ = z1 - LOBBY_WT - 0.5; deskW = 2.1; deskD = 0.72
+  } else {
+    deskX = x1 - LOBBY_WT - 0.5; deskZ = cz; deskW = 0.72; deskD = 2.1
+  }
+  addBox(bins.trim, deskX, B + 0.5, deskZ, deskW, 1.0, deskD, 0x4a4038, 0, 3)
+  colliders.push({ minX: deskX - deskW * 0.5, maxX: deskX + deskW * 0.5, minZ: deskZ - deskD * 0.5, maxZ: deskZ + deskD * 0.5 })
+  const bnx = face === 'S' ? x0 + LOBBY_WT + 0.95 : cx
+  const bnz = face === 'S' ? cz + 1.4 : z0 + LOBBY_WT + 0.95
+  const alongZ = face === 'W'
+  addBox(bins.trim, bnx, B + 0.44, bnz, alongZ ? 0.55 : 1.8, 0.1, alongZ ? 1.8 : 0.55, 0x5c4a38, 0, 2)
+  addBox(bins.trim, bnx, B + 0.72, bnz, alongZ ? 0.12 : 1.8, 0.36, alongZ ? 1.8 : 0.12, 0x5c4a38, 0, 2)
+  colliders.push({
+    minX: bnx - (alongZ ? 0.32 : 0.95), maxX: bnx + (alongZ ? 0.32 : 0.95),
+    minZ: bnz - (alongZ ? 0.95 : 0.32), maxZ: bnz + (alongZ ? 0.95 : 0.32)
+  })
+  for (let i = 0; i < 2; i++) {
+    addBox(bins.emit, colXs[i], B + LOBBY_H - 0.14, colZs[i], 1.3, 0.06, 1.0, 0xffe9c8, 0, 2)
+  }
+}
+
+function buildNearTile(cell, mats, level, shared) {
   const bins = makeTileBins()
   const group = new THREE.Group()
   group.name = `l11:tile:${cell.kx}:${cell.kz}`
   const colliders = []
   const uses = []
+  const pickups = []
   const lamps = []
   const parkMeshes = []
 
@@ -144,14 +241,24 @@ function buildNearTile(cell, mats, level) {
     parkMeshes.push(pm)
   }
 
-  // Buildings
+  // Buildings — solid monoliths stay sealed boxes; the rest open into a lobby
   for (const b of cell.buildings) {
     const base = 0.16
-    addBox(bins.wall, b.cx, base + b.h * 0.5, b.cz, b.w, b.h, b.d, b.wall, 0, 5)
+    if (b.lobby) {
+      buildLobby(b, bins, colliders)
+    } else {
+      addBox(bins.wall, b.cx, base + b.h * 0.5, b.cz, b.w, b.h, b.d, b.wall, 0, 5)
+      // Ground-floor dark plinth band
+      addBox(bins.trim, b.cx, base + 1.8, b.cz, b.w + 0.18, 3.6, b.d + 0.18, b.trim, 0, 4)
+      colliders.push({
+        minX: b.cx - b.w * 0.5,
+        maxX: b.cx + b.w * 0.5,
+        minZ: b.cz - b.d * 0.5,
+        maxZ: b.cz + b.d * 0.5
+      })
+    }
     // Parapet / cornice trim
     addBox(bins.trim, b.cx, base + b.h + 0.25, b.cz, b.w + 0.45, 0.5, b.d + 0.45, b.trim, 0, 4)
-    // Ground-floor dark plinth band
-    addBox(bins.trim, b.cx, base + 1.8, b.cz, b.w + 0.18, 3.6, b.d + 0.18, b.trim, 0, 4)
 
     // Mirror-tinted horizontal window bands (fast & crisp skyscrapers!)
     const maxBands = Math.min(b.floors, 12)
@@ -174,18 +281,13 @@ function buildNearTile(cell, mats, level) {
     if (b.awning) {
       addBox(bins.barricade, b.cx, base + 3.2, b.cz - b.d * 0.5 - 0.9, Math.min(b.w * 0.55, 6), 0.22, 1.8, 0x3f4c59, 0, 2)
     }
-
-    // Building collider
-    colliders.push({
-      minX: b.cx - b.w * 0.5,
-      maxX: b.cx + b.w * 0.5,
-      minZ: b.cz - b.d * 0.5,
-      maxZ: b.cz + b.d * 0.5
-    })
   }
 
-  // Billboards
+  // Billboards — panel on masts down to the sidewalk (they used to float)
   for (const bb of cell.billboards) {
+    for (const s of [-1, 1]) {
+      addCyl(bins.metal, bb.x + s * bb.w * 0.35, 0.16 + bb.y * 0.5, bb.z - 0.5, 0.09, 0.07, bb.y, 6, 0x2f3338)
+    }
     addBox(bins.trim, bb.x, bb.y, bb.z, bb.w + 0.3, bb.h + 0.3, 0.25, 0x2f3338, 0, 2)
     addBox(bins.emit, bb.x, bb.y, bb.z + bb.facingZ * 0.16, bb.w, bb.h, 0.06, 0x8ea0ad, 0, 2)
   }
@@ -200,25 +302,27 @@ function buildNearTile(cell, mats, level) {
     })
   }
 
-  // Streetlamps
+  // Streetlamps — the arm points the way the lamp record says (over the road)
   for (const l of cell.lamps) {
     addCyl(bins.metal, l.x, 3.1, l.z, 0.1, 0.07, 6.0, 6, 0x32373d)
-    addBox(bins.metal, l.x - 0.45, 6.0, l.z, 1.1, 0.12, 0.16, 0x32373d, 0, 2)
-    addBox(bins.emit, l.x - 0.85, 5.9, l.z, 0.55, 0.1, 0.28, l.on ? l.color : 0x2a2e33, 0, 2)
+    addBox(bins.metal, l.x + l.ax * 0.45, 6.0, l.z + l.az * 0.45,
+      l.ax ? 1.1 : 0.16, 0.12, l.az ? 1.1 : 0.16, 0x32373d, 0, 2)
+    addBox(bins.emit, l.x + l.ax * 0.85, 5.9, l.z + l.az * 0.85, 0.55, 0.1, 0.28, l.on ? l.color : 0x2a2e33, 0, 2)
     colliders.push({
       minX: l.x - 0.18, maxX: l.x + 0.18,
       minZ: l.z - 0.18, maxZ: l.z + 0.18
     })
-    if (l.on) lamps.push({ x: l.x - 0.85, y: 5.7, z: l.z, color: l.color })
+    if (l.on) lamps.push({ x: l.x + l.ax * 0.85, y: 5.7, z: l.z + l.az * 0.85, color: l.color })
   }
 
-  // Benches
+  // Benches (collider follows the bench's rotation)
   for (const bn of cell.benches) {
     addBox(bins.trim, bn.x, 0.62, bn.z, 1.9, 0.12, 0.55, 0x5c4a38, bn.rot, 2)
     addBox(bins.trim, bn.x, 0.92, bn.z, 1.9, 0.42, 0.1, 0x5c4a38, bn.rot, 2)
+    const wide = Math.abs(Math.sin(bn.rot)) < 0.5
     colliders.push({
-      minX: bn.x - 0.95, maxX: bn.x + 0.95,
-      minZ: bn.z - 0.35, maxZ: bn.z + 0.35
+      minX: bn.x - (wide ? 0.95 : 0.35), maxX: bn.x + (wide ? 0.95 : 0.35),
+      minZ: bn.z - (wide ? 0.35 : 0.95), maxZ: bn.z + (wide ? 0.35 : 0.95)
     })
   }
 
@@ -255,7 +359,8 @@ function buildNearTile(cell, mats, level) {
     })
   }
 
-  // Exit gantry / barricaded hub passage
+  // Exit gantry / barricaded hub passage — the barricade carries a real use
+  // mesh so [E] works (the walk-through band still triggers on its own)
   if (cell.exit) {
     const ex = cell.exit.x, ez = cell.exit.z
     addCyl(bins.metal, ex - 5.8, 3.0, ez, 0.18, 0.15, 6.0, 6, 0x3b4046)
@@ -263,13 +368,26 @@ function buildNearTile(cell, mats, level) {
     addBox(bins.metal, ex, 5.7, ez, 12.2, 0.4, 0.4, 0x3b4046, 0, 2)
     addBox(bins.sign, ex, 4.9, ez - 0.28, 5.6, 1.5, 0.16, 0x208050, 0, 2)
     addBox(bins.barricade, ex, 0.85, ez + 0.2, 3.2, 0.35, 0.2, 0xe87b23, 0, 2)
-    uses.push({
+    const um = new THREE.Mesh(shared.useBox, shared.useMat)
+    um.name = 'l11:use'
+    um.visible = false
+    um.scale.set(4.6, 2.4, 1.6)
+    um.position.set(ex, 1.4, ez)
+    um.userData.use = {
       kind: 'exit',
-      id: cell.exit.id,
-      x: ex, y: 1.5, z: ez,
-      label: 'EXIT BARRICADE',
-      action: 'Cross'
-    })
+      prompt: 'Cross the <b>barricade</b> — the mapped avenue ends here',
+      range: 3.4
+    }
+    group.add(um)
+    uses.push(um)
+  }
+
+  // Loot — real pickup meshes + hover rings (they used to be invisible data)
+  for (const rec of cell.loot) {
+    if (level.taken.has(rec.id)) continue
+    const p = makePickup(rec, level, shared)
+    group.add(p.mesh, p.ring)
+    pickups.push(p)
   }
 
   // Bake non-empty bins into meshes
@@ -283,7 +401,34 @@ function buildNearTile(cell, mats, level) {
     group.add(mesh)
   }
 
-  return { group, colliders, uses, lamps, parkMeshes, cell, key: `${cell.kx}:${cell.kz}` }
+  return { group, colliders, uses, pickups, lamps, parkMeshes, cell, key: `${cell.kx}:${cell.kz}` }
+}
+
+function makePickup(rec, level, shared) {
+  const rng = mulberry32(hash2(level.seed ^ 0x5a31, rec.x | 0, rec.z | 0))
+  let mesh
+  if (rec.kind === 'note') {
+    mesh = new THREE.Group()
+    const p = new THREE.Mesh(shared.noteGeo, shared.noteMat)
+    p.rotation.set(-Math.PI / 2, 0, rng() * 3)
+    mesh.add(p)
+  } else if (rec.kind === 'energy') mesh = energyBarMesh()
+  else if (rec.kind === 'battery') mesh = batteryMesh()
+  else if (rec.kind === 'flashlight') mesh = flashlightPropMesh()
+  else mesh = thermosMesh(rng)
+  mesh.position.set(rec.x, rec.y, rec.z)
+  mesh.traverse((o) => {
+    if (o.isMesh && o.material && o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.03
+  })
+  const out = {
+    type: rec.kind, mesh, x: rec.x, z: rec.z, baseY: rec.y, phase: rng() * 10,
+    taken: false, spin: rec.kind !== 'note', noteId: rec.noteId || null, id: rec.id
+  }
+  const ring = out.ring = new THREE.Mesh(shared.ringGeo, shared.ringMat)
+  ring.position.set(rec.x, rec.y + 0.02, rec.z)
+  ring.renderOrder = 5
+  mesh.userData.pickup = out
+  return out
 }
 
 function buildFarTile(cell, mats) {
@@ -304,18 +449,24 @@ function buildFarTile(cell, mats) {
   return { group, key: `${cell.kx}:${cell.kz}` }
 }
 
-function disposeTileGroup(group) {
-  group.traverse((o) => {
-    if (o.geometry) o.geometry.dispose()
-  })
-}
-
 export function buildLevel11(level) {
   const group = new THREE.Group()
   group.name = 'level11'
   const mats = makeMaterials()
   const ground = buildGroundPatch(mats)
   group.add(ground)
+
+  // Shared interaction/pickup resources (skipped by tile disposal, freed here)
+  const useBox = new THREE.BoxGeometry(1, 1, 1)
+  const useMat = new THREE.MeshBasicMaterial({ visible: false })
+  const ringGeo = new THREE.RingGeometry(0.2, 0.28, 24)
+  ringGeo.rotateX(-Math.PI / 2)
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.45, depthWrite: false })
+  const noteGeo = new THREE.PlaneGeometry(0.24, 0.32)
+  const noteMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c2, roughness: 0.95, side: THREE.DoubleSide })
+  const shared = { useBox, useMat, ringGeo, ringMat, noteGeo, noteMat }
+  const sharedGeos = new Set([useBox, ringGeo, noteGeo])
+  const sharedMats = new Set([...Object.values(mats), useMat, ringMat, noteMat])
 
   // Roaming 4-light pool for nearby working streetlamps
   const lampLights = []
@@ -342,15 +493,9 @@ export function buildLevel11(level) {
     near: { progress: 0, inSafe: false },
     exit: level.exit,
     exitPush: level.exitPush,
-    nearestOnFixture(x, z) {
-      let best = 999
-      for (const t of nearTiles.values()) {
-        for (const l of t.lamps) {
-          const d = Math.hypot(l.x - x, l.z - z)
-          if (d < best) best = d
-        }
-      }
-      return { dist: best, fixture: { value: best < 45 ? 1 : 0 }, state: best < 45 ? 'on' : 'off', hum: 0 }
+    // overcast daylight city: no fixture darkness anywhere outdoors
+    nearestOnFixture() {
+      return { fixture: { value: 0.92, state: 'day' }, dist: 2 }
     },
     exitProximity(x, z) {
       let best = 0
@@ -365,7 +510,9 @@ export function buildLevel11(level) {
       if (!isExitRow(kz)) return false
       const ez = kz * CELL + ROAD * 0.5 + 3.0
       const localX = ((x % CELL) + CELL) % CELL
-      const onRoad = localX < ROAD + SIDEWALK + 0.8 || localX > CELL - SIDEWALK - 0.8
+      // the gantry stands on this cell's west road only — the east branch used
+      // to let the line trip from the block's far sidewalk
+      const onRoad = localX < ROAD + SIDEWALK + 0.8
       return onRoad && z >= ez - 1.5 && z <= ez + 3.5
     },
     inSafe(x, z) {
@@ -381,8 +528,14 @@ export function buildLevel11(level) {
     inManila() { return false },
     inFog() { return false },
     litNear() { return 0.9 },
+    // the sidewalk block is 0.16 above the asphalt — probe per position so the
+    // player stops floating 16 cm over every road
+    groundAt(x, z) {
+      const lx = x - Math.floor(x / CELL) * CELL
+      const lz = z - Math.floor(z / CELL) * CELL
+      return (lx >= ROAD && lz >= ROAD) ? 0.16 : 0
+    },
     canReach() { return true },
-    groundAt() { return 0.16 },
     interact(u) {
       if (!u) return false
       if (u.kind === 'exit') {
@@ -392,9 +545,11 @@ export function buildLevel11(level) {
       return false
     },
     takePickup(p) {
-      if (!p || level.taken.has(p.id)) return false
+      if (!p || p.taken || level.taken.has(p.id)) return false
       level.taken.add(p.id)
-      world.pickups = world.pickups.filter((it) => it.id !== p.id)
+      p.taken = true
+      p.mesh.visible = false
+      p.ring.visible = false
       return true
     },
     dispose() {
@@ -403,33 +558,36 @@ export function buildLevel11(level) {
       nearTiles.clear()
       farTiles.clear()
       for (const m of Object.values(mats)) m.dispose()
+      for (const g of sharedGeos) g.dispose()
+      for (const m of sharedMats) m.dispose()
     }
   }
 
   let lastKx = null, lastKz = null
   let lampTick = 0
 
+  // Tile eviction: free per-tile geometry and per-pickup materials, but never
+  // the shared bin materials (mats.*) or the shared ring/note/use resources —
+  // far-tile meshes reference mats.wall/mats.canopy and would go black.
+  function disposeTileGroup(groupRef) {
+    groupRef.traverse((o) => {
+      if (o.geometry && !sharedGeos.has(o.geometry)) o.geometry.dispose()
+      if (o.material && !sharedMats.has(o.material)) {
+        ;[].concat(o.material).forEach((m) => m.dispose())
+      }
+    })
+  }
+
   function rebuildLists() {
-    world.colliders = []
-    world.uses = []
-    const pickups = []
+    world.colliders.length = 0
+    world.uses.length = 0
+    world.pickups.length = 0
+    world.interactionRoots.length = 0
     for (const t of nearTiles.values()) {
       for (const c of t.colliders) world.colliders.push(c)
-      for (const u of t.uses) world.uses.push(u)
-      for (const l of t.cell.loot) {
-        if (!level.taken.has(l.id)) {
-          pickups.push({
-            id: l.id,
-            kind: l.kind,
-            x: l.x,
-            y: l.y,
-            z: l.z,
-            noteText: l.noteText
-          })
-        }
-      }
+      for (const m of t.uses) { world.uses.push(m); world.interactionRoots.push(m) }
+      for (const p of t.pickups) { world.pickups.push(p); world.interactionRoots.push(p.mesh) }
     }
-    world.pickups = pickups
   }
 
   function plan(px, pz, instant = false) {
@@ -458,14 +616,14 @@ export function buildLevel11(level) {
     for (const [k, t] of nearTiles) {
       if (!wantNear.has(k)) {
         group.remove(t.group)
-        disposeTileGroup(t.group)
+        disposeTileGroup(t.group, shared, false)
         nearTiles.delete(k)
       }
     }
     for (const [k, t] of farTiles) {
       if (!wantFar.has(k)) {
         group.remove(t.group)
-        disposeTileGroup(t.group)
+        disposeTileGroup(t.group, shared, false)
         farTiles.delete(k)
       }
     }
@@ -481,7 +639,7 @@ export function buildLevel11(level) {
       }
       const [kx, kz] = k.split(':').map(Number)
       const cell = buildCell(level.seed, kx, kz)
-      const tile = buildNearTile(cell, mats, level)
+      const tile = buildNearTile(cell, mats, level, shared)
       group.add(tile.group)
       nearTiles.set(k, tile)
       builtNear++
@@ -533,6 +691,10 @@ export function buildLevel11(level) {
     if (lampTick > 0.12) {
       lampTick = 0
       updateLamps(px, pz)
+    }
+    for (const p of world.pickups) {
+      if (p.taken || !p.spin) continue
+      p.mesh.position.y = p.baseY + Math.sin(t * 1.6 + p.phase) * 0.04
     }
     const safe = world.inSafe(px, pz)
     world.near.inSafe = safe

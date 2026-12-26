@@ -745,5 +745,37 @@ Screen three is this office. Only it isn't — the desk is empty when you look a
 Do not wave at screen three. The person at the desk waves back half a second BEFORE you raise your hand, and the half second is the whole problem.
 
 If the phone rings while you are in here: the card is on the desk hook, torch in the drawer, door behind you. Keep it that way.`
+  },
+  'l11-bntg': {
+    title: 'B.N.T.G. LOG — on the lobby desk, Level 11',
+    body: `Level 11 is quiet today. Three cars moved overnight along 4th Ave when nobody was looking. No fuel in any of them, as usual.
+
+We count the cars the way other people count birds. The streets do the rest: empty, swept, lit, and going nowhere in every direction at once.
+
+If you are new here — the lobbies are open. Two out of three buildings will let you in and the lights inside still work, which is more than the lights outside can say. The other third are solid all the way through. Do not waste an hour knocking; we did that already, for all of us.`
+  },
+  'l11-exit': {
+    title: 'EXIT SURVEY — taped inside a barricade plank',
+    body: `Do not cross the barricade north of here unless you know where you are going.
+
+Spray-painted arrows only point to what has already been mapped. Past the last mapped block the avenues keep going and the buildings keep standing and nothing changes except that the survey team is no longer in it.
+
+Every avenue has a gantry. Every gantry says the same thing. That is not a way out; that is the city keeping its own books. Walk through anyway, if you must. People do. Some of them even send word back.`
+  },
+  'l11-meg': {
+    title: 'M.E.G. MEMO — folded into a newspaper box',
+    body: `One in three buildings on this block is a solid cliff of concrete with mirror-tinted windows.
+
+Try the lit lobbies if you need somewhere dry to rest. Desk, chairs, ceiling panels that hum at 60Hz like they still have a mains somewhere. Nothing in them has ever been disturbed except by weather, and the weather out here has never once come indoors.
+
+Do not sleep on the sidewalk. Not because of anything in particular. Because there is nothing in particular, and that is the thing this level does to people.`
+  },
+  'l11-scribble': {
+    title: 'SCRIBBLED NOTE — ballpoint on a parking receipt',
+    body: `"I walked from the Suburbs straight into daylight and a street full of skyscrapers. Thought I was home. Still no people.
+
+Sat in a lobby for a while. The desk chair spins. I spun it. That was the whole day, and honestly it was a good one.
+
+If you find this: the avenues north have barricades on them every so often, and the markings past them are not spray paint. That is all I know. The city is not empty. It is unattended. There is a difference and I have stopped trying to explain it to anyone."`
   }
 }

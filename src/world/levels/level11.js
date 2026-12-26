@@ -67,14 +67,10 @@ const CAR_COLORS = [
   0x26384d, 0x3a4236, 0x8c7b56, 0x1c1e22
 ]
 
-const LOOT_ITEMS = ['almond_water', 'battery', 'flashlight', 'note']
+const LOOT_ITEMS = ['almond', 'energy', 'battery', 'flashlight', 'note']
 
-const NOTE_TEXTS = [
-  'B.N.T.G. LOG — Level 11 is quiet today. Three cars moved overnight along 4th Ave when nobody was looking. No fuel in any of them, as usual.',
-  'EXIT SURVEY — Do not cross the barricade north of here unless you know where you are going. Spray-painted arrows only point to what has already been mapped.',
-  'M.E.G. MEMO — One in three buildings on this block is a solid cliff of concrete with mirror-tinted windows. Try the lit lobbies if you need somewhere dry to rest.',
-  'SCRIBBLED NOTE — "I walked from the Suburbs straight into daylight and a street full of skyscrapers. Thought I was home. Still no people."'
-]
+// ids into ItemRegistry.NOTE_TEXTS — raw strings never reach openNote()
+const NOTE_IDS = ['l11-bntg', 'l11-exit', 'l11-meg', 'l11-scribble']
 
 // Arrival cell is (1, 1); spawn stands on the west sidewalk looking north
 // down the empty canyon of buildings.
@@ -126,14 +122,16 @@ export function buildCell(seed, kx, kz) {
   const loot = []
   const safeZones = []
 
-  // Sidewalk streetlamps (4 along the block edges)
+  // Sidewalk streetlamps (4 along the block edges). ax/az is the arm direction:
+  // the head must hang over the roadway, not into the block (west lamps arm
+  // -x, the east lamp +x over the next cell's west road, the south lamp -z).
   const lampColor = rng() < 0.65 ? 0xffd79e : 0xddeeff
   const lampOn = (idx) => (isArrival && idx < 2) || rng() < 0.82
   lamps.push(
-    { id: `${kx}:${kz}:l0`, x: bx0 + 1.1, z: bz0 + 6, color: lampColor, on: lampOn(0) },
-    { id: `${kx}:${kz}:l1`, x: bx0 + 1.1, z: bz1 - 6, color: lampColor, on: lampOn(1) },
-    { id: `${kx}:${kz}:l2`, x: bx1 - 1.1, z: bz0 + 10, color: lampColor, on: lampOn(2) },
-    { id: `${kx}:${kz}:l3`, x: bx0 + 12, z: bz0 + 1.1, color: lampColor, on: lampOn(3) }
+    { id: `${kx}:${kz}:l0`, x: bx0 + 1.1, z: bz0 + 6, ax: -1, az: 0, color: lampColor, on: lampOn(0) },
+    { id: `${kx}:${kz}:l1`, x: bx0 + 1.1, z: bz1 - 6, ax: -1, az: 0, color: lampColor, on: lampOn(1) },
+    { id: `${kx}:${kz}:l2`, x: bx1 - 1.1, z: bz0 + 10, ax: 1, az: 0, color: lampColor, on: lampOn(2) },
+    { id: `${kx}:${kz}:l3`, x: bx0 + 12, z: bz0 + 1.1, ax: 0, az: -1, color: lampColor, on: lampOn(3) }
   )
 
   // Street trees along sidewalks
@@ -178,7 +176,7 @@ export function buildCell(seed, kx, kz) {
         x: (ix0 + ix1) * 0.5,
         z: (iz0 + iz1) * 0.5,
         y: 0.45,
-        noteText: NOTE_TEXTS[(rng() * NOTE_TEXTS.length) | 0]
+        noteId: NOTE_IDS[(rng() * NOTE_IDS.length) | 0]
       })
     }
   } else {
@@ -191,6 +189,7 @@ export function buildCell(seed, kx, kz) {
     const cw = (ix1 - ix0 - gap * (cols - 1)) / cols
     const cd = (iz1 - iz0 - gap * (rows - 1)) / rows
 
+    const lots = []
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         // Leave an occasional parking lot / empty concrete slab in low/mid density
@@ -210,7 +209,10 @@ export function buildCell(seed, kx, kz) {
         const pal = BUILDING_PALETTES[(rng() * BUILDING_PALETTES.length) | 0]
         const penthouse = district === 'high' && rng() < 0.65
         const awning = h < 18 && rng() < 0.55
-        const billboard = r === 0 && c === 0 && rng() < 0.25
+        const billboard = r === 0 && c === 0 && h >= 10 && rng() < 0.25
+        // 1/3 unenterable solid concrete monolith per lore — the arrival keeps
+        // its first building open so the level opens on an enterable lobby
+        const solid = rng() < 0.34
 
         buildings.push({
           cx, cz, w, d, h,
@@ -219,31 +221,53 @@ export function buildCell(seed, kx, kz) {
           glass: pal.glass,
           penthouse,
           awning,
-          // 1/3 unenterable solid concrete monolith per lore
-          solid: rng() < 0.34,
+          solid: isArrival && buildings.length === 0 ? false : solid,
+          lobby: null, // filled below for non-solid buildings
           floors: Math.max(1, Math.floor(h / 3.4))
         })
-
-        if (billboard) {
-          billboards.push({
-            x: cx,
-            z: cz - d * 0.5 - 0.15,
-            y: Math.min(h - 2.5, 8 + rng() * 4),
-            w: Math.min(w * 0.7, 7.5),
-            h: 2.8,
-            facingZ: -1
-          })
-        }
+        lots.push({ billboard })
       }
     }
 
-    // Small safe-haven alcove / lit lobby marker near the arrival block
-    if (isArrival || rng() < 0.2) {
-      safeZones.push({
-        x: bx0 + 1.5,
-        z: bz0 + 6,
-        r: 3.5
+    // Non-solid buildings get an open ground-floor lobby with a real doorway,
+    // facing the street their lot is nearest: this cell's roads run along its
+    // south and west edges
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i]
+      if (!b.solid) b.lobby = { face: (b.cx - bx0) <= (b.cz - bz0) ? 'W' : 'S' }
+    }
+
+    // Billboards ride on tall buildings only (never a low roof) — poles added
+    // by the builder
+    for (let i = 0; i < buildings.length; i++) {
+      if (!lots[i].billboard) continue
+      const b = buildings[i]
+      billboards.push({
+        x: b.cx,
+        z: b.cz - b.d * 0.5 - 0.15,
+        y: Math.min(b.h - 2.5, 8 + rng() * 4),
+        w: Math.min(b.w * 0.7, 7.5),
+        h: 2.8,
+        facingZ: -1
       })
+    }
+
+    // The safe zone is the lit lobby itself (inside a building you can enter).
+    // A block whose every lot rolled solid still owes its safe zone a lobby:
+    // the first building is cracked open rather than parking the zone on a
+    // sidewalk nobody can rest in.
+    if (isArrival || rng() < 0.2) {
+      let hub = buildings.find((b) => !b.solid)
+      if (!hub && buildings.length) {
+        hub = buildings[0]
+        hub.solid = false
+      }
+      if (hub) {
+        hub.lobby = { face: (hub.cx - bx0) <= (hub.cz - bz0) ? 'W' : 'S' }
+        safeZones.push({ x: hub.cx, z: hub.cz, r: Math.max(1.2, Math.min(hub.w, hub.d) * 0.5 - 0.8) })
+      } else {
+        safeZones.push({ x: bx0 + 1.5, z: bz0 + 6, r: 3.5 })
+      }
     }
 
     // Street loot (rare, along sidewalk/alleys)
@@ -254,9 +278,7 @@ export function buildCell(seed, kx, kz) {
         x: bx0 + 2.1,
         z: bz0 + 10 + rng() * 12,
         y: 0.45,
-        noteText: isArrival
-          ? NOTE_TEXTS[0]
-          : NOTE_TEXTS[(rng() * NOTE_TEXTS.length) | 0]
+        noteId: NOTE_IDS[(rng() * NOTE_IDS.length) | 0]
       })
     }
   }

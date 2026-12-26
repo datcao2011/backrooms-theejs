@@ -858,7 +858,7 @@ export function buildLevel10(level, tex) {
       // a board nailed to the top rail, pointing back the way you came
       pquad('sign', 0xffffff, 1.2, 0.5, gx, 1.55, gz - 0.1, Math.PI)
       STATIC_USES.push({
-        rec: { kind: 'back', prompt: 'Climb the <b>stile</b> back toward the suburb' },
+        rec: { kind: 'back', prompt: 'Climb the <b>stile</b> back toward the suburb', range: 4 },
         x: gx, y: 1.0, z: gz - 0.6, w: TRACK_HALF * 2, h: 1.8, d: 1.2
       })
     }

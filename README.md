@@ -416,6 +416,47 @@ Level 10 is reached from **Level 9** (the stile in the arrival block's
 north-east lot — climb it and keep walking) and is also selectable from the
 title screen for a direct run.
 
+### LEVEL 11 — “The City That Never Sleeps” · Survival Difficulty 2
+
+- Safe. Unsecure. Low Entity Count.
+
+An endless Western metropolis, empty of traffic and people, aligned in quiet
+grid blocks of concrete and glass under a cool overcast haze. You arrive on a
+sidewalk facing north down an empty canyon of skyscrapers. The lights still
+work. The cars have no fuel. The city moves its roadworks and billboards only
+when nobody is looking.
+
+- **The city is infinite.** It streams in 48 m tiles around you — full detail
+  for the three-by-three blocks you can actually see, silhouette towers out to
+  ~120 m — so it has no edge, no wall, and no far side of the map. Districts
+  cluster: downtown canyons of 20–55 m towers, mid-rise office rows, low
+  outskirts with strip lots, pocket parks with benches, and the occasional
+  empty parking slab.
+- **Two out of three buildings are open.** The wiki's rule holds: about a
+  third of them are **solid cliffs of concrete behind mirror-tinted windows**
+  — you can knock, but the door is a painting. The rest have a real **lit
+  lobby** on the ground floor: a doorway on the street, columns, a reception
+  desk, a bench, warm ceiling panels, and a floor that is dry and quiet. Walk
+  in. A lobby is a safe haven — sanity recovers inside one, and the HUD tells
+  you when you have found it. The arrival block opens on one straight away.
+- **The streets are dressed, not inhabited.** Streetlamps (most of them lit,
+  their heads hanging over the roadway), street trees, parked cars you cannot
+  start, roadworks barricades, benches, billboards on masts above the taller
+  blocks, and loot along the sidewalks: Almond Water, batteries, a spare
+  flashlight, and wanderers' notes. Notes read like the place was left
+  mid-sentence — because it was.
+- **The way out is north, and it is barricaded.** Every ~240 m on every
+  north–south avenue stands an **exit gantry**: two posts, a beam, a lit green
+  sign panel, and a barricade across the road. Walk into the band past it
+  on the street (walking back south does nothing) or press **[E]** at the
+  barricade — the mapped avenue ends there. **Coming soon:** what is past the
+  barricade is not mapped yet.
+
+Level 11 is reached from **Level 9** (the LEVEL 11 gantry over any suburb
+street), from **Level 10** (the LEVEL 11 board at the end of the dirt track),
+or from **Level 69** (the end of the service tunnel), and is selectable from
+the title screen for a direct run.
+
 ### LEVEL 69 — “The Road Trip of Affliction” · Survival Difficulty Unknown
 
 - Unsafe. Unsecure. Unknown Entity Count.

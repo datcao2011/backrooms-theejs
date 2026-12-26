@@ -200,7 +200,10 @@ export function buildLevel9(level, tex) {
 
   // ---------- shared pick-up meshes ----------
   const useBox = track(new THREE.BoxGeometry(1, 1, 1), 'geo')
-  const useMat = basic({ color: 0xffffff })
+  // DoubleSide: standing inside a use volume (the fieldGate box leans out
+  // toward the street) must still register — front-side-only culls every face
+  // seen from within and blanks the prompt right at the stile
+  const useMat = basic({ color: 0xffffff, side: THREE.DoubleSide })
   const ringGeo = track(new THREE.RingGeometry(0.2, 0.28, 24), 'geo')
   ringGeo.rotateX(-Math.PI / 2)
   const ringMat = basic({ color: 0xffe9b0, transparent: true, opacity: 0.45, depthWrite: false })
@@ -622,9 +625,14 @@ export function buildLevel9(level, tex) {
     // a lamp-less little board, so the way reads from the street
     pbox('wood', 0x5a4a34, 0.09, 1.3, 0.09, sx + tx * (pathW / 2 + 1.1), 0.65, lot.cz + nz * (dLot / 4 + 2.2), 0, 1.4)
     pbox('paper', 0xc0b48c, 0.7, 0.34, 0.04, sx + tx * (pathW / 2 + 1.1), 1.12, lot.cz + nz * (dLot / 4 + 2.2), 0, 1.2)
+    // The use box leans out toward the street and carries an explicit range:
+    // the stile sits ~3-4 m inside the lot, so the default 2.4 m prompt range
+    // (and the raycaster's 4 m reach) never caught it from the sidewalk and
+    // the level's exit read as a dead fence. Now [E] offers the climb from the
+    // kerb, the sidewalk and anywhere on the path.
     ctx.uses.push({
-      rec: { kind: 'fieldGate', prompt: 'Climb the <b>stile</b> into the wheat' },
-      x: sx, y: 1.0, z: sz, w: pathW + 0.5, h: 1.7, d: 1.4
+      rec: { kind: 'fieldGate', prompt: 'Climb the <b>stile</b> into the wheat', range: 4.2 },
+      x: sx, y: 1.0, z: sz + nz * 0.5, w: pathW + 1.0, h: 2.0, d: 3.0
     })
   }
 
