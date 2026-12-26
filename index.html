@@ -231,6 +231,10 @@
         <p class="changelogIntro">Selected milestones from the Git history, newest first. Related commits are grouped; times are UTC+7.</p>
         <ol class="changelogList">
           <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-26T12:45:00+07:00">26 Dec 2026 · 12:45</time>
+            <p class="changelogText"><b>Fixed broken parked cars in Level 11</b> — the car builder resolved part sizes and offsets to world axes from the car's orientation, but still rotated every box by the car's yaw, double-applying it on ±90° cars: body thrown across the road, both bumpers flung out over the kerb as long dark bars, hood/cabin/trunk misaligned, wheels off their corners. The stray rotation is gone (cars with yaw 0/180° were never affected). Verified in-game beside both orientations with the <b>?debugpos</b> hook, which now also exposes a <b>__tp(x, z, yaw)</b> teleport for visual QA.</p>
+          </li>
+          <li class="changelogItem">
             <time class="changelogTime" datetime="2026-12-26T11:40:00+07:00">26 Dec 2026 · 11:40</time>
             <p class="changelogText"><b>AGENTS.md: Visual Quality Bar for level work</b> — New mandatory checklist (§3) for anyone creating or editing a level: art brief from the wiki before code, no flat surfaces (procedural canvas textures, metre-scaled UVs), depth at openings (no window-band wrapping), props built from multiple primitives, seed-driven variation, readable canvas signs, a per-level mood with reflections, colour-matched LOD, the existing performance rules, and "done means seen" — boot the game, screenshot near/mid/far, self-score, and never claim visual verification that did not happen. Names Level 5 (interiors) and Level 9 (streamed outdoors) as the reference builds. Also corrected the exit table (Levels 9 / 10 / 69 now noclip into Level 11) and the l11-check description. Docs only — no code touched.</p>
           </li>

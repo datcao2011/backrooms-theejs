@@ -678,7 +678,11 @@ function buildNearTile(cell, mats, level, shared) {
     const at = (d) => [c.x + off(d)[0], c.z + off(d)[1]]
     const put = (bin, d, y, l, w, h, hex, uvp = 2) => {
       const [x, z] = at(d); const [sx2, sz2] = szx(l, w)
-      addBox(bin, x, y, z, sx2, h, sz2, hex, c.yaw, uvp)
+      // sizes and positions are already resolved to world axes via szx/off
+      // (alongZ), so the boxes must stay unrotated — passing c.yaw here
+      // double-applied the orientation on ±90° cars (body across the road,
+      // bumpers flung over the kerb)
+      addBox(bin, x, y, z, sx2, h, sz2, hex, 0, uvp)
     }
     put(bins.car, 0, 0.42, L, W, 0.52, c.color)
     put(bins.car, 0, 0.74, L, W, 0.24, c.color)
@@ -692,9 +696,9 @@ function buildNearTile(cell, mats, level, shared) {
     const lx = W * 0.34
     for (const s of [-1, 1]) {
       const [fx, fz] = alongZ ? [c.x + s * lx, c.z + L * 0.5] : [c.x + L * 0.5, c.z + s * lx]
-      addBox(bins.emit, fx, 0.66, fz, alongZ ? 0.26 : 0.06, 0.12, alongZ ? 0.06 : 0.26, 0xdde6ec, c.yaw, 1)
+      addBox(bins.emit, fx, 0.66, fz, alongZ ? 0.26 : 0.06, 0.12, alongZ ? 0.06 : 0.26, 0xdde6ec, 0, 1)
       const [bx3, bz3] = alongZ ? [c.x + s * lx, c.z - L * 0.5] : [c.x - L * 0.5, c.z + s * lx]
-      addBox(bins.emit, bx3, 0.66, bz3, alongZ ? 0.26 : 0.06, 0.12, alongZ ? 0.06 : 0.26, 0x8c1f1f, c.yaw, 1)
+      addBox(bins.emit, bx3, 0.66, bz3, alongZ ? 0.26 : 0.06, 0.12, alongZ ? 0.06 : 0.26, 0x8c1f1f, 0, 1)
     }
     const wx = W * 0.44, wz = L * 0.31
     for (const sx of [-1, 1]) {

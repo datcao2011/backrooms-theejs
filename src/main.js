@@ -111,6 +111,7 @@ const controller = new PlayerController(camera, spawnPos, 0)
 // headless-test hook: expose the live player transform with ?debugpos
 if (new URLSearchParams(location.search).has('debugpos')) {
   window.__game = () => ({ x: controller.pos.x, z: controller.pos.z, yaw: controller.yaw, level: levelName, state: game.state })
+  window.__tp = (x, z, yaw = controller.yaw) => { controller.pos.x = x; controller.pos.z = z; controller.yaw = yaw }
   window.__stats = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length })
 }
 const audio = new AudioEngine()
