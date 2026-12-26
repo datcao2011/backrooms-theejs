@@ -36,7 +36,7 @@ export class PlayerStats {
     this.battery = Math.min(1, this.battery + amount)
   }
 
-  update(dt, { sprinting = false, moving = false, crouching = false, inManila = false, dark = false, figureActive = false } = {}) {
+  update(dt, { sprinting = false, moving = false, crouching = false, inManila = false, dark = false, figureActive = false, sanityDrain = null } = {}) {
     // stamina: sprint drains, regen after a short delay (faster crouched)
     if (sprinting && moving) {
       this.stamina = Math.max(0, this.stamina - 15 * dt)
@@ -48,13 +48,21 @@ export class PlayerStats {
       }
     }
     // sanity: the Manila Room is calm; darkness + stillness + being
-    // watched by something that isn't there are not
-    if (inManila) {
+    // watched by something that isn't there are not. `sanityDrain` lets a
+    // level override that passive drain: 0 holds sanity still, a positive
+    // number applies a fixed drain instead (and outranks safe-room regen),
+    // null keeps the normal darkness/stillness/figure rules.
+    const forced = typeof sanityDrain === 'number' ? sanityDrain : null
+    if (inManila && !(forced > 0)) {
       this.sanity = Math.min(100, this.sanity + 4.5 * dt)
     } else {
-      let drain = dark ? 1.7 : 0.5
-      if (!moving && dark) drain += 0.7
-      if (figureActive) drain += 1.2
+      let drain
+      if (forced !== null) drain = forced
+      else {
+        drain = dark ? 1.7 : 0.5
+        if (!moving && dark) drain += 0.7
+        if (figureActive) drain += 1.2
+      }
       this.sanity = Math.max(0, this.sanity - drain * dt)
     }
   }

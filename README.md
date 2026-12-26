@@ -54,6 +54,12 @@ that came from pipes you'd rather not drink from.
   **EXIT** glow marking a corridor door, feel your way along the wall, and
   do not run. The tight corridor complexes are honest geometry and safe —
   whatever walks the halls at night does not follow you in.
+  **Sanity on this safe floor never drains during normal play.** The one
+  exception is a Flickering blackout: while the halls are dark, sanity
+  drains **slowly (0.35/s)** everywhere, including the corridors, and stops
+  the moment the lights stagger back. Corridors still restore sanity when
+  the lights are on; neither the Smiler's approach nor getting caught by
+  it takes sanity (it still spikes the glitch and stings).
 - **Crates.** Featureless wooden boxes holding your only hope at survival:
   Almond Water, canned food, batteries, tools. They appear behind your back
   or after a Flickering, and they **vanish once not looked at**. M.E.G.
@@ -167,15 +173,17 @@ before the standing figures notice you.
   the reader beside the door; until you do, the reader just blinks red.
   The phone on that desk rings sometimes. Nobody has ever answered it in
   time.
+- **Safe floor, steady nerves.** Level 4 never drains sanity: not in the
+  dark wing, not near the Dullers. Base Omega still restores it.
 - **Windows that should have stayed blacked.** Sixteen perimeter windows
   are boarded black. Three still glow warm — a lit room that is not a
   room, a figure raising one arm in greeting. Do not use them to look.
-  Looking through one [E] steps you into it for a moment, and your sanity
-  pays the toll on the way back.
+  Looking through one [E] steps you into it for a moment, spikes the
+  glitch and throws you back — but costs no sanity.
 - **Dullers.** Tall, grey, featureless figures stand motionless between
-  the far cubicles. They never move, and they never need to: staring at
-  one frays your sanity the longer your gaze stays on it. Acknowledge,
-  walk on.
+  the far cubicles. They never move, and they never need to: stare at
+  one and it gets under your skin, but on this safe floor it costs no
+  sanity. Acknowledge, walk on.
 - **The dark wing.** The south-east server rows never slept and never
   lit: racks blinking in the black, ceiling lights dead. There is a memo,
   batteries and a bottle of Almond Water down there, if you want them
@@ -479,8 +487,9 @@ over the crop in long slow waves.
   battery, a page — and fills the hole. **Dig the same hole a second time,
   past a metre, and the soil comes up**: a metre is all the dirt there is, and
   under it is a mass of worms with no bottom to it. They come out all at once,
-  over your hands and your boots, looking for skin — a hard sanity hit and a
-  shove onto your back in the wheat. One dig is a gamble worth taking. Two is
+  over your hands and your boots, looking for skin — it spikes the glitch
+  and shoves you onto your back in the wheat, though on this safe floor it
+  costs no sanity. One dig is a gamble worth taking. Two is
   how people from the survey teams stop putting their hands in water.
 - **The canola.** A patch of yellow flowers in the gold, exactly where the
   wiki says one turns up. Stepping into it is offered, and it does not take
@@ -499,8 +508,11 @@ over the crop in long slow waves.
   nothing. **Coming soon:** Level 11, on the other side of the mist.
 
 **Rain and fog** are the level's weather and its only real pressure: the fog
-thickens while it rains and lifts again after, the crop gets a grey sheen, and
-standing out in it drains sanity slowly. There is no night to wait for, no
+thickens while it rains and lifts again after, the crop gets a grey sheen,
+and wading slows you and rain delays stamina recovery. On this safe floor
+they **never drain sanity** — not in rain, fog, lakes, the canola patch or
+the worm mounds — and no sanity ticks down while you simply walk the field.
+There is no night to wait for, no
 power to fail, and nothing that hunts you. Level 10 is the safest level in the
 game — and the one you are most likely to simply walk around in for an hour.
 
@@ -532,6 +544,8 @@ when nobody is looking.
   desk, a bench, warm ceiling panels, and a floor that is dry and quiet. Walk
   in. A lobby is a safe haven — sanity recovers inside one, and the HUD tells
   you when you have found it. The arrival block opens on one straight away.
+  Outside, nothing drains sanity either: on this safe floor the bar only
+  ever stays level or recovers in a lobby.
 - **Every facade is painted, not a placeholder.** Buildings carry procedural
   canvas textures at one storey per tile — **glass curtain walls** downtown
   (mullions, spandrel slab lines, a few windows still lit warm), **brick**

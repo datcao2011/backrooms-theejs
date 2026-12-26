@@ -983,7 +983,17 @@ function arriveLevel(name) {
 // The level reports what happened (world.events, world.playerEffect); what it
 // costs you, says and sounds like is decided here.
 const once = (key, text, ms = 4200) => { if (!game.told.has(key)) { game.told.add(key); toast(text, ms); return true } return false }
-const hurtSanity = (n) => { stats.sanity = Math.max(0, stats.sanity - n) }
+// Safe-class levels never let sanity tick down: no darkness, stillness,
+// gaze or weather drain, and their scripted scares only spike the glitch /
+// shove / sound — never the sanity bar. Level 1 is the one exception: while
+// a Flickering has the halls dark it drains slowly (L1_FLICKER_DRAIN), even
+// in the emergency-lit corridors.
+const SAFE_SANITY_LEVELS = new Set(['level1', 'level4', 'level10', 'level11'])
+const L1_FLICKER_DRAIN = 0.35
+const hurtSanity = (n) => {
+  if (SAFE_SANITY_LEVELS.has(levelName)) return
+  stats.sanity = Math.max(0, stats.sanity - n)
+}
 function panTo(x, z) { // -1 left … 1 right of where the player is looking
   const dx = x - controller.pos.x, dz = z - controller.pos.z, d = Math.hypot(dx, dz) || 1
   return (dx * Math.cos(controller.yaw) - dz * Math.sin(controller.yaw)) / d
@@ -1755,7 +1765,7 @@ function updateFigure(dt) {
   if (dist < 7 || game.figure.gazeTime > 0.7 || game.figure.life > 9) {
     fig.visible = false
     game.figure.active = false
-    if (dist < 7) { audio.whisper(); stats.sanity = Math.max(0, stats.sanity - 3) }
+    if (dist < 7) { audio.whisper(); hurtSanity(3) }
   }
 }
 
@@ -1840,10 +1850,15 @@ function animate() {
         audio.whisper()
       }
     }
+    // Safe levels hold sanity still; Level 1 only drains while a Flickering
+    // has the lights out, and then slowly. Safe havens still restore sanity.
+    const flickerBlackout = levelName === 'level1' && !!(world.flicker && world.flicker.active)
+    const sanityDrain = flickerBlackout ? L1_FLICKER_DRAIN : SAFE_SANITY_LEVELS.has(levelName) ? 0 : null
     stats.update(dt, {
       sprinting: controller.sprinting, moving: controller.moving,
       crouching: controller.crouchAmount > 0.4, inManila: safeNow,
-      dark, figureActive: game.figure.active || (levelName !== 'level0' && world.smiler.active && world.smiler.dist < 8)
+      dark, sanityDrain,
+      figureActive: game.figure.active || (levelName !== 'level0' && world.smiler.active && world.smiler.dist < 8)
     })
     // ---- collapse at zero sanity (soft fail — you wake at spawn) ----
     if (stats.sanity <= 0 && game.collapseT < 0) {
@@ -1866,7 +1881,7 @@ function animate() {
           audio.powerUp()
           toast('The lights stagger back. Count your fingers.', 2600)
         } else if (ev === 'smilerCaught') {
-          stats.sanity = Math.max(0, stats.sanity - 30)
+          // Level 1 is a safe floor: getting caught is all sting, no sanity loss
           game.glitchSpike = 1.2
           audio.sting()
           toast('It found your light.', 3200)
@@ -1874,9 +1889,9 @@ function animate() {
           startNoclip('level154', { x: 0, z: 0 })
         }
       }
-      // the Smiler erodes you from a distance
+      // the Smiler still hunts your light (and still spikes the glitch if it
+      // reaches you), but safe-floor Level 1 never drains sanity for it
       if (world.smiler.active && world.smiler.dist < 10) {
-        stats.sanity = Math.max(0, stats.sanity - (10 - world.smiler.dist) * 0.5 * dt)
         if (!game.smilerSeen && world.smiler.dist < 15) {
           game.smilerSeen = true
           audio.whisper()
