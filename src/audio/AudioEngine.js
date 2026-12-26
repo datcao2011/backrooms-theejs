@@ -58,14 +58,17 @@ export class AudioEngine {
       level9: { hum: 0.002, drone: 26, rumble: 0.075, whirr: 0.003 },
       // the pasture: no mains at all. Wind in the crop, a low bed under it, and
       // nothing else — the quietest level in the game by design
-      level10: { hum: 0.001, drone: 33, rumble: 0.06, whirr: 0.002 }
+      level10: { hum: 0.001, drone: 33, rumble: 0.06, whirr: 0.002 },
+      // Lights Out: a soundproof room. No mains, no hum, barely a room tone —
+      // only water, breath and your own boots are left
+      level6: { hum: 0.0004, drone: 22, rumble: 0.006, whirr: 0 }
     }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
     this.humBase = mood.hum
     this.whirrBase = mood.whirr
     if (this.droneOsc) this.droneOsc.frequency.setTargetAtTime(mood.drone, t, 0.6)
     if (this.rumbleGain) this.rumbleGain.gain.setTargetAtTime(mood.rumble, t, 0.8)
     if (this.whirrGain) this.whirrGain.gain.setTargetAtTime(mood.whirr, t, 0.8)
-    if (this.roomToneGain) this.roomToneGain.gain.setTargetAtTime(0.012, t, 0.5)
+    if (this.roomToneGain) this.roomToneGain.gain.setTargetAtTime(name === 'level6' ? 0.0012 : 0.012, t, 0.5)
   }
 
   init() {
@@ -667,6 +670,75 @@ export class AudioEngine {
     if (!this.enabled || v < 0.02) return
     this.burst({ rate: 2.2, type: 'highpass', f0: 3200, f1: 5200, q: 2, v: 0.09 * v, dur: 0.09, attack: 0.003, pan })
     this.burst({ rate: 1.7, f0: 2100, f1: 3000, q: 8, v: 0.07 * v, at: 0.07, dur: 0.05, attack: 0.003, pan })
+  }
+
+  // ---------- Level 6 "Lights Out" one-shots ----------
+  // A single water drop: the exit stairwell's drip. Its wavefront on the floor
+  // is driven by SoundWaves' own clock, not by these nodes.
+  drip(v = 1, pan = 0, low = false) {
+    if (!this.enabled || v < 0.015) return
+    const ctx = this.ctx, t = ctx.currentTime
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+    if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(this.master) }
+    const out = p || this.master
+    const k = low ? 0.62 : 1
+    const o = ctx.createOscillator(); o.type = 'sine'
+    o.frequency.setValueAtTime(1180 * k, t)
+    o.frequency.exponentialRampToValueAtTime(420 * k, t + 0.1)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.085 * v * k, t + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.24)
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.27)
+    // a tiny wet splash tail
+    const s = this.noiseSrc(1.2)
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400 * k; f.Q.value = 2.2
+    const g2 = ctx.createGain()
+    g2.gain.setValueAtTime(0.0001, t + 0.012)
+    g2.gain.exponentialRampToValueAtTime(0.018 * v * k, t + 0.035)
+    g2.gain.exponentialRampToValueAtTime(0.0005, t + 0.2)
+    s.connect(f); f.connect(g2); g2.connect(out); s.stop(t + 0.22)
+  }
+
+  // Quiet, band-limited breath: one slow inhale/exhale swell from a dead end.
+  breath(v = 1, pan = 0) {
+    if (!this.enabled || v < 0.02) return
+    const ctx = this.ctx, t = ctx.currentTime
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+    if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(this.master) }
+    const out = p || this.master
+    const s = this.noiseSrc(0.62)
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.1
+    f.frequency.setValueAtTime(240, t)
+    f.frequency.linearRampToValueAtTime(520, t + 0.45)
+    f.frequency.linearRampToValueAtTime(210, t + 1.25)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.052 * v, t + 0.42)
+    g.gain.exponentialRampToValueAtTime(0.0006, t + 1.35)
+    s.connect(f); f.connect(g); g.connect(out); s.stop(t + 1.4)
+  }
+
+  // The light switch in the World's Quietest Room. A dry mechanical clack —
+  // and deliberately no hum, no click of a bulb, nothing.
+  lightSwitch(pan = 0) {
+    if (!this.enabled) return
+    const ctx = this.ctx, t = ctx.currentTime
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+    if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(this.master) }
+    const out = p || this.master
+    const s = this.noiseSrc(1.6)
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 1.6
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.13, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.06)
+    s.connect(f); f.connect(g); g.connect(out); s.stop(t + 0.08)
+    const o = ctx.createOscillator(); o.type = 'triangle'
+    o.frequency.setValueAtTime(150, t)
+    const g2 = ctx.createGain()
+    g2.gain.setValueAtTime(0.09, t); g2.gain.exponentialRampToValueAtTime(0.0006, t + 0.06)
+    o.connect(g2); g2.connect(out); o.start(t); o.stop(t + 0.07)
   }
 
   noclipFall() { // reality letting go

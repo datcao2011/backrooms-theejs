@@ -12,7 +12,7 @@ drawn on canvas and every sound is synthesised live in Web Audio.
 > fluorescent lights at maximum hum-buzz, and approximately six hundred
 > million square miles of randomly segmented empty rooms to be trapped in…"*
 
-![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%209%20%2B%2010%20%2B%2069%20%2B%20154-8ea6ff)
+![three.js](https://img.shields.io/badge/render-three.js%20WebGL2-c9a94e) ![vite](https://img.shields.io/badge/build-vite-lightgrey) ![levels](https://img.shields.io/badge/levels-0%E2%80%895%20%2B%206%20%2B%209%20%2B%2010%20%2B%2069%20%2B%20154-8ea6ff)
 
 ---
 
@@ -267,6 +267,98 @@ down is hot.
   climbs back up to **Level 4** any time.
 
 Level 5 is reached from **Level 4** (descend the staff stairwell) and is
+also selectable from the title screen for a direct run.
+
+### LEVEL 6 — “Lights Out” · Survival Difficulty Unknown
+
+- Pending. Unsecure. No Documented Entities.
+
+A series of tight, cold, smooth concrete hallways in **total darkness**.
+No light permeates this level — flashlights and lamps brought in simply do
+not function. It is eerily silent, like a soundproof room, and the wiki's
+survival-difficulty class for this page is still *pending* (the picker shows
+`UNKNOWN`; no number is invented). There are **no documented entities** — the
+danger is the isolation itself: paranoia, dread and auditory hallucinations
+(scuttling, breathing, whispering) that drain sanity the longer you stay.
+
+- **Arrival & layout.** You start in a small tight-concrete maze (9 × 9
+  cells, 3.3 m corridors, every run freshly seeded), facing a stencilled
+  `LEVEL 6 / LIGHTS OUT / FOLLOW THE WATER` plate. Corridors carry dead
+  recessed troffers, sealed steel service doors, vents, conduits, floor
+  drains, cold painted steel trim and worn sign plates — all procedural
+  canvas PBR textures (`l6Wall`, `l6Floor`, `l6Ceil`, `l6Steel`), merged to
+  one draw call per material (7 bins).
+- **No light works.** Ambient/hemi light is zero and fog is black. The
+  **Flashlight** item is dead weight here: pressing use clicks and toasts
+  *"Level 6 eats light…"* without ever switching on (its battery is not
+  drained). Only the title-screen preview lamp (below) is ever lit, and it
+  is disposed the moment play begins.
+- **The World's Quietest Room.** A protected dead-end outpost a few cells
+  from the arrival: a steel plate reading `THE WORLD'S QUIETEST ROOM / DO
+  NOT FLIP THE SWITCH`, a figure's wall-mounted **light switch** with a
+  lever, a steel table holding **Almond Water**, and a pinned warning note
+  (`l6-switch`). **Do not flip the switch** — using it does nothing to the
+  dark, costs **7 sanity** and spikes the reality glitch. The wiki's lone
+  occupant begs you to flip it; the note explains why you should not.
+- **Whisper dead-ends.** Two other protected dead ends hold floor drains
+  and wall grilles. Standing within ~2.35 m of one fires breathing and
+  whispering, drains sanity rapidly, and warns you to step out of the red
+  ring. Everywhere else the isolation itself drains sanity slowly
+  (`playerEffect.sanity = 0.45/s`).
+- **Sound waves — the accessibility visualiser.** Because the level is
+  black and nearly silent, sound is rendered on the floor and ceiling
+  (and at the screen edge) so muted or hard-of-hearing players can still
+  navigate. Waves are timed by game logic, not audio output, so they work
+  at 0 % master volume or with Web Audio suspended:
+  - **Exit — pale-blue double ring.** The east-wall **stairwell** at the
+    far south-east cell drips water into a wet landing; a pale-blue double
+    ring expands from that drip **along the corridors** (a per-maze
+    path-distance field, not through walls), repeating every ~7.2 s. When
+    the stairwell is off-screen, a small **pale-blue double arc** at the
+    screen edge points to it, clearer the closer you are (by *path*
+    distance). The `l6-waves` note beside the landing explains the code.
+  - **Danger — dark-red serrated ring.** Each whisper dead-end emits a
+    dark-red **saw-toothed** ring that likewise travels the maze paths.
+    Off-screen, a red **jagged arc** points toward it, clearer when close.
+  - **Footsteps — faint white ring.** Your own boots (every 1.4 m walked)
+    leave a very faint white ring expanding out to ~6.6 m and fading over 1.5 s.
+  - All rings share **one ShaderMaterial** over two meshes (floor + ceiling
+    sheets) sampling a single RGBA half-float `DataTexture` of the three
+    path-distance fields; no material is created per wave, nothing is
+    added to scene lighting, and all envelopes are smooth (no harsh
+    flicker). Up to 4 footstep slots are pooled; exit/whisper waves are
+    fixed slots.
+  - **Settings toggle:** `SETTINGS → GENERAL → SOUND WAVES` switches the
+    visualiser on/off (persisted). It is **forced on whenever Master
+    Volume is 0 %**, so a muted player always gets the visual cues; the
+    hint under the toggle reads `AUTO-ON AT 0% VOLUME`.
+- **The title-screen preview lamp.** While Level 6 is being previewed in
+  the title picker, one dedicated weak cold **SpotLight** near the spawn
+  (with a 1024 shadow map, slight shadow bias, gentle breathing brightness
+  and occasional soft dipped flicker) lights just enough of the arrival
+  cell to show the concrete walls, dead troffers, conduits and spawn sign.
+  Pressing **ENTER** makes it flicker five times over exactly **1 second**
+  and then **dispose itself** (light, target and shadow map removed) —
+  gameplay is pitch black. Choosing Level 6 again from the title screen
+  creates a fresh preview lamp; the preview never persists into play.
+- **The way out:** follow the blue rings and the dripping water to the far
+  south-east cell and walk east through the **steel-framed stairwell**
+  (`STAIRWELL · LEVEL 7 / WATER BELOW`) — the exit to **Level 7**. Level 7
+  is not built yet, so crossing the exit shows the **COMING SOON** card
+  (kicker: *"THE STAIRWELL GOES DOWN INTO THE SOUND OF WATER. THE SILENCE
+  STAYS ON THE LANDING BEHIND YOU."*). The wiki's other exits (the rare
+  cold metal door to Level 129 and the tripwire to Level 6.1) and Level
+  4's Base Omega entrance are documented lore only for now.
+- **How you get here:** the **deep door on the far (east) wall of Level
+  5's Boiler Room**, or directly from the title screen picker. Level 6
+  also has its own low, near-silent Web Audio ambience (almost no hum or
+  room tone) plus three Level 6 one-shots: `drip` (stairwell water),
+  `breath` (whisper dead-ends) and `lightSwitch` (dry clack, no hum).
+- **In-game notes:** `l6-arrival` (outside the entrance), `l6-switch`
+  (pinned beside the quiet-room switch) and `l6-waves` (beside the
+  stairwell landing).
+
+Level 6 is reached from **Level 5** (the deep Boiler-Room door) and is
 also selectable from the title screen for a direct run.
 
 ### LEVEL 9 — “The Suburbs” · Survival Difficulty 5
@@ -639,7 +731,10 @@ motes, reflective puddles, PCF-soft shadows. Each level re-skins the mood:
 warm yellow fog and hum-buzz on Level 0; cold grey-green air, machinery
 rumble and distant pipe clangs on Level 1; near-black tunnels, live steam and
 white, orange and violet lamps on Level 2;
-dusty brick halls and purple Sanctum glow on Level 3.
+dusty brick halls and purple Sanctum glow on Level 3; and on Level 6
+*Lights Out* no ambient light at all — pitch black, black fog, a near-silent
+soundproof-room ambience, and the **sound-wave visualiser** standing in for
+sound so muted or hard-of-hearing players can still find the exit.
 
 Audio is 100 % procedural Web Audio: the 60 Hz mains hum (and its death
 during a Flickering), damp-carpet and concrete footsteps, machinery drone,
@@ -659,8 +754,9 @@ screen shows the world. Buttons slide/fade in staggered, shift horizontally on
 hover with a crisp left highlight bar and a fluorescent flicker, and the START
 panel is the **level picker** described below. **SETTINGS** opens a translucent
 `backdrop-filter` modal with working **Graphics Quality** (Low/Med/High),
-**Master Volume**, **Resolution Scale** (50–100 %) and **Look Sensitivity**
-controls (persisted to `localStorage`). The **CONTROL** tab provides persistent
+**Master Volume**, **Resolution Scale** (50–100 %), **Look Sensitivity** and
+a **Sound Waves** toggle (Level 6's visual sound cues; forced on at 0 %
+volume) persisted to `localStorage`. The **CONTROL** tab provides persistent
 PC keybind editing; on touch devices its **EDIT OVERLAYS** panel is **COMING SOON**.
 **CHANGE LOG** shows a concise,
 newest-first summary of the Git milestones with dates and times in UTC+7;
@@ -686,7 +782,8 @@ always one tap away whatever the list is doing.
 - **Class badges.** Each row and the dossier show a colour-coded badge:
   `CLASS 1` green, `CLASS 2` yellow, `CLASS 3` orange, `CLASS 4` deep orange,
   `CLASS 5` red, and **`UNKNOWN`** grey for a level nobody has sourced a class
-  for (currently Level 69, whose page is `SD: unknown`). The class values are
+  for (currently Level 6, whose page's class is still *pending*, and Level
+  69, whose page is `SD: unknown`). The class values are
   the repo's own `Survival Difficulty` numbers from *The Levels* above, which
   come from each level's page on the **Backrooms Wikidot** — the same wiki the
   rest of the game cites ([SD class guide](https://backrooms-wiki.wikidot.com/sd-class-guide);
@@ -747,11 +844,13 @@ src/
     volumetricLight.js        merged light cones + flashlight beam
     vhsGlitch.js              film/VHS/glitch composite + noclip wall
     steam.js                  pressurised steam vents (Level 2)
+    soundWaves.js             Level 6 sound-wave visualiser shader (one shared ShaderMaterial + path-distance field)
     eyeAfterimage.js          3-orb afterimage GLSL (injected into film pass)
   postprocessing/
     composer.js               EffectComposer, bloom, bokeh, ACES output
   world/
     LevelManager.js           level registry: useLevel(name) disposes & boots levels
+    SoundWaves.js             Level 6 sound waves: Dijkstra path-distance fields, shared materials, off-screen edge arcs
     textures.js               procedural canvas PBR textures (wallpaper, carpet, concrete, brick, rust, signs…)
     levels/
       level0.js               Level 0 gen: Manila Room, Red Room, blackout quadrant, exit wall
@@ -766,6 +865,8 @@ src/
       buildLevel4.js          Level 4 meshes: cubicle fields + live monitors, Base Omega, Dullers, keycard quest
       level5.js               Level 5 gen: hotel corridor maze + Beverly Room + Boiler Room, guest doors, speakers, moth nests
       buildLevel5.js          Level 5 meshes: mahogany halls, ballroom chandelier + Mahjong, boiler machinery, steam, deathmoths, jazz
+      level6.js               Level 6 gen: tight 9x9 cold-concrete maze, protected spawn/exit/quiet-room/whisper dead-ends
+      buildLevel6.js          Level 6 meshes: merged concrete bins, dead troffers, steel stairwell + wet landing, Quietest Room switch, pickups, title preview lamp, sound waves
       level9.js               Level 9 gen: an INFINITE suburb — pure per-cell generator (hash(seed,kx,kz)) for blocks, houses, trees, lamps, poles, mist, arrow boards and the LEVEL 11 exit rows
       buildLevel9.js          Level 9 meshes: 36 m tiles streamed around the player (detail ring + silhouette ring), per-tile colour bins, instanced ground patch, lamps + haloes + wet pools, mist + The Mangled, interiors, gantries, the field-lot stile to Level 10
       level10.js              Level 10 gen: an INFINITE pasture — pure per-cell generator (hash(seed,kx,kz)) for crop, hedgerows, barns/stables/sheds, lakes, canola, worm mounds, mile boards, ns/ew dirt tracks, fog
@@ -793,7 +894,7 @@ src/
   audio/
     AudioEngine.js            procedural hum, machinery, footsteps, whispers, SFX
   ui/
-    Settings.js               persistent menu settings: quality / volume / resolution scale / sensitivity / keybinds
+    Settings.js               persistent menu settings: quality / volume / resolution scale / sensitivity / soundWaves / keybinds
     Keybinds.js               keyboard action definitions, defaults and key labels
     KeybindSettings.js        Settings tabs + PC keybind editor / mobile COMING SOON panel
     levelCatalog.js           LEVEL DATA: one entry per level (id, num, name, class, summary, dossier + HUD copy)
@@ -809,6 +910,6 @@ the README, in the same change (see “README Parity” in AGENTS.md).
 Lore adapted from the [Backrooms Wikidot](https://backrooms-wiki.wikidot.com/)
 — “Level 0 — Threshold”, “Level 1 — Habitable Zone”, “Level 2 — Abandoned
 Utility Halls”, “The Manila Room”, “Entity 5 — Clumps”, “Object 1 — Almond
-Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Level 5 — Terror Hotel”, “Entity 8 —
+Water” and “Object 17 — Liquid Silence”, “Level 3 — Electrical Station”, “Level 4 — Abandoned Office”, “Level 5 — Terror Hotel”, “Level 6 — Lights Out” (by Bart0nius), “Entity 8 —
 Hounds”, “Entity 4 — Deathmoths”, “Level 69 — The Road Trip of Affliction”, “Object 69 — The Fragment of Destivinatia”, “Level 154 — The Laser Game” and “Object 56 — The Ultimate Backrooms Cookbook” (CC BY-SA 3.0), plus the original 4chan backrooms
 photograph (Bob Mazza, CC0). Fan-made prototype; not affiliated with the wiki.

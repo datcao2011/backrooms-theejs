@@ -119,6 +119,9 @@ audio.setMasterVolume(getSettings().volume)
 const stats = new PlayerStats()
 
 function applyLevelMood(name) {
+  // Level 6 is the one truly lightless level: kill even the global image-based
+  // ambience (warm PMREM strips) so zero lights really renders black.
+  scene.environmentIntensity = name === 'level6' ? 0 : 1
   // deep-dark moods: unlit stretches read near-black until the flashlight
   // sweeps them; pools of tube light carry the contrast
   if (name === 'level1') {
@@ -186,6 +189,15 @@ function applyLevelMood(name) {
     hemi.color.set(0xdde6ee); hemi.groundColor.set(0x565a58); hemi.intensity = 0.72
     amb.color.set(0x99a3ad); amb.intensity = 0.3
     overheadShadow.color.set(0xf4f7fa)
+  } else if (name === 'level6') {
+    // Lights Out: no ambient light exists in this level at all. The title
+    // screen's single preview lamp is the only light that is ever here, and
+    // it is disposed the moment play starts.
+    scene.background.set(0x000000)
+    scene.fog.color.set(0x000000); scene.fog.density = 0.07
+    hemi.color.set(0x000000); hemi.groundColor.set(0x000000); hemi.intensity = 0
+    amb.color.set(0x000000); amb.intensity = 0
+    overheadShadow.color.set(0xcfe0ee)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -207,7 +219,7 @@ function applyLevelMood(name) {
 // where each level's exit leads (null: nothing built past it yet)
 // Level 69 is a side level: it hangs off the unmarked door in Level 3, so
 // Level 3's own way on is still the elevator, and the road ends in nothing yet.
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: null, level9: 'level11', level10: 'level11', level11: null, level69: 'level11', level154: 'level1' }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: 'level6', level6: null, level9: 'level11', level10: 'level11', level11: null, level69: 'level11', level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -247,6 +259,15 @@ function activateLevel(name) {
   game.clangTimer = 9
   game.exitHinted = false
   game.told = new Set()
+  // Level 6 "Lights Out": no carried-in light works here, and its one preview
+  // lamp exists ONLY while the title screen is showing this level. Entering
+  // play disposes it (the ENTER handler calls menuLight.enter() for the 1 s
+  // flicker-out first); coming back to the title re-enables a fresh one.
+  if (name === 'level6') {
+    game.flashlightOn = false
+    if (game.state === 'title') world.menuLight?.enable?.()
+    else world.menuLight?.disable?.()
+  }
   if (game.state !== 'title') setObjective(LEVEL_COPY[name].objective)
 }
 
@@ -554,6 +575,12 @@ function useItem() {
     toast('Battery swapped. +Flashlight charge')
     hotbar.refresh()
   } else if (id === 'flashlight') {
+    if (levelName === 'level6') {
+      audio.click()
+      toast('Level 6 eats light. The switch clicks, the bulb stays cold — put it away.', 3600)
+      refreshVM()
+      return
+    }
     if (!game.flashlightOn && stats.battery <= 0.01) { toast('The flashlight is dead. It needs a battery.'); audio.click(); return }
     game.flashlightOn = !game.flashlightOn
     audio.click()
@@ -660,6 +687,9 @@ $('enterBtn').addEventListener('click', () => {
   if (isTouch) mobileControls.show()
   game.state = 'playing'
   if (levelName !== pickedLevel) activateLevel(pickedLevel)
+  // Level 6: the preview lamp chases five or six times over exactly one
+  // second, then removes itself — the level is pitch black from then on.
+  if (levelName === 'level6') world.menuLight?.enter?.()
   setObjective(LEVEL_COPY[levelName].objective)
   toast(LEVEL_COPY[levelName].toast, 4200)
   refreshVM()
@@ -734,9 +764,12 @@ const qualitySeg = $('qualitySeg')
 const volSlider = $('volSlider'), volVal = $('volVal')
 const resSlider = $('resSlider'), resVal = $('resVal')
 const sensSlider = $('sensSlider'), sensVal = $('sensVal')
+const waveToggle = $('waveToggle'), waveHint = $('waveHint')
 
 function syncSettingsUI() {
   const s = getSettings()
+  if (waveToggle) waveToggle.checked = s.soundWaves
+  if (waveHint) waveHint.textContent = s.volume <= 0 ? 'AUTO-ON AT 0% VOLUME' : 'VISUAL SOUND CUES'
   for (const b of qualitySeg.querySelectorAll('button')) b.classList.toggle('active', b.dataset.q === s.quality)
   volSlider.value = Math.round(s.volume * 100); volVal.textContent = `${Math.round(s.volume * 100)}%`
   resSlider.value = Math.round(s.resolutionScale * 100); resVal.textContent = `${Math.round(s.resolutionScale * 100)}%`
@@ -750,6 +783,12 @@ qualitySeg.addEventListener('click', (e) => {
 volSlider.addEventListener('input', () => setSetting('volume', Number(volSlider.value) / 100))
 resSlider.addEventListener('input', () => setSetting('resolutionScale', Number(resSlider.value) / 100))
 sensSlider.addEventListener('input', () => setSetting('sensitivity', Number(sensSlider.value) / 100))
+if (waveToggle) waveToggle.addEventListener('change', () => {
+  setSetting('soundWaves', waveToggle.checked)
+  // at volume 0 the store keeps soundWaves forced on (accessibility), so the
+  // box must snap back even though the stored value did not change
+  syncSettingsUI()
+})
 $('settingsReset').addEventListener('click', () => resetSettings())
 
 // ---- menu song (title screen) ----
@@ -855,6 +894,9 @@ function syncLevelMusic() {
 onSettingsChange((s, keys) => {
   if (keys.includes('volume')) {
     audio.setMasterVolume(s.volume)
+    // sound waves are the accessibility fallback for a muted run: turning the
+    // volume to zero switches them on (and locks them on while it is 0)
+    if (s.volume <= 0 && !s.soundWaves) setSetting('soundWaves', true)
     if (menuSongStarted && !menuSongGone && game.state === 'title') fadeMenuSong(menuSongTargetVol(), 0.25)
   }
   if (keys.includes('quality') || keys.includes('resolutionScale')) applyRenderSettings()
@@ -887,9 +929,9 @@ function startNoclip(target = NEXT_LEVEL[levelName], push = world.exitPush) {
 // end of the built levels: what is past the exit of the level you just
 // finished, for the COMING SOON overlay (one entry per level that can end)
 const SOON_COPY = {
-  level5: {
-    kicker: 'THE DEEP DOOR OPENS ON HEAT. THE STEPS BELOW IT ARE STILL POURING.',
-    sub: 'Level 6 — past the Boiler Room’s deep door, down the hot stairs — is under construction'
+  level6: {
+    kicker: 'THE STAIRWELL GOES DOWN INTO THE SOUND OF WATER. THE SILENCE STAYS ON THE LANDING BEHIND YOU.',
+    sub: 'Level 7 — down the stairwell at the far end of the Lights Out halls, where the water is — is under construction'
   },
   level69: {
     kicker: 'THE TUNNEL SWALLOWS THE HEADLIGHTS. SEVENTEEN HOURS OF IT. THE ROOF LIGHTS COME ON ONE AT A TIME.',
@@ -1267,6 +1309,54 @@ function updateLevel5(dt, prox) {
   else if (game.told.has('room-boiler')) setObjective('Cross the Boiler Room to the deep door on the far (east) wall. Mind the heat and the steam.')
   else if (game.told.has('room-beverly')) setObjective('The Beverly Room was a detour. The way down is the Boiler Room — follow the heat.')
   else setObjective(LEVEL_COPY.level5.objective)
+}
+
+// ============================ Level 6 rules (Lights Out) ============================
+// No entities are documented on this level — the hazard is the isolation and
+// the auditory hallucinations. The world reports what happened (world.events,
+// world.playerEffect); main.js decides what it costs and how it sounds. Every
+// audio cue here is cosmetic: the floor rings run on the world's own clock.
+const LEVEL6_EVENTS = {
+  drip(ev) {
+    const d = Math.hypot(ev.x - controller.pos.x, ev.z - controller.pos.z)
+    const v = Math.max(0, 1 - d / 24) ** 1.3
+    if (v > 0.02) audio.drip(v * (ev.mid ? 0.55 : 1), panTo(ev.x, ev.z), !!ev.mid)
+  },
+  breath(ev) {
+    const d = Math.hypot(ev.x - controller.pos.x, ev.z - controller.pos.z)
+    const v = Math.max(0, 1 - d / 18) ** 1.4
+    if (v > 0.03) audio.breath(v * (ev.mid ? 0.5 : 0.85), panTo(ev.x, ev.z))
+  },
+  whisper(ev) {
+    audio.whisper()
+    once('whisper6-' + ev.i, 'Breathing, very close, from a dead end with no room in it. Step out of the red ring.', 3600)
+  },
+  quietRoom() {
+    once('quiet6', 'THE WORLD’S QUIETEST ROOM. A figure, a light switch, Almond Water on a steel table — and a note pinned above the switch: DO NOT FLIP IT.', 5400)
+  },
+  switch() {
+    audio.lightSwitch(0)
+    hurtSanity(7)
+    game.glitchSpike = Math.max(game.glitchSpike || 0, 0.35)
+    once('switch6', 'The switch snaps down. No light — of course no light. Far off, something stops holding its breath.', 4800)
+    toast('The lights do not come on. They never will.', 2600)
+  }
+}
+function updateLevel6(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL6_EVENTS[ev.type]) LEVEL6_EVENTS[ev.type](ev)
+  const fx = world.playerEffect
+  hurtSanity(fx.sanity * dt)
+  if (fx.whisper) {
+    game.glitchSpike = Math.max(game.glitchSpike || 0, 0.16)
+    once('redring6', 'A dark red serrated ring and breathing inside it. Do not stay in the red — back out the way you came.', 3800)
+  }
+  if (game.levelRunTime > 12) {
+    once('l6how', 'No light works here: the floor shows the sound instead. Pale-blue double rings walk the corridors from the dripping stairwell (the exit). Faint white rings are your own boots. Dark-red serrated rings are whisper dead-ends. An arc at the screen edge points to the exit (blue) or a whisper (red) when it is off-screen.', 9000)
+  }
+  const qp = world.quietProx(controller.pos.x, controller.pos.z)
+  if (prox > 0.35) setObjective('The stairwell is here, water dripping past the steel frame. This is the way down to Level 7 — keep walking.')
+  else if (qp > 0.4) setObjective('The World’s Quietest Room. Leave the light switch alone, take the water if you need it, and follow the blue rings to the stairwell.')
+  else setObjective(LEVEL_COPY.level6.objective)
 }
 
 // ============================ Level 69 rules ============================
@@ -1811,6 +1901,7 @@ function animate() {
     else if (levelName === 'level3') updateLevel3(dt, prox)
     else if (levelName === 'level4') updateLevel4(dt, prox)
     else if (levelName === 'level5') updateLevel5(dt, prox)
+    else if (levelName === 'level6') updateLevel6(dt, prox)
     else if (levelName === 'level9') updateLevel9(dt, prox)
     else if (levelName === 'level10') updateLevel10(dt, prox)
     else if (levelName === 'level11') updateLevel11(dt, prox)
@@ -1876,7 +1967,7 @@ function animate() {
   // ----- world animation -----
   const playerX = controller.pos.x, playerZ = controller.pos.z
   const holdingFlashNow = hotbar.currentId() === 'flashlight'
-  const lightOnNow = game.flashlightOn && holdingFlashNow
+  const lightOnNow = game.flashlightOn && holdingFlashNow && levelName !== 'level6'
   world.update(dt, t, playerX, playerZ, camera.position, levelName !== 'level0' ? {
     flashlightOn: lightOnNow,
     sprinting: controller.sprinting,
@@ -1886,7 +1977,8 @@ function animate() {
     playing: st === 'playing' && game.collapseT < 0 && $('pauseOverlay').classList.contains('hidden'),
     moving: controller.moving, crouching: controller.crouchAmount > 0.4,
     playerY: controller.pos.y, playerTop: controller.pos.y + controller.eyeHeight,
-    viewH: innerHeight * renderer.getPixelRatio()
+    viewH: innerHeight * renderer.getPixelRatio(),
+    camera
   } : undefined)
   syncLevelMusic() // Level 5 jazz: loop during gameplay, swell near the turntables
 

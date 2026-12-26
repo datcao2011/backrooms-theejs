@@ -153,6 +153,22 @@ export const LEVEL_CATALOG = [
     wiki: 'https://backrooms-wiki.wikidot.com/level-5'
   },
   {
+    id: 'level6',
+    num: 6,
+    name: 'Lights Out',
+    cls: 'unknown',
+    summary: 'Total darkness and cold concrete halls that eat light and sound. Listen for the water.',
+    aliases: ['lights out', 'dark', 'darkness', 'quiet', 'concrete', 'silent', 'switch', 'water'],
+    quote: 'A series of tight, cold, smooth concrete hallways in total darkness. No light works here — flashlights and lamps brought in simply do not function, and the silence is the silence of a soundproof room. There are no entities on record. What finds you instead is the isolation: the paranoia, the scuttling, the breathing, the whispering. One outpost, “The World’s Quietest Room”, has a figure beside a light switch. Do not flip it.',
+    objective: 'No light works in Level 6. Follow the <b>drip of water</b> to the steel <b>stairwell</b> in the far south-east corner (down to Level 7). In the dark, the floor shows what your ears cannot: <b>pale-blue double rings</b> walk the corridors from the exit, <b>dark-red serrated rings</b> spread from the whisper dead-ends, <b>faint white rings</b> are your own boots. <b>E</b> interacts.',
+    hudObjective: 'Follow the pale-blue double rings and the water drip to the stairwell (Level 7). Keep out of the red serrated rings. No light works here.',
+    hudObjectiveAlt: 'The dark does not care about your flashlight. The water still drips — follow the blue rings to the stairwell.',
+    toast: 'Level 6 — Lights Out. Total darkness: your flashlight is dead weight here. The floor rings pale blue toward the water and dark red toward the whispers. Stay out of the red.',
+    collapse: 'You come to on cold smooth concrete, hands raw from the walls. The silence has not moved an inch. Somewhere, water is still dripping.',
+    rating: ['Pending.', 'Unsecure.', 'No Documented Entities.'],
+    wiki: 'https://backrooms-wiki.wikidot.com/level-6'
+  },
+  {
     id: 'level9',
     num: 9,
     name: 'The Suburbs',

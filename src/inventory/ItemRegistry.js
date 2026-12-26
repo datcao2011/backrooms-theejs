@@ -778,4 +778,38 @@ Sat in a lobby for a while. The desk chair spins. I spun it. That was the whole 
 
 If you find this: the avenues north have barricades on them every so often, and the markings past them are not spray paint. That is all I know. The city is not empty. It is unattended. There is a difference and I have stopped trying to explain it to anyone."`
   }
+,
+  'l6-arrival': {
+    title: 'NOTE — taped to the wall outside the entrance',
+    body: `Welcome to Level 6. There are no entities here. That is not the same as safe.
+
+Nothing lights in these halls. Not a torch, not a match, not a lamp you bring in with you. Save your battery for a floor that deserves it, and stop waiting for your eyes to adjust — they will not.
+
+The concrete is cold and tight and every corridor sounds like the last one. Stay too long and the quiet gets inside your head: scuttling behind you, breathing beside your ear, your own name whispered from a dead end. Walk out of the red rings when you see them.
+
+Find the stairwell. You will hear water dripping before you see anything. Follow it.`
+  },
+  'l6-switch': {
+    title: 'WARNING — pinned beside the light switch',
+    body: `DO NOT FLIP THE SWITCH.
+
+The figure in the corner has been standing there since before you arrived, one hand on the wall, begging you to turn on the lights. It says it has been dark for years. It says the switch is the only thing that works.
+
+It is lying, or it has forgotten what it is. The switch does nothing — no light, no hum, no power — and every time it is thrown the whispering gets closer and your hands will not stop shaking.
+
+Leave it down. Take the water if you need it. Keep walking toward the drip.`
+  },
+  'l6-waves': {
+    title: 'SCRAP — water-stained, beside the stairwell',
+    body: `If you cannot hear the water, watch the floor.
+
+Pale blue, two rings, walking out of the walls in a ring that follows the hallways: that is the drip in the stairwell. That is the way down. When it leaves your sight, a small blue arc at the edge of your vision still points to it, brighter the nearer you are.
+
+Dark red, one ring with a jagged saw-tooth and a low red arc at the screen edge: a dead end with nothing in it but breathing. Do not go in there. If you are already inside, back out the way you came.
+
+Faint white rings are only your own boots. Nobody is following you. Probably.
+
+The stairwell goes down to Level 7. There are waves down there. Real ones.`
+  }
 }
+

@@ -1326,6 +1326,148 @@ export function makeTextures() {
     dampBlotches(ctx, S, 4, 'rgba(80,70,46,1)', 0.22)
   })
 
+  // ===================== Level 6 — Lights Out =====================
+  // Cold, smooth trowelled concrete and raw wet-saw-cut floors. Pale blue-grey
+  // (the level is unlit in play — these only show under Level 6's title-screen
+  // lamp, and the reflectivity matters there).
+  const l6Wall = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#8d99a3'; ctx.fillRect(0, 0, S, S)
+      // broad smoothing-trowel passes: soft vertical bands, very low contrast
+      for (let i = 0; i < 22; i++) {
+        const x = Math.random() * S, w = 18 + Math.random() * 70
+        const g = ctx.createLinearGradient(x, 0, x + w, 0)
+        const hi = Math.random() > 0.5
+        g.addColorStop(0, 'rgba(0,0,0,0)')
+        g.addColorStop(0.5, hi ? 'rgba(205,218,226,0.16)' : 'rgba(44,56,66,0.16)')
+        g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = g; ctx.fillRect(x, 0, w, S)
+      }
+      speckle(ctx, S, 9000, ['#7f8b95', '#a4b0b8', '#74808a', '#b3bdc4'], 0.08, 0.3, 2.4)
+      // poured-panel joints across the tile (world repeat 2.6 m ≈ one pour)
+      ctx.fillStyle = 'rgba(24,32,40,0.55)'; ctx.fillRect(0, S / 2 - 2, S, 4)
+      ctx.fillStyle = 'rgba(200,214,222,0.22)'; ctx.fillRect(0, S / 2 + 2, S, 2)
+      ctx.fillStyle = 'rgba(24,32,40,0.42)'; ctx.fillRect(0, 0, S, 3)
+      // form-tie holes
+      for (const [x, y] of [[S * 0.25, S * 0.25], [S * 0.75, S * 0.25], [S * 0.25, S * 0.75], [S * 0.75, S * 0.75]]) {
+        ctx.fillStyle = 'rgba(26,34,42,0.75)'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill()
+        ctx.strokeStyle = 'rgba(200,214,222,0.18)'; ctx.lineWidth = 1.5
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); ctx.stroke()
+      }
+      // damp seeping down from the joints + faint grime clouds
+      for (let i = 0; i < 8; i++) {
+        const x = Math.random() * S, len = 60 + Math.random() * 190
+        const g = ctx.createLinearGradient(0, S / 2, 0, S / 2 + len)
+        g.addColorStop(0, 'rgba(29,40,48,0.5)'); g.addColorStop(1, 'rgba(29,40,48,0)')
+        ctx.fillStyle = g; ctx.fillRect(x, S / 2, 3 + Math.random() * 9, len)
+      }
+      dampBlotches(ctx, S, 7, 'rgba(44,58,68,1)', 0.26)
+      dampBlotches(ctx, S, 3, 'rgba(182,198,206,1)', 0.16)
+      // hairline shrinkage cracks
+      ctx.strokeStyle = 'rgba(22,30,36,0.5)'; ctx.lineWidth = 1
+      for (let i = 0; i < 5; i++) {
+        let x = Math.random() * S, y = Math.random() * S
+        ctx.beginPath(); ctx.moveTo(x, y)
+        for (let k = 0; k < 7; k++) { x += (Math.random() - 0.5) * 46; y += Math.random() * 38; ctx.lineTo(x, y) }
+        ctx.stroke()
+      }
+    }, { repeat: true }),
+    bump: canvasTex(256, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 5000, ['#6a6a6a', '#969696'], 0.2, 0.5, 2)
+      ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, S / 2 - 2, S, 4); ctx.fillRect(0, 0, S, 3)
+    }, { srgb: false, repeat: true })
+  }
+  const l6Floor = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#6c7780'; ctx.fillRect(0, 0, S, S)
+      // exposed aggregate of a raw concrete slab
+      speckle(ctx, S, 18000, ['#5c6770', '#7e8a93', '#505a63', '#8c98a1', '#414a52'], 0.15, 0.55, 2.3)
+      // saw-cut expansion joints: cross at the tile edge and half-tile
+      ctx.fillStyle = 'rgba(12,17,22,0.75)'; ctx.fillRect(0, 0, S, 4); ctx.fillRect(0, 0, 4, S)
+      ctx.fillStyle = 'rgba(190,205,214,0.16)'; ctx.fillRect(0, 4, S, 2); ctx.fillRect(4, 0, 2, S)
+      // wheel/foot polish lanes (subtle smooth sheen)
+      for (let i = 0; i < 4; i++) {
+        const g = ctx.createLinearGradient(0, S * (0.3 + i * 0.16), S, S * (0.36 + i * 0.16))
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(170,186,196,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+      }
+      // wet patches — polished cold concrete keeps dark damp clouds
+      dampBlotches(ctx, S, 10, 'rgba(18,26,33,1)', 0.4)
+      dampBlotches(ctx, S, 5, 'rgba(150,168,178,1)', 0.12)
+      // scuff marks
+      ctx.strokeStyle = 'rgba(20,26,30,0.4)'; ctx.lineWidth = 1.5
+      for (let i = 0; i < 10; i++) {
+        const x = Math.random() * S, y = Math.random() * S, a = Math.random() * 3, l = 8 + Math.random() * 28
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke()
+      }
+    }, { repeat: true }),
+    bump: canvasTex(256, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      speckle(ctx, S, 8000, ['#5f5f5f', '#a2a2a2', '#484848'], 0.25, 0.6, 2.1)
+      ctx.fillStyle = '#2c2c2c'; ctx.fillRect(0, 0, S, 3); ctx.fillRect(0, 0, 3, S)
+    }, { srgb: false, repeat: true })
+  }
+  const l6Ceil = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#56616a'; ctx.fillRect(0, 0, S, S)
+      // board-formed concrete: horizontal pour boards, each lightly different
+      for (let y = 0, i = 0; y < S; y += 64, i++) {
+        const t = 0.92 + Math.random() * 0.16
+        ctx.fillStyle = `rgb(${86 * t | 0},${97 * t | 0},${106 * t | 0})`
+        ctx.fillRect(0, y, S, 64)
+        ctx.fillStyle = 'rgba(14,20,25,0.6)'; ctx.fillRect(0, y, S, 3)
+        ctx.fillStyle = 'rgba(160,176,186,0.12)'; ctx.fillRect(0, y + 3, S, 2)
+      }
+      speckle(ctx, S, 7000, ['#4b555d', '#66727b'], 0.1, 0.3, 2.6)
+      // tie holes in a 4×2 grid
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = 'rgba(14,20,25,0.8)'; ctx.beginPath(); ctx.arc(64 + c * 128, 104 + r * 192, 5, 0, 7); ctx.fill()
+      }
+      // old water rings/stains
+      dampBlotches(ctx, S, 8, 'rgba(24,34,40,1)', 0.36)
+      dampBlotches(ctx, S, 4, 'rgba(110,126,134,1)', 0.14)
+    }, { repeat: true }),
+    bump: canvasTex(256, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      for (let y = 0; y < S; y += 32) { ctx.fillStyle = '#454545'; ctx.fillRect(0, y, S, 2) }
+      speckle(ctx, S, 4000, ['#6e6e6e', '#979797'], 0.2, 0.5, 2)
+    }, { srgb: false, repeat: true })
+  }
+  // Cold painted steel: door frames, jambs, stairwell lintel, pipework, switch
+  // plates. Brushed streaks, chipped paint at edges, rivet heads, rust blooms.
+  const l6Steel = {
+    map: canvasTex(256, (ctx, S) => {
+      ctx.fillStyle = '#6f7c86'; ctx.fillRect(0, 0, S, S)
+      for (let i = 0; i < 220; i++) {
+        ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(190,206,216,0.10)' : 'rgba(30,40,48,0.12)'
+        ctx.lineWidth = Math.random() * 1.8 + 0.4
+        const y = Math.random() * S, x = Math.random() * S, l = 20 + Math.random() * 120
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l, y + (Math.random() - 0.5) * 3); ctx.stroke()
+      }
+      // rivet heads down both sides
+      for (const x of [18, S - 18]) for (let y = 22; y < S; y += 36) {
+        ctx.fillStyle = 'rgba(20,28,34,0.55)'; ctx.beginPath(); ctx.arc(x + 1.5, y + 1.5, 4, 0, 7); ctx.fill()
+        ctx.fillStyle = '#8596a2'; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, 7); ctx.fill()
+        ctx.fillStyle = 'rgba(210,224,234,0.35)'; ctx.beginPath(); ctx.arc(x - 1, y - 1, 1.2, 0, 7); ctx.fill()
+      }
+      // paint chips → dark metal, a few rust blooms
+      for (let i = 0; i < 28; i++) {
+        const x = Math.random() * S, y = Math.random() * S, r = 1.5 + Math.random() * 5
+        ctx.fillStyle = i % 4 === 0 ? 'rgba(118,62,34,0.6)' : 'rgba(28,34,40,0.7)'
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.5 + Math.random()), Math.random() * 3, 0, 7); ctx.fill()
+      }
+      dampBlotches(ctx, S, 4, 'rgba(92,52,30,1)', 0.2)
+    }, { repeat: true }),
+    bump: canvasTex(128, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      for (let i = 0; i < 80; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#8e8e8e' : '#727272'
+        ctx.fillRect(Math.random() * S, Math.random() * S, 10 + Math.random() * 30, 1)
+      }
+    }, { srgb: false, repeat: true })
+  }
+
   return {
     cropSprig, wildGrass, fieldSoil, fieldGrass, lakeWater, fieldSigns,
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
@@ -1333,7 +1475,8 @@ export function makeTextures() {
     utilWall, utilBrick, stationBrick, purpur, officeWall, officeCarpet, cubicleFabric, utilFloor, paintMetal, glowSpot, signs, floorMarks,
     hotelWall, hotelWallGreen, hotelWallBlue, hotelWood, hotelMarble, hotelCarpet, boilerWall,
     highwayAsphalt, highwayWall,
-    siding, shingle, lawn, sidewalk, streetSigns, arrowSigns, mistSpot
+    siding, shingle, lawn, sidewalk, streetSigns, arrowSigns, mistSpot,
+    l6Wall, l6Floor, l6Ceil, l6Steel
   }
 }
 

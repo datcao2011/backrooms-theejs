@@ -15,6 +15,7 @@ export const DEFAULTS = {
   volume: 0.9,           // 0..1 master gain
   resolutionScale: 1.0,  // 0.5..1.0 internal render scale
   sensitivity: 1.0,      // 0.4..2.0 look multiplier
+  soundWaves: true,      // level 6 "sound waves" visualiser (auto-on at volume 0)
   keybinds: KEYBIND_DEFAULTS
 }
 
@@ -27,6 +28,9 @@ function coerce(next) {
   s.volume = clamp(Number(s.volume) || 0, 0, 1)
   s.resolutionScale = clamp(Number(s.resolutionScale) || 1, 0.5, 1)
   s.sensitivity = clamp(Number(s.sensitivity) || 1, 0.4, 2)
+  // Sound waves are an accessibility aid: with the master volume at zero they
+  // stay on whether or not the box was unchecked, so a muted run is playable.
+  s.soundWaves = s.volume <= 0 ? true : s.soundWaves !== false
   const savedBinds = input.keybinds && typeof input.keybinds === 'object' ? input.keybinds : {}
   s.keybinds = normalizeKeybinds({ ...KEYBIND_DEFAULTS, ...savedBinds })
   return s

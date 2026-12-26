@@ -461,7 +461,7 @@ body.touch #startPanel .enterBtn{min-height:44px;font-size:13px;letter-spacing:.
 .soonInner{margin:auto;width:100%;max-width:760px;box-sizing:border-box;text-align:center;padding:24px 16px;animation:soonIn 1.6s ease both;}
 @keyframes soonIn{from{opacity:0;filter:blur(14px);transform:scale(1.06)}to{opacity:1;filter:none;transform:none}}
 .soonKicker{letter-spacing:clamp(1px,0.8vw,6px);font-size:clamp(9px,2.6vw,12px);color:#8ea6ff;text-shadow:2px 0 #ff4d6d,-2px 0 #39d0ff;}
-#soonTitle{font-size:clamp(30px,9.5vw,96px);letter-spacing:clamp(3px,1.8vw,18px);margin:16px 0 8px;color:#f4f6ff;
+#soonTitle{font-size:clamp(30px,7.6vw,96px);letter-spacing:clamp(3px,1.15vw,18px);margin:16px 0 8px;color:#f4f6ff;
   text-shadow:3px 0 rgba(255,60,110,.55),-3px 0 rgba(60,200,255,.55),0 0 40px rgba(180,200,255,.35);
   font-family:Georgia,serif;animation:soonGlitch 3.2s infinite;}
 @keyframes soonGlitch{0%,93%,100%{transform:none}94%{transform:translateX(3px) skewX(2deg)}96%{transform:translateX(-3px)}98%{transform:none}}
@@ -609,3 +609,13 @@ body.touch #itemName{bottom:96px;}
   .settingsGrid{gap:12px;}
   .controlsGrid{grid-template-columns:repeat(3,1fr);}
 }
+
+/* sound-waves toggle (SETTINGS → GENERAL) */
+.settingHint{grid-column:1 / -1;font-family:var(--ui-mono);font-size:9.5px;letter-spacing:.16em;color:var(--ui-muted);opacity:.75;margin-top:-4px;}
+.switch{position:relative;display:inline-block;width:42px;height:22px;cursor:pointer;}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1;}
+.switchTrack{position:absolute;inset:0;border:1px solid var(--ui-line);background:rgba(0,0,0,.32);transition:all .2s;}
+.switchTrack::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;background:var(--ui-muted);transition:all .2s;}
+.switch input:checked + .switchTrack{background:rgba(216,200,106,.16);border-color:var(--ui-accent);}
+.switch input:checked + .switchTrack::after{left:23px;background:var(--ui-accent);box-shadow:0 0 8px rgba(216,200,106,.5);}
+.switch input:focus-visible + .switchTrack{outline:1px solid var(--ui-ink);outline-offset:2px;}

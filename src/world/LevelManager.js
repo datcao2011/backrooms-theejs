@@ -12,6 +12,8 @@ import { generateLevel154 } from './levels/level154.js'
 import { buildLevel154 } from './levels/buildLevel154.js'
 import { generateLevel5 } from './levels/level5.js'
 import { buildLevel5 } from './levels/buildLevel5.js'
+import { generateLevel6 } from './levels/level6.js'
+import { buildLevel6 } from './levels/buildLevel6.js'
 import { generateLevel69 } from './levels/level69.js'
 import { buildLevel69 } from './levels/buildLevel69.js'
 import { generateLevel9 } from './levels/level9.js'
@@ -32,6 +34,7 @@ const REGISTRY = {
   level3: { generate: generateLevel3, build: buildLevel3, offset: 23757 },
   level4: { generate: generateLevel4, build: buildLevel4, offset: 31676 },
   level5: { generate: generateLevel5, build: buildLevel5, offset: 39595 },
+  level6: { generate: generateLevel6, build: buildLevel6, offset: 47514 },
   level69: { generate: generateLevel69, build: buildLevel69, offset: 69069 },
   level9: { generate: generateLevel9, build: buildLevel9, offset: 9009 },
   level10: { generate: generateLevel10, build: buildLevel10, offset: 10010 },
