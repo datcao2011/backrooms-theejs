@@ -121,7 +121,7 @@ const stats = new PlayerStats()
 function applyLevelMood(name) {
   // Level 6 is the one truly lightless level: kill even the global image-based
   // ambience (warm PMREM strips) so zero lights really renders black.
-  scene.environmentIntensity = name === 'level6' ? 0 : 1
+  scene.environmentIntensity = name === 'level6' ? 0 : name === 'level7' ? 0.22 : 1
   // deep-dark moods: unlit stretches read near-black until the flashlight
   // sweeps them; pools of tube light carry the contrast
   if (name === 'level1') {
@@ -198,6 +198,15 @@ function applyLevelMood(name) {
     hemi.color.set(0x000000); hemi.groundColor.set(0x000000); hemi.intensity = 0
     amb.color.set(0x000000); amb.intensity = 0
     overheadShadow.color.set(0xcfe0ee)
+  } else if (name === 'level7') {
+    // an ocean under a concrete lid: a cold green-grey haze with no sun in it.
+    // updateLevel7 re-tints all of this with depth, from the surface's dim
+    // daylight down to the Midnight zone's total black.
+    scene.background.set(0x24352f)
+    scene.fog.color.set(0x24352f); scene.fog.density = 0.014
+    hemi.color.set(0xa8bdb2); hemi.groundColor.set(0x14201d); hemi.intensity = 0.5
+    amb.color.set(0x3a4c46); amb.intensity = 0.12
+    overheadShadow.color.set(0xd4e6dc)
   } else if (name === 'level5') {
     // warm 1930s hotel: amber ambient, soft golden fog, lamplight everywhere
     scene.background.set(0x1a120a)
@@ -219,7 +228,7 @@ function applyLevelMood(name) {
 // where each level's exit leads (null: nothing built past it yet)
 // Level 69 is a side level: it hangs off the unmarked door in Level 3, so
 // Level 3's own way on is still the elevator, and the road ends in nothing yet.
-const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: 'level6', level6: null, level9: 'level11', level10: 'level11', level11: null, level69: 'level11', level154: 'level1' }
+const NEXT_LEVEL = { level0: 'level1', level1: 'level2', level2: 'level3', level3: 'level4', level4: 'level5', level5: 'level6', level6: 'level7', level7: null, level9: 'level11', level10: 'level11', level11: null, level69: 'level11', level154: 'level1' }
 const defaultObjective = () => LEVEL_COPY[levelName].objectiveAlt || LEVEL_COPY[levelName].objective
 
 function activateLevel(name) {
@@ -237,8 +246,17 @@ function activateLevel(name) {
   })
   applyLevelMood(name)
   const sp = level.spawnWorld
-  spawnPos.set(sp.x, 0, sp.z)
+  spawnPos.set(sp.x, sp.y || 0, sp.z)
   controller.pos.copy(spawnPos)
+  controller.velY = 0
+  controller.grounded = true
+  // water UI lives on the body: the DIVE button and the underwater tint are
+  // only ever shown on Level 7
+  stats.breath = 100
+  document.body.classList.remove('in-water')
+  $('waterTint').style.opacity = '0'
+  $('waterTint').classList.remove('deep')
+  audio.setUnderwater(0)
   controller.yaw = sp.yaw; controller.pitch = 0
   // A streamed level hands over a *live* array (Level 9 builds its world in
   // 36 m tiles around you, so its uses and pickups come and go while you play);
@@ -584,7 +602,14 @@ function useItem() {
     if (!game.flashlightOn && stats.battery <= 0.01) { toast('The flashlight is dead. It needs a battery.'); audio.click(); return }
     game.flashlightOn = !game.flashlightOn
     audio.click()
-    toast(game.flashlightOn ? 'Flashlight on — the dark gets smaller.' : 'Flashlight off.')
+    if (levelName === 'level7') {
+      // the one level where the beam is a weapon: the Thing cannot stand it
+      toast(game.flashlightOn
+        ? 'Flashlight on. Down here the beam is not a comfort — the Thing that keeps the Midnight zone folds away from light. It also tells anything hunting by ear exactly where you are.'
+        : 'Flashlight off. The dark gets bigger — and whatever was sinking away from the beam stops sinking.', 4800)
+    } else {
+      toast(game.flashlightOn ? 'Flashlight on — the dark gets smaller.' : 'Flashlight off.')
+    }
   } else if (id === 'camcorder') {
     game.camcorderOn = !game.camcorderOn
     audio.click()
@@ -912,6 +937,12 @@ controller.onJump = () => {
   stats.spendStamina(7, 1.2)
   audio.footstep(0.5, false)
 }
+// Level 7: going into the water. The controller owns the physics, this is the
+// sound of it (and a glitch tick on a heavy landing from the doorway).
+controller.onSplash = (impact) => {
+  audio.splash(0.55 + impact * 0.6, 0)
+  game.glitchSpike = Math.max(game.glitchSpike, 0.12 + impact * 0.18)
+}
 
 // ============================ level exits ============================
 // Levels 0 and 1 end in a noclip; Level 2's doors are only doors.
@@ -929,9 +960,9 @@ function startNoclip(target = NEXT_LEVEL[levelName], push = world.exitPush) {
 // end of the built levels: what is past the exit of the level you just
 // finished, for the COMING SOON overlay (one entry per level that can end)
 const SOON_COPY = {
-  level6: {
-    kicker: 'THE STAIRWELL GOES DOWN INTO THE SOUND OF WATER. THE SILENCE STAYS ON THE LANDING BEHIND YOU.',
-    sub: 'Level 7 — down the stairwell at the far end of the Lights Out halls, where the water is — is under construction'
+  level7: {
+    kicker: 'THE CRACK IN THE MOUNTAIN NARROWS TO A ROOM-SHAPED DARK, AND THE LIGHT IN IT IS NOT YOURS.',
+    sub: 'Level 8 — through the underwater cave in the mountain out from the entrance room — is under construction'
   },
   level69: {
     kicker: 'THE TUNNEL SWALLOWS THE HEADLIGHTS. SEVENTEEN HOURS OF IT. THE ROOF LIGHTS COME ON ONE AT A TIME.',
@@ -1369,6 +1400,182 @@ function updateLevel6(dt, prox) {
   else setObjective(LEVEL_COPY.level6.objective)
 }
 
+// ============================ Level 7 rules (Thalassophobia) ============================
+// The ocean reports; main pays. Two things only ever cost you on this level:
+// the BREATH bar emptying (a sanity drain that grows with depth) and the two
+// entities. The level is otherwise a safe floor — the wiki's air above the
+// surface is what makes the long dives possible, and the entrance room always
+// gives the sanity back.
+// bg === fog on every row: the sea has to end in its own haze, not in a
+// different colour, or the 640 m water plane draws a ring at its edge.
+const L7_ENV = {
+  above: { bg: 0x24352f, fog: 0x24352f, density: 0.014, hemi: 0.5, amb: 0.12 },
+  daylight: { bg: 0x1c4742, fog: 0x1c4742, density: 0.04, hemi: 0.44, amb: 0.14 },
+  twilight: { bg: 0x0d2b2a, fog: 0x0d2b2a, density: 0.072, hemi: 0.16, amb: 0.05 },
+  midnight: { bg: 0x021110, fog: 0x021110, density: 0.105, hemi: 0.035, amb: 0.014 },
+  abyss: { bg: 0x010708, fog: 0x010708, density: 0.13, hemi: 0.012, amb: 0.006 }
+}
+const l7Tint = new THREE.Color()
+const LEVEL7_EVENTS = {
+  drip(ev) { if (Math.random() < 0.5) audio.drip(0.42, panTo(ev.x, ev.z), true) },
+  air() {
+    audio.bubbles(1, 0)
+    stats.refillBreath(100)
+    toast('Air, trapped under the rock since the last time anyone came down here. You pull in as much of it as your lungs will take. Whatever is in this level\'s air, it lets you hold your breath far longer than you have any right to.', 5600)
+  },
+  bell(ev) {
+    audio.clang()
+    audio.burst({ rate: 0.8, type: 'lowpass', f0: 900, f1: 220, q: 0.8, v: 0.2, dur: 1.6, attack: 0.01 })
+    game.glitchSpike = Math.max(game.glitchSpike, 0.22)
+    toast('You swing the clapper into the side of the bell. The note goes out flat and enormous across the water, and out in the Daylight zone something stops moving and turns toward it.', 6000)
+  },
+  climb() {
+    game.blink = 0.42
+    controller.pos.set(1.55, level.ROOM.floorY, -1.35)
+    controller.velY = 0; controller.grounded = true
+    controller.yaw = Math.PI * 0.78; controller.pitch = 0
+    audio.burst({ rate: 1.1, type: 'bandpass', f0: 900, f1: 380, q: 0.9, v: 0.1, dur: 0.5, attack: 0.02 })
+    toast('Hand over hand up the rope ladder, back through the doorway and onto the carpet. The fluorescent buzzes. You are dripping on it.', 3800)
+  },
+  back() {
+    toast('The stairwell back up to Level 6. The sound of water follows you to the first step and stops there.', 4600)
+    setTimeout(() => startNoclip('level6', { x: 0, z: 1 }), 620)
+  },
+  exit9() {
+    audio.doorOpen(true)
+    game.glitchSpike = Math.max(game.glitchSpike, 0.4)
+    toast('The wooden door lifts out of the stone on a hinge that was never there, and the platform under it goes on down. Under the door: a street, wet, with the lamps on and nobody under them. Level 9.', 6400)
+    setTimeout(() => startNoclip('level9', { x: 0, z: 1 }), 820)
+  },
+  exit8() {
+    game.glitchSpike = Math.max(game.glitchSpike, 0.55)
+    toast('The crack in the mountain narrows into a room-shaped dark, and the light in it is not coming from you. Level 8 is through there.', 5800)
+    setTimeout(() => startNoclip(null, { x: 0, z: -1 }), 820)
+  },
+  tinyNear(ev) {
+    audio.leviathan(1, panTo(ev.x, ev.z))
+    game.glitchSpike = Math.max(game.glitchSpike, 0.5)
+    once('l7tiny', 'Something long and pale is moving out there and it has heard the water you are making. It hears everything. Swim still, swing the bell, or get out of the sea.', 6600)
+  },
+  tinyCaught() {
+    audio.sting(); audio.splash(1, 0); audio.leviathan(1, 0)
+    game.glitchSpike = Math.max(game.glitchSpike, 1.2)
+    stats.refillBreath(30)
+    hurtSanity(14)
+    controller.pos.set(0.95, -2.6, -1.5)
+    controller.velY = 0
+    controller.yaw = Math.PI * 0.08
+    toast('Something the size of a boat passes under you, turns, and comes back up with you in it. The next thing you know you are floating under the doorway with your heart trying to leave your chest. It is gone. You do not know why.', 7400)
+  },
+  thingStir() {
+    audio.leviathan(0.9, 0)
+    game.glitchSpike = Math.max(game.glitchSpike, 0.6)
+    once('l7thing', 'The dark below you is not empty, and it is coming up. Those eyes have not seen light in a very long time. Turn the flashlight on it.', 6800)
+  },
+  thingFlee() {
+    once('l7flee', 'It recoils from the beam — a huge pale shutter closing — and sinks away from the light. Keep it on.', 5200)
+  },
+  thingCaught() {
+    audio.sting(); audio.whisper()
+    game.glitchSpike = 1.3
+    hurtSanity(18)
+    stats.refillBreath(100)
+    stats.stamina = Math.max(stats.stamina, 40)
+    controller.pos.copy(spawnPos)
+    controller.velY = 0; controller.grounded = true
+    controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
+    game.blink = 0.95
+    toast('The pressure changes all at once, and then you are face-down on wet carpet in the entrance room, four and a half metres above where you were. You do not remember the water letting go. The lamp is still on.', 7600)
+  }
+}
+function updateLevel7(dt, prox) {
+  for (const ev of world.events.splice(0)) if (LEVEL7_EVENTS[ev.type]) LEVEL7_EVENTS[ev.type](ev)
+  const st = world.near
+  const fx = world.playerEffect
+  if (fx && fx.sanity) hurtSanity(fx.sanity * dt)
+
+  // ---- depth is the lighting, blended rather than switched ----
+  const target = !st.submerged
+    ? L7_ENV.above
+    : (L7_ENV[st.zoneId] || L7_ENV.midnight)
+  const k = Math.min(1, dt * 1.7)
+  scene.background.lerp(l7Tint.setHex(target.bg), k)
+  scene.fog.color.lerp(l7Tint.setHex(target.fog), k)
+  scene.fog.density += (target.density - scene.fog.density) * k
+  hemi.intensity += (target.hemi - hemi.intensity) * k
+  amb.intensity += (target.amb - amb.intensity) * k
+
+  // ---- the tint over the frame + the muffling of everything ----
+  const under = THREE.MathUtils.clamp((st.eyeDepth - 0.15) / 2.6, 0, 1)
+  const tint = $('waterTint')
+  tint.style.opacity = under.toFixed(3)
+  tint.classList.toggle('deep', st.eyeDepth > 14)
+  audio.setUnderwater(st.submerged ? Math.min(1, 0.4 + st.eyeDepth / 60) : 0)
+  document.body.classList.toggle('in-water', levelName === 'level7' && st.inWater)
+  if (st.inWater && !st.inRoom) {
+    once('l7water', 'The water is cold enough to hurt. <b>DIVE</b> is the sprint key (mobile: the DIVE toggle), <b>RISE</b> is the jump key (mobile: hold JUMP) — and the <b>BREATH</b> bar above is how long you have.', 7200)
+  }
+  // the DIVE toggle only means anything while you are in the sea: clear it (and
+  // its lit state) on the way out, so climbing onto the room's floor does not
+  // leave a held key you cannot see
+  if (!st.inWater && (controller.touchDive || controller.touchUp)) {
+    controller.touchDive = false
+    controller.touchUp = false
+    const bd = $('btnDive'); if (bd) bd.classList.remove('on')
+    const bj = $('btnJump'); if (bj) bj.classList.remove('on')
+  }
+
+  // ---- breath: the level's only standing cost ----
+  const empty = stats.updateBreath(dt, {
+    submerged: st.submerged,
+    depth: st.eyeDepth,
+    resting: !st.submerged
+  })
+  if (st.submerged && stats.breath < 32 && !empty) {
+    if (once('l7breath', 'The BREATH bar is running out. RISE (the jump key / JUMP held) or find an air pocket — the cable\'s spires have them, and they are marked by rising bubbles.', 6200)) audio.thump(0.4)
+  }
+  if (empty) {
+    // out of air: sanity goes, faster the deeper you are
+    hurtSanity((2.8 + Math.min(3.4, st.eyeDepth * 0.05)) * dt)
+    game.glitchSpike = Math.max(game.glitchSpike, 0.32 + Math.min(0.5, st.eyeDepth * 0.006))
+    game.drownT = (game.drownT || 0) - dt
+    if (game.drownT <= 0) { game.drownT = 1.15; audio.thump(0.55) }
+    once('l7drown', 'Your lungs are empty. The edges of the screen going dark are SANITY, not the depth. Get your head above the water.', 7200)
+  }
+
+  // ---- water sound ----
+  if (st.inWater && controller.moving) {
+    game.strokeT = (game.strokeT || 0) - dt
+    if (game.strokeT <= 0) { game.strokeT = st.submerged ? 1.15 : 0.85; audio.stroke(0.75, 0) }
+  }
+  game.waveT = (game.waveT || 0) - dt
+  if (game.waveT <= 0) {
+    game.waveT = 4.2 + Math.random() * 4.5
+    audio.waves(0.9, (Math.random() - 0.5) * 0.8)
+  }
+
+  // ---- what to do ----
+  if (st.tinyMode === 'chase' && st.tinyDist < 30) {
+    setObjective('IT HEARD YOU. Get to the surface, swing the <b>bell</b>, or stop swimming — it hunts by sound alone.')
+  } else if (st.thingThreat > 0.45) {
+    setObjective('Something is rising out of the dark and the pressure has changed. Your <b>flashlight</b> is the only thing here it cannot stand.')
+  } else if (stats.breath <= 0) {
+    setObjective('NO AIR. <b>RISE</b> — the jump key (mobile: hold JUMP) — or reach an <b>air pocket</b>. Your sanity is draining.')
+  } else if (st.atCave && prox > 0.4) {
+    setObjective('North, out from the doorway: the tall mountain. A crack runs from its crown straight down past the Midnight line — that is the cave. Follow it below 40 m: <b>Level 8</b>.')
+  } else if (st.atPipes) {
+    setObjective('Pipes and stone pillars in a ring, and a wooden door in the floor of the platform 78 m down. <b>Level 9</b> — and the wiki says the bones here are Tiny\'s.')
+  } else if (st.submerged) {
+    setObjective(`<b>${st.zone}</b> · ${Math.round(st.caveDepth)} m down · BREATH ${Math.round(stats.breath)}%. Follow the guide cable: it ends at the cave in the mountain, 46 m down.`)
+  } else if (st.inWater) {
+    setObjective(`On the surface. The guide cable hangs from the doorway down to the cave in the mountain (46 m). DIVE with the sprint key, RISE with the jump key. Nearest air pocket ${Math.round(st.airDist)} m.`)
+  } else if (st.inRoom) {
+    setObjective('The entrance room — the only dry floor here. The <b>doorway</b> in the floor opens 4.5 m above the sea. The rope ladder and the guide cable hang through it.')
+  } else {
+    setObjective(LEVEL_COPY.level7.objective)
+  }
+}
+
 // ============================ Level 69 rules ============================
 // The road is safe where a car is. Between the cars the fog eats at you, the
 // Whispers go to work, and past a certain exposure the Beings From Above come
@@ -1804,9 +2011,10 @@ function animate() {
     // unhurried pan that keeps the maze moving behind the thin UI. The drift
     // stays well inside the spawn cell so the camera never clips a wall.
     const sp = level.spawnWorld
+    const baseY = sp.y || 0
     const driftX = Math.sin(t * 0.05) * 0.32
     const driftZ = Math.cos(t * 0.041) * 0.32
-    camera.position.set(sp.x + driftX, 1.62 + Math.sin(t * 0.7) * 0.02, sp.z + driftZ)
+    camera.position.set(sp.x + driftX, baseY + 1.62 + Math.sin(t * 0.7) * 0.02, sp.z + driftZ)
     const yaw = sp.yaw + Math.sin(t * 0.05) * 0.7 + Math.sin(t * 0.11) * 0.04
     camera.rotation.set(
       -0.05 + Math.sin(t * 0.09) * 0.04 + Math.sin(t * 0.9) * 0.004,
@@ -1814,15 +2022,22 @@ function animate() {
       Math.sin(t * 0.037) * 0.008
     )
     controller.yaw = sp.yaw; controller.pitch = 0
-    controller.pos.set(sp.x, 0, sp.z)
+    controller.pos.set(sp.x, baseY, sp.z)
   } else if (st === 'playing') {
     game.runTime += dt
     game.levelRunTime += dt
+    // Level 7 hands the controller the water it is standing in (or under):
+    // the wave height under the player is the waterline, so treading water
+    // bobs with the swell and the breath bar knows how deep the eyes are.
+    const water = levelName === 'level7'
+      ? world.waterAt(controller.pos.x, controller.pos.z, controller.pos.y, t)
+      : null
     controller.update(dt, world.colliders, {
       staminaOk: stats.stamina > 1,
       slowFactor: world.playerEffect ? world.playerEffect.slow : 1,
       // levels with raised floors (Level 10's barn lofts) hand in a height probe
-      groundAt: world.groundAt || null
+      groundAt: world.groundAt || null,
+      water
     })
     if (controller.moving) game.distance += controller.speedNow * dt
     camera.getWorldDirection(camDir)
@@ -1845,6 +2060,7 @@ function animate() {
       else if (levelName === 'level9') toast('A HOUSE. Four walls, a sofa, a dead television, and no lamp you have to thank for it. Nothing in the mist can reach you past a threshold.', 5200)
       else if (levelName === 'level10') toast('A BARN. Boards, beams, a hay loft, and daylight coming through the gaps in it. Nothing out here hunts you, but a barn is the only place on this level with a roof over your head — stand in it and the rain cannot get at you.', 5400)
       else if (levelName === 'level11') toast('A LIT LOBBY. Quiet, dry, and safe enough to catch your breath.', 4200)
+      else if (levelName === 'level7') toast('THE ENTRANCE ROOM. The only dry floor on Level 7: a bookcase, a coffee table, one chair, a working fluorescent and a puddle no deeper than a puddle. Breathe here. The doorway in the floor is the sea.', 6000)
       else {
         setObjective('THE CORRIDORS — honest geometry. Safe, dark, and boring. Recover here.')
         audio.whisper()
@@ -1853,7 +2069,10 @@ function animate() {
     // Safe levels hold sanity still; Level 1 only drains while a Flickering
     // has the lights out, and then slowly. Safe havens still restore sanity.
     const flickerBlackout = levelName === 'level1' && !!(world.flicker && world.flicker.active)
-    const sanityDrain = flickerBlackout ? L1_FLICKER_DRAIN : SAFE_SANITY_LEVELS.has(levelName) ? 0 : null
+    const sanityDrain = flickerBlackout ? L1_FLICKER_DRAIN
+      : SAFE_SANITY_LEVELS.has(levelName) ? 0
+        : levelName === 'level7' ? 0 // the ocean is only a threat once your breath is gone
+          : null
     stats.update(dt, {
       sprinting: controller.sprinting, moving: controller.moving,
       crouching: controller.crouchAmount > 0.4, inManila: safeNow,
@@ -1917,6 +2136,7 @@ function animate() {
     else if (levelName === 'level4') updateLevel4(dt, prox)
     else if (levelName === 'level5') updateLevel5(dt, prox)
     else if (levelName === 'level6') updateLevel6(dt, prox)
+    else if (levelName === 'level7') updateLevel7(dt, prox)
     else if (levelName === 'level9') updateLevel9(dt, prox)
     else if (levelName === 'level10') updateLevel10(dt, prox)
     else if (levelName === 'level11') updateLevel11(dt, prox)
@@ -1934,7 +2154,12 @@ function animate() {
       }
     }
     // ---- noclip / threshold crossing ----
-    if (game.state === 'playing' && world.crossedExit(controller.pos.x, controller.pos.z)) startNoclip()
+    // A level may name where the crossing goes (Level 7: the cave is Level 8,
+    // the wooden door is Level 9). Any other value is the level's own exit.
+    if (game.state === 'playing') {
+      const crossed = world.crossedExit(controller.pos.x, controller.pos.z, controller.pos.y)
+      if (crossed) startNoclip(crossed === 'level9' ? 'level9' : undefined, world.exitPush)
+    }
   } else if (st === 'reading') {
     controller.time += dt
     controller.applyCamera(dt)
@@ -1969,6 +2194,8 @@ function animate() {
       if (levelName === 'level2' && game.corridorFound) controller.pos.set(level.el3a.x, 0, level.el3a.z) // someone dragged you home
       else if (levelName === 'level3' && game.corridorFound) controller.pos.set(level.baseGammaCenter.x, 0, level.baseGammaCenter.z) // Gamma collects its strays
       controller.yaw = level.spawnWorld.yaw; controller.pitch = 0
+      controller.velY = 0
+      stats.refillBreath(100)
       stats.sanity = 30; game.collapses++
       toast(LEVEL_COPY[levelName].collapse, 4200)
       setObjective(defaultObjective())
@@ -2122,6 +2349,10 @@ function animate() {
     $('sanityBar').classList.toggle('low', stats.sanity < 25)
     $('batteryBar').style.width = `${stats.battery * 100}%`
     $('batteryBar').classList.toggle('low', stats.battery < 0.18)
+    // BREATH is a Level 7 bar: hidden everywhere else
+    $('breathBar').style.width = `${stats.breath}%`
+    $('breathBar').classList.toggle('low', stats.breath < 30)
+    $('breathRow').classList.toggle('hidden', levelName !== 'level7')
   }
 
   // ----- afterimage gaze + persistence -----

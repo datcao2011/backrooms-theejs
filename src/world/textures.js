@@ -1468,7 +1468,133 @@ export function makeTextures() {
     }, { srgb: false, repeat: true })
   }
 
+  // ---------- Level 7: the ocean under the ceiling ----------
+  // Wet, algae-stained rock. Everything in Level 7's sea that is not water is
+  // this: the spires, the mountain's cliff, the islets and the pipe circle.
+  const l7Rock = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#4d5a56'; ctx.fillRect(0, 0, S, S)
+      // bedded strata, laid down nearly flat and then tilted a little
+      for (let y = 0, i = 0; y < S; y += 26 + Math.random() * 22, i++) {
+        const t = 0.82 + Math.random() * 0.36
+        ctx.fillStyle = `rgba(${78 * t | 0},${92 * t | 0},${86 * t | 0},0.85)`
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        for (let x = 0; x <= S; x += 64) ctx.lineTo(x, y + Math.sin(x * 0.02 + i) * 6 + (Math.random() - 0.5) * 5)
+        ctx.lineTo(S, y + 30 + Math.random() * 18); ctx.lineTo(0, y + 30 + Math.random() * 18)
+        ctx.closePath(); ctx.fill()
+        ctx.strokeStyle = 'rgba(20,28,26,0.5)'; ctx.lineWidth = 1.4
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S, y + 3); ctx.stroke()
+      }
+      // pitting and broken shell
+      speckle(ctx, S, 14000, ['#3b4744', '#61706b', '#2d3735', '#74827c', '#55635f'], 0.1, 0.42, 3.0)
+      for (let i = 0; i < 90; i++) {
+        const x = Math.random() * S, y = Math.random() * S, r = 1.5 + Math.random() * 7
+        ctx.fillStyle = 'rgba(22,30,28,0.55)'
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.4 + Math.random()), Math.random() * 3, 0, 7); ctx.fill()
+      }
+      // algae/silt clouds, and the pale mineral bloom where water runs
+      dampBlotches(ctx, S, 9, 'rgba(48,72,58,1)', 0.34)
+      dampBlotches(ctx, S, 5, 'rgba(150,168,156,1)', 0.14)
+      ctx.strokeStyle = 'rgba(178,192,182,0.16)'; ctx.lineWidth = 2
+      for (let i = 0; i < 12; i++) {
+        let x = Math.random() * S, y = Math.random() * S
+        ctx.beginPath(); ctx.moveTo(x, y)
+        for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 30; y += Math.random() * 40; ctx.lineTo(x, y) }
+        ctx.stroke()
+      }
+    }, { repeat: true }),
+    bump: canvasTex(256, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      for (let y = 0; y < S; y += 14 + Math.random() * 12) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#6d6d6d' : '#929292'
+        ctx.fillRect(0, y, S, 2 + Math.random() * 5)
+      }
+      speckle(ctx, S, 6000, ['#5a5a5a', '#a3a3a3', '#3f3f3f'], 0.25, 0.6, 2.6)
+    }, { srgb: false, repeat: true })
+  }
+  // The ceiling over the sea: board-formed concrete, but a hundred years of
+  // condensation has drawn mineral runs and tide rings all over it.
+  const l7Ceil = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#5b6660'; ctx.fillRect(0, 0, S, S)
+      for (let y = 0, i = 0; y < S; y += 58, i++) {
+        const t = 0.88 + Math.random() * 0.2
+        ctx.fillStyle = `rgb(${88 * t | 0},${99 * t | 0},${93 * t | 0})`
+        ctx.fillRect(0, y, S, 58)
+        ctx.fillStyle = 'rgba(16,23,21,0.55)'; ctx.fillRect(0, y, S, 3)
+        ctx.fillStyle = 'rgba(170,186,178,0.12)'; ctx.fillRect(0, y + 3, S, 2)
+      }
+      speckle(ctx, S, 8000, ['#4f5954', '#6b766f', '#3d4643'], 0.1, 0.32, 2.8)
+      // form-tie holes
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = 'rgba(14,20,18,0.85)'; ctx.beginPath(); ctx.arc(64 + c * 128, 96 + r * 208, 5.5, 0, 7); ctx.fill()
+        ctx.strokeStyle = 'rgba(168,184,176,0.14)'; ctx.lineWidth = 1.5
+        ctx.beginPath(); ctx.arc(64 + c * 128, 96 + r * 208, 8, 0, 7); ctx.stroke()
+      }
+      // mineral runs: pale lines down the board joints, rings where it pools
+      for (let i = 0; i < 16; i++) {
+        const x = Math.random() * S, len = 60 + Math.random() * 210, y = Math.random() * S
+        const g = ctx.createLinearGradient(0, y, 0, y + len)
+        g.addColorStop(0, 'rgba(196,208,198,0.30)'); g.addColorStop(1, 'rgba(196,208,198,0)')
+        ctx.fillStyle = g; ctx.fillRect(x, y, 2 + Math.random() * 5, len)
+      }
+      for (let i = 0; i < 9; i++) {
+        const x = Math.random() * S, y = Math.random() * S, r = 20 + Math.random() * 60
+        ctx.strokeStyle = `rgba(200,212,202,${0.10 + Math.random() * 0.14})`
+        ctx.lineWidth = 1.6
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.6, Math.random() * 3, 0, 7); ctx.stroke()
+      }
+      dampBlotches(ctx, S, 10, 'rgba(22,32,29,1)', 0.38)
+      dampBlotches(ctx, S, 4, 'rgba(96,118,108,1)', 0.18)
+    }, { repeat: true }),
+    bump: canvasTex(256, (ctx, S) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S)
+      for (let y = 0; y < S; y += 29) { ctx.fillStyle = '#4a4a4a'; ctx.fillRect(0, y, S, 2) }
+      speckle(ctx, S, 5000, ['#6b6b6b', '#9a9a9a'], 0.2, 0.5, 2.2)
+    }, { srgb: false, repeat: true })
+  }
+  // The entrance room: old painted plaster in that particular institutional
+  // green, gone soft and bubbled where the carpet's own damp reaches it.
+  const l7Room = {
+    map: canvasTex(512, (ctx, S) => {
+      ctx.fillStyle = '#7d8f80'; ctx.fillRect(0, 0, S, S)
+      for (let i = 0; i < 26; i++) {
+        const x = Math.random() * S, w = 20 + Math.random() * 90
+        const g = ctx.createLinearGradient(x, 0, x + w, 0)
+        const hi = Math.random() > 0.5
+        g.addColorStop(0, 'rgba(0,0,0,0)')
+        g.addColorStop(0.5, hi ? 'rgba(210,224,208,0.13)' : 'rgba(34,48,40,0.15)')
+        g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = g; ctx.fillRect(x, 0, w, S)
+      }
+      speckle(ctx, S, 7000, ['#71836f', '#8b9c8a', '#63755f', '#98a894'], 0.06, 0.24, 2.2)
+      // blistered paint and a scuffed dado line
+      for (let i = 0; i < 140; i++) {
+        const x = Math.random() * S, y = Math.random() * S, r = 0.8 + Math.random() * 3.4
+        ctx.fillStyle = 'rgba(52,66,54,0.35)'
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+        ctx.fillStyle = 'rgba(206,220,204,0.22)'
+        ctx.beginPath(); ctx.arc(x - 0.7, y - 0.7, r * 0.6, 0, 7); ctx.fill()
+      }
+      ctx.fillStyle = 'rgba(48,62,50,0.4)'; ctx.fillRect(0, S * 0.72, S, 5)
+      ctx.fillStyle = 'rgba(214,226,210,0.16)'; ctx.fillRect(0, S * 0.72 + 5, S, 2)
+      dampBlotches(ctx, S, 7, 'rgba(38,52,42,1)', 0.3)
+      dampBlotches(ctx, S, 3, 'rgba(168,184,164,1)', 0.14)
+    }, { repeat: true })
+  }
+  // Marine snow / bubbles: one soft round mote, used as a Points sprite.
+  const l7Mote = canvasTex(64, (ctx, S) => {
+    ctx.clearRect(0, 0, S, S)
+    const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
+    g.addColorStop(0, 'rgba(255,255,255,0.95)')
+    g.addColorStop(0.35, 'rgba(226,240,236,0.42)')
+    g.addColorStop(1, 'rgba(200,224,220,0)')
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, 7); ctx.fill()
+  })
+
   return {
+    l7Rock, l7Ceil, l7Room, l7Mote,
     cropSprig, wildGrass, fieldSoil, fieldGrass, lakeWater, fieldSigns,
     wall, manila, red, carpetMap, carpetBump, carpetRough, ceilMap, ceilBump, wood, paper, stain, ripple,
     concrete, concreteFloorMap, concreteFloorBump, rust, crate, exitSign, dials, cloth,

@@ -351,12 +351,12 @@ danger is the isolation itself: paranoia, dread and auditory hallucinations
   creates a fresh preview lamp; the preview never persists into play.
 - **The way out:** follow the blue rings and the dripping water to the far
   south-east cell and walk east through the **steel-framed stairwell**
-  (`STAIRWELL · LEVEL 7 / WATER BELOW`) — the exit to **Level 7**. Level 7
-  is not built yet, so crossing the exit shows the **COMING SOON** card
-  (kicker: *"THE STAIRWELL GOES DOWN INTO THE SOUND OF WATER. THE SILENCE
-  STAYS ON THE LANDING BEHIND YOU."*). The wiki's other exits (the rare
-  cold metal door to Level 129 and the tripwire to Level 6.1) and Level
-  4's Base Omega entrance are documented lore only for now.
+  (`STAIRWELL · LEVEL 7 / WATER BELOW`) — the exit to **Level 7**, where the
+  stairwell comes down onto a landing in the sea's entrance room. The stair
+  is also the way back (the room's `back` volume climbs to Level 6). The
+  wiki's other exits (the rare cold metal door to Level 129 and the tripwire
+  to Level 6.1) and Level 4's Base Omega entrance are documented lore only
+  for now.
 - **How you get here:** the **deep door on the far (east) wall of Level
   5's Boiler Room**, or directly from the title screen picker. Level 6
   also has its own low, near-silent Web Audio ambience (almost no hum or
@@ -368,6 +368,110 @@ danger is the isolation itself: paranoia, dread and auditory hallucinations
 
 Level 6 is reached from **Level 5** (the deep Boiler-Room door) and is
 also selectable from the title screen for a direct run.
+
+### LEVEL 7 — “Thalassophobia” · Survival Difficulty 4
+
+- Unsafe. Unsecure. Presence of Hostile Entities.
+
+An **impossibly large ocean** that seems to stretch in all directions, under
+a high **concrete ceiling** with a dim, sourceless daylight coming through
+it. The level is two rooms: the **entrance room** at the bottom of Level 6's
+stairs — bookcase, coffee table, one chair, a working fluorescent, carpet
+with a puddle no deeper than a puddle — and the **sea**, whose only surface
+is a doorway that is a **hole through the ceiling slab, 4.5 m above the
+water**. This build also hangs the wiki's rope: a taut **guide cable** from
+the doorway down to the cave, knotted at three rock spires, so the descent
+(and the way home) can be found in the dark.
+
+- **Arrival.** You come down Level 6's stairwell onto the room's steel
+  landing (`y = 5.34`) facing the doorway. Step into it and you fall the
+  wiki's four and a half metres into the sea. The stub of a rope ladder on
+  the doorway lip climbs back up (`E`), and the **stairs** behind you go
+  back to Level 6.
+- **The water.** One `ShaderMaterial` draws the whole 640 m sea: five
+  directional swells displace the surface and the *same* wave function is
+  differentiated per pixel for the normal, so the shading is smooth even
+  though the mesh is coarse, and three crossed fine chops break the
+  highlight into **ripples that travel**. From above the surface is a dark
+  body with the concrete ceiling mirrored off its crests and a sparse lace
+  of foam; from below (`gl_FrontFacing`) it is a pale, moving **lid of
+  light** with the swell rolling across it. `waveHeightAt()` mirrors the
+  GLSL in JS so the camera, the wake rings and the physics all sit on the
+  same surface. Swimming at the surface leaves a trail of **wake rings**;
+  the ceiling drips onto it and leaves its own.
+- **Lặn / nổi — dive and surface.** In the water the player floats with their
+  eyes just above the waterline (the float height tracks the swell).
+  **DIVE = the sprint key** (`Shift`, or the on-screen **DIVE** toggle with
+  `LẶN` on it), **RISE = the jump key** (`Space`, or **JUMP** held), and with
+  neither held the water slowly lifts you back to the surface. `WASD`/the
+  joystick swims at 2.75 m/s (3.3 while diving); sprint is disabled in water,
+  footsteps stop and the camera picks up a swimmer's sway and roll.
+- **The BREATH bar (new HUD row).** Under the water a **BREATH** bar appears
+  under the stat block and burns down — faster the deeper you are
+  (`2.0 + min(1.4, depth × 0.024)` per second, so a lungful is a minute at the
+  surface and ~35 s at 60 m). Above it, it **refills** after a beat. Level 7
+  **never drains sanity on its own**; the only drain in the level is a
+  **drowned breath** — with the bar at zero, sanity falls
+  (`2.8 → 6.2`/s by depth), the glitch spikes, and the screen starts biting
+  in at the corners. Air comes back four ways: surface, one of the four
+  **air pockets** (each spire crown, and one at the pipe circle — marked by
+  rising bubbles), the Level 6 landing, or collapsing.
+- **Depth zones are the lighting.** `daylight` (0–12 m), `twilight`
+  (12–45 m), `midnight` (45–90 m) and the `abyss` (90 m+) each carry their own
+  background, fog colour/density and ambient levels, and `updateLevel7()`
+  **fades** between them (background, fog, hemi and ambient all lerp at
+  1.7/s) while a CSS `#waterTint` overlay deepens with the eye depth and an
+  audio lowpass muffles everything. The surface reads as the wiki's dim
+  daylight; by the Midnight zone nothing in the scene is lit at all. A
+  **marine snow** field of motes rides with the camera under the water.
+- **What is down there.** Bones and rusted metal thicken with depth (the
+  wiki's Twilight is *defined* by them), full **skeletons with wrong jaws
+  and flippers** lie in the Midnight zone and pile up at the pipe circle,
+  the abyss floor is a **carpet of synthetic fibre** with mountains of tar
+  and rock, and bubbles rise from something below.
+- **The Thing On Level 7.** It keeps the Midnight zone and the upper Abyss:
+  below 30 m its threat grows with your depth, and it rises. Its life in
+  perpetual darkness has left it **painfully sensitive to light** — a lit
+  **flashlight** within 24 m drives it off (and the flashlight branch of `F`
+  says so on this level). At full threat it catches you and leaves you
+  face-down on the entrance room's carpet.
+- **Tiny (Entity 720).** A long pale thing patrolling the Daylight and
+  Twilight. It is **acute of hearing**: swimming is loud, so swim still,
+  **pour Liquid Silence**, or get to the surface; it never hunts by sight and
+  it never leaves the upper water. The **bell** in the pipe circle's platform
+  makes a noise loud enough to hurt — *“the only thing that will stop it is
+  noise loud enough to hurt.”*
+- **The way out — two of them, as the wiki has it.** The **cave** in the tall
+  mountain out from the doorway is a slot canyon that runs from the islet's
+  crown down past the Midnight line; get below 40 m inside it and you cross
+  into **Level 8** (COMING SOON — the main route). Ninety-five metres west
+  and seventy-eight metres down, the **massive underwater pipes and stone
+  pillars** stand around a circular stone platform with a **wooden door in
+  its floor** — that one is `E`-usable and takes you to the built
+  **Level 9**. The guide cable's third spire is the last marker before the
+  dark, and the air pocket on the pipes is the only breathe on that leg.
+- **Supplies.** Almond Water in the entrance room and at **Fort Surrender**
+  (the tar-sealed furniture outpost on the nearest island, 4–9 hostile
+  inhabitants, per the wiki — nothing steps out of it in this build), a
+  battery, and three notes: **`l7-arrival`** (under the almond water, on the
+  coffee table), **`l7-fort`** (nailed to a tar-sealed table leg) and
+  **`l7-cable`** (wrapped round the guide cable at the second spire, 24 m
+  down).
+- **Sound.** The level's own ambience (distant hum, a low drone, a rumble
+  that is the sea, a thin whirr) plus the one-shots it needs: **splash** on
+  entry, **waves** rolling in, **stroke** while swimming, **bubbles** at the
+  air pockets and a **leviathan** call for the two entities. Under the water
+  everything is pushed through a lowpass, so the level gets quieter the
+  deeper it gets.
+- `node scripts/check-level7.mjs` (or `npm run check:l7`) is the level's own
+  contract test: the doorway hole, the water probe against the swell, dive
+  and surface through the real `PlayerController`, the breath bar emptying
+  and refilling, both exits, every air pocket and 300+ frames of the depth
+  descent.
+
+Level 7 is reached from **Level 6** (the steel stairwell in the far
+south-east cell) and is also selectable from the title screen for a direct
+run.
 
 ### LEVEL 9 — “The Suburbs” · Survival Difficulty 5
 
@@ -695,6 +799,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # production build in dist/
 npm run smoke    # headless check: every level builds and survives a simulated frame
+npm run check:l7 # Level 7's own contract test: the water, the swim, the breath, both exits
 ```
 
 Every visit uses a seed (`?seed=…` in the URL): each level is regenerated,
@@ -708,8 +813,8 @@ breaker, barred vistas and elevator — are never in the same place twice.
 |---|---|
 | `WASD` / arrows | Move |
 | Mouse (pointer lock) | Look |
-| `Space` | Jump |
-| `Shift` | Sprint (stamina) |
+| `Space` | Jump — and **swim up / RISE** in Level 7's water |
+| `Shift` | Sprint (stamina); in water it is **DIVE / swim down** |
 | `Ctrl` / `C` | Crouch (fit under fallen slabs and ducts; walk quietly on Level 2) |
 | `E` / left-click | Interact / pick up / read / open doors, crates / throw breakers, turn the sludge valve |
 | `F` / right-click | Use held item (flashlight, drink, read…) |
@@ -721,6 +826,8 @@ keybinds persist in `localStorage`. On touch devices, **EDIT OVERLAYS** is
 
 Mobile: left virtual joystick to move, drag right side to look, on-screen
 buttons for Jump / Crouch / Sprint / Interact / Use, tap the hotbar to switch.
+In water a sixth button appears — **LẶN / DIVE**, a toggle that sinks you —
+and holding **JUMP** swims you back up.
 
 ## Items
 
@@ -745,7 +852,10 @@ motes, reflective puddles, PCF-soft shadows. Each level re-skins the mood:
 warm yellow fog and hum-buzz on Level 0; cold grey-green air, machinery
 rumble and distant pipe clangs on Level 1; near-black tunnels, live steam and
 white, orange and violet lamps on Level 2;
-dusty brick halls and purple Sanctum glow on Level 3; and on Level 6
+dusty brick halls and purple Sanctum glow on Level 3; an ocean under a
+concrete lid with a sourceless daylight on Level 7 — the air fading through
+four depth zones into total black, an underwater lowpass, and a swell that
+lifts the camera; and on Level 6
 *Lights Out* no ambient light at all — pitch black, black fog, a near-silent
 soundproof-room ambience, and the **sound-wave visualiser** standing in for
 sound so muted or hard-of-hearing players can still find the exit.

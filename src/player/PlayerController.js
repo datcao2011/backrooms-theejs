@@ -21,6 +21,16 @@ export class PlayerController {
     this.touchMove = { x: 0, z: 0 } // strafe, forward (-1..1)
     this.touchSprint = false
     this.touchCrouch = false
+    this.touchDive = false        // mobile DIVE button (toggle: down / up)
+    this.touchUp = false          // mobile JUMP held = swim up
+    // water (Level 7): set from opts.water each frame, read by main for breath,
+    // fog, audio and the HUD
+    this.swimming = false
+    this.submerged = false
+    this.surfaceY = 0
+    this.wave = 0
+    this.swimStroke = 0
+    this.onSplash = null          // (impact 0..1) on entering the water
     this.crouchAmount = 0 // 0 stand .. 1 crouch
     this.eyeHeight = 1.62
     this.bobPhase = 0
@@ -107,6 +117,7 @@ export class PlayerController {
     }
   }
 
+  // opts.water = { inWater, surfaceY, floorY, wave } — a swimmable body (Level 7)
   update(dt, colliders, opts = {}) {
     this.time += dt
     const k = this.keys
@@ -124,10 +135,13 @@ export class PlayerController {
     this.crouchAmount += (targetCrouch - this.crouchAmount) * Math.min(1, dt * 11)
 
     const wantSprint = (pressed('sprint') || this.touchSprint) && this.crouchAmount < 0.4 && opts.staminaOk !== false
-    this.sprinting = wantSprint && len > 0.1
+    this.sprinting = wantSprint && len > 0.1 && !(opts.water && opts.water.inWater)
 
     const walkSpeed = 3.3, sprintSpeed = 5.7, crouchSpeed = 1.55
-    let targetSpeed = this.sprinting ? sprintSpeed : (this.crouchAmount > 0.4 ? crouchSpeed : walkSpeed)
+    const inWater = !!(opts.water && opts.water.inWater)
+    const swimSpeed = inWater ? (this.touchDive || pressed('sprint') ? 3.3 : 2.75) : 0
+    let targetSpeed = inWater ? swimSpeed
+      : this.sprinting ? sprintSpeed : (this.crouchAmount > 0.4 ? crouchSpeed : walkSpeed)
     if (opts.slowFactor) targetSpeed *= opts.slowFactor
     // smooth analog touch: joystick magnitude scales speed
     const mag = Math.min(1, Math.hypot(this.touchMove.x, this.touchMove.z) || len)
@@ -151,31 +165,72 @@ export class PlayerController {
 
     this.moving = this.speedNow > 0.25
 
-    // jump & gravity
-    if (this.jumpQueued) {
+    // ---- water, or the ordinary floor ----
+    // A level with a swimmable body (Level 7's ocean) hands in
+    // `opts.water = { inWater, surfaceY, floorY, wave }`. In it the player
+    // floats with their head above the waterline, dives with the sprint key
+    // (or the mobile DIVE toggle), rises with the jump key (or JUMP held), and
+    // is slowly lifted back up when they do neither. `surfaceY` is the wave
+    // height under them this frame, so treading water bobs with the swell.
+    const swim = !!(opts.water && opts.water.inWater)
+    if (swim) {
+      const wasSwimming = this.swimming
+      this.swimming = true
+      this.grounded = false
       this.jumpQueued = false
-      if (this.grounded && this.crouchAmount < 0.6 && opts.staminaOk !== false) {
-        this.velY = 4.3
-        this.grounded = false
-        if (this.onJump) this.onJump()
+      const surfaceY = opts.water.surfaceY || 0
+      const floatY = surfaceY - 0.95
+      if (!wasSwimming) {
+        const impact = Math.min(1, Math.abs(this.velY) / 9)
+        this.velY = Math.max(-2.6, Math.min(1.4, this.velY))
+        if (this.onSplash) this.onSplash(impact)
       }
-    }
-    // the floor is normally y=0, but a level may put platforms under you (Level
-    // 10's barn lofts and their stairs). `groundAt(x, z, y)` returns the height
-    // of the highest surface you are standing on or can step up onto, so a
-    // 0.3 m stair riser is walked up and a 2.4 m loft edge is not.
-    const gy = opts.groundAt ? (opts.groundAt(this.pos.x, this.pos.z, this.pos.y) || 0) : 0
-    if (this.grounded && this.pos.y < gy) this.pos.y = gy          // step up
-    if (!this.grounded || this.pos.y > gy) {
-      this.velY -= 11.5 * dt
+      const diveHeld = pressed('sprint') || this.touchDive
+      const riseHeld = pressed('jump') || this.touchUp
+      if (diveHeld) this.velY += (-2.05 - this.velY) * Math.min(1, dt * 4.5)
+      else if (riseHeld) this.velY += (2.35 - this.velY) * Math.min(1, dt * 4.5)
+      else {
+        const lift = this.pos.y < floatY - 0.05 ? 0.42 : 0
+        this.velY += (lift - this.velY) * Math.min(1, dt * 2.2)
+      }
       this.pos.y += this.velY * dt
-      if (this.pos.y <= gy) { this.pos.y = gy; this.velY = 0; this.grounded = true }
+      if (this.pos.y > floatY) { this.pos.y = floatY; if (this.velY > 0) this.velY = 0 }
+      const bed = Number.isFinite(opts.water.floorY) ? opts.water.floorY : -1e9
+      if (this.pos.y < bed) { this.pos.y = bed; if (this.velY < 0) this.velY = 0 }
+      this.surfaceY = surfaceY
+      this.wave = Number.isFinite(opts.water.wave) ? opts.water.wave : surfaceY
+      this.submerged = (this.pos.y + this.eyeHeight) < surfaceY - 0.06
+      // a slow stroke sway so swimming has weight even at a constant speed
+      if (this.moving) this.swimStroke += dt * (this.speedNow * 1.5 + 1.2)
+    } else {
+      this.swimming = false
+      this.submerged = false
+      // jump & gravity
+      if (this.jumpQueued) {
+        this.jumpQueued = false
+        if (this.grounded && this.crouchAmount < 0.6 && opts.staminaOk !== false) {
+          this.velY = 4.3
+          this.grounded = false
+          if (this.onJump) this.onJump()
+        }
+      }
+      // the floor is normally y=0, but a level may put platforms under you (Level
+      // 10's barn lofts and their stairs). `groundAt(x, z, y)` returns the height
+      // of the highest surface you are standing on or can take a step up onto,
+      // so a 0.3 m stair riser is walked up and a 2.4 m loft edge is not.
+      const gy = opts.groundAt ? (opts.groundAt(this.pos.x, this.pos.z, this.pos.y) || 0) : 0
+      if (this.grounded && this.pos.y < gy) this.pos.y = gy          // step up
+      if (!this.grounded || this.pos.y > gy) {
+        this.velY -= 11.5 * dt
+        this.pos.y += this.velY * dt
+        if (this.pos.y <= gy) { this.pos.y = gy; this.velY = 0; this.grounded = true }
+      }
     }
 
     // head bob + footsteps
-    const bobTarget = this.moving && this.grounded ? (this.sprinting ? 1 : this.crouchAmount > 0.4 ? 0.35 : 0.65) : 0
+    const bobTarget = this.moving && this.grounded && !this.swimming ? (this.sprinting ? 1 : this.crouchAmount > 0.4 ? 0.35 : 0.65) : 0
     this.bobAmount += (bobTarget - this.bobAmount) * Math.min(1, dt * 6)
-    if (this.moving && this.grounded) {
+    if (this.moving && this.grounded && !this.swimming) {
       this.bobPhase += dt * this.speedNow * (this.sprinting ? 2.5 : 2.05)
       const sign = Math.sign(Math.sin(this.bobPhase))
       if (sign !== 0 && sign !== this.lastBobSign) {
@@ -196,15 +251,22 @@ export class PlayerController {
     const t = this.time
     const bobY = Math.sin(this.bobPhase * 2) * 0.045 * this.bobAmount
     const bobX = Math.cos(this.bobPhase) * 0.03 * this.bobAmount
+    // in water: the swell already moves the feet (floatY follows surfaceY), so
+    // only add the swim stroke's own sway + a slow drift when submerged
+    const swimY = this.swimming
+      ? (this.submerged ? Math.sin(t * 1.15) * 0.045 : Math.sin(this.swimStroke) * 0.028)
+      : 0
+    const swimX = this.swimming ? Math.cos(this.swimStroke * 0.5) * 0.02 : 0
     // idle breathing sway (subtle, always alive)
     const br = Math.sin(t * 1.35 + this.swaySeed) * 0.006
     const brX = Math.sin(t * 0.9 + this.swaySeed * 2) * 0.004
     cam.position.set(
-      this.pos.x + bobX * Math.cos(this.yaw) + brX,
-      this.pos.y + this.eyeHeight + bobY + br,
+      this.pos.x + bobX * Math.cos(this.yaw) + brX + swimX,
+      this.pos.y + this.eyeHeight + bobY + br + swimY,
       this.pos.z - bobX * Math.sin(this.yaw)
     )
-    const targetRoll = Math.sin(this.bobPhase) * 0.006 * this.bobAmount + Math.sin(t * 0.6 + this.swaySeed) * 0.0015
+    const targetRoll = Math.sin(this.bobPhase) * 0.006 * this.bobAmount + Math.sin(t * 0.6 + this.swaySeed) * 0.0015 +
+      (this.swimming ? Math.sin(this.swimStroke * 0.5) * 0.012 : 0)
     this.roll += (targetRoll - this.roll) * Math.min(1, dt * 8)
     cam.rotation.order = 'YXZ'
     cam.rotation.y = this.yaw

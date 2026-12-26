@@ -61,7 +61,10 @@ export class AudioEngine {
       level10: { hum: 0.001, drone: 33, rumble: 0.06, whirr: 0.002 },
       // Lights Out: a soundproof room. No mains, no hum, barely a room tone —
       // only water, breath and your own boots are left
-      level6: { hum: 0.0004, drone: 22, rumble: 0.006, whirr: 0 }
+      level6: { hum: 0.0004, drone: 22, rumble: 0.006, whirr: 0 },
+      // the ocean: no mains at all, a deep water rumble, and the swell in and
+      // out underneath everything (main.js feeds the wash with waves())
+      level7: { hum: 0.0005, drone: 31, rumble: 0.15, whirr: 0.001 }
     }[name] || { hum: 0.028, drone: 54, rumble: 0.008, whirr: 0 }
     this.humBase = mood.hum
     this.whirrBase = mood.whirr
@@ -84,7 +87,14 @@ export class AudioEngine {
     this.hushFilter = ctx.createBiquadFilter(); this.hushFilter.type = 'lowpass'
     this.hushFilter.frequency.value = 20000; this.hushFilter.Q.value = 0.3
     this.hushGain = ctx.createGain()
-    this.master.connect(this.hushFilter); this.hushFilter.connect(this.hushGain); this.hushGain.connect(comp)
+    // …and one more lowpass after the hush, opened only when the camera is
+    // under water on Level 7 (setUnderwater), so the ocean muffles the world
+    this.waterFilter = ctx.createBiquadFilter()
+    this.waterFilter.type = 'lowpass'
+    this.waterFilter.frequency.value = 20000
+    this.waterFilter.Q.value = 0.6
+    this.master.connect(this.hushFilter); this.hushFilter.connect(this.hushGain)
+    this.hushGain.connect(this.waterFilter); this.waterFilter.connect(comp)
 
     // shared noise buffer (2s white)
     const len = ctx.sampleRate * 2
@@ -717,6 +727,73 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.052 * v, t + 0.42)
     g.gain.exponentialRampToValueAtTime(0.0006, t + 1.35)
     s.connect(f); f.connect(g); g.connect(out); s.stop(t + 1.4)
+  }
+
+  // ===================== Level 7: the ocean =====================
+  // Going under (impact 0..1): a slap of water, then the wash of it closing.
+  splash(v = 1, pan = 0) {
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 1.4, type: 'bandpass', f0: 1600, f1: 420, q: 0.7, v: 0.24 * v, attack: 0.006, dur: 0.55, pan })
+    this.burst({ rate: 0.7, type: 'lowpass', f0: 900, f1: 180, q: 0.6, v: 0.18 * v, attack: 0.02, dur: 0.9, pan })
+    const ctx = this.ctx, t = ctx.currentTime
+    const o = ctx.createOscillator(); o.type = 'sine'
+    o.frequency.setValueAtTime(120, t)
+    o.frequency.exponentialRampToValueAtTime(52, t + 0.5)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.16 * v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.6)
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.65)
+  }
+  // A long swell arriving and letting go: the level's whole soundtrack.
+  waves(v = 1, pan = 0) {
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 0.45, type: 'lowpass', f0: 520, f1: 190, q: 0.7, v: 0.075 * v, attack: 1.1, dur: 3.6, pan })
+    this.burst({ rate: 1.15, type: 'bandpass', f0: 780, f1: 1500, q: 0.8, v: 0.026 * v, attack: 0.9, dur: 2.9, pan: pan * -0.5 })
+  }
+  // One stroke through water (swimming), soft and short.
+  stroke(v = 1, pan = 0) {
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 1.6, type: 'bandpass', f0: 520, f1: 300, q: 1.2, v: 0.05 * v, attack: 0.05, dur: 0.28, pan })
+  }
+  // Bubbles coming off the rocks — a small handful, not a boil.
+  bubbles(v = 1, pan = 0) {
+    if (!this.enabled || v < 0.02) return
+    for (let i = 0; i < 5; i++) {
+      const ctx = this.ctx, t = ctx.currentTime + i * (0.06 + Math.random() * 0.09)
+      const o = ctx.createOscillator(); o.type = 'sine'
+      const f0 = 480 + Math.random() * 700
+      o.frequency.setValueAtTime(f0, t)
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.9, t + 0.09)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.035 * v, t + 0.012)
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.11)
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan))
+        o.connect(g); g.connect(p); p.connect(this.master)
+      } else { o.connect(g); g.connect(this.master) }
+      o.start(t); o.stop(t + 0.13)
+    }
+  }
+  // Something very large breathing out, a long way down.
+  leviathan(v = 1, pan = 0) {
+    if (!this.enabled || v < 0.02) return
+    this.burst({ rate: 0.18, type: 'lowpass', f0: 150, f1: 62, q: 1.6, v: 0.2 * v, attack: 2.1, dur: 5.2, pan })
+    const ctx = this.ctx, t = ctx.currentTime
+    const o = ctx.createOscillator(); o.type = 'sine'
+    o.frequency.setValueAtTime(38, t)
+    o.frequency.linearRampToValueAtTime(31, t + 4.4)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.05 * v, t + 2.2)
+    g.gain.exponentialRampToValueAtTime(0.0006, t + 5.0)
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 5.2)
+  }
+  // Under water: muffle everything above the lowpass. 0 = surface, 1 = deep.
+  setUnderwater(k) {
+    if (!this.enabled || !this.waterFilter) return
+    const kk = Math.max(0, Math.min(1, k))
+    const f = 20000 - kk * 19300
+    this.waterFilter.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.18)
   }
 
   // The light switch in the World's Quietest Room. A dry mechanical clack —

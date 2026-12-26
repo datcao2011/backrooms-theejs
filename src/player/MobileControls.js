@@ -1,7 +1,9 @@
 // Touch input: dynamic left joystick (analog move; drag far = full
 // speed), right-side drag look, and ergonomic action buttons
-// (Jump / Crouch-toggle / Sprint-toggle / Interact / Use).
-// Writes into controller.touchMove / touchSprint / touchCrouch.
+// (Jump / Crouch-toggle / Sprint-toggle / DIVE / Interact / Use).
+// Writes into controller.touchMove / touchSprint / touchCrouch / touchUp /
+// touchDive. In water the JUMP button swims up while held and DIVE is a
+// toggle, so a thumb can hold the surface or sink without fighting the pad.
 
 const $ = (id) => document.getElementById(id)
 
@@ -21,7 +23,10 @@ export class MobileControls {
     this._bindJoystick()
     this._bindLook()
     this._installZoomGuards()
-    this._bindHold('btnJump', () => this.controller.queueJump())
+    this._bindHold('btnJump', () => this.controller.queueJump(), (down) => {
+      this.controller.touchUp = down
+    })
+    this._bindToggle('btnDive', (v) => { this.controller.touchDive = v })
     this._bindHold('btnUse', () => this.onUse())
     this._bindHold('btnInteract', () => { if (this.getState() === 'playing') this.onInteract() })
     this._bindToggle('btnCrouch', (v) => { this.controller.touchCrouch = v })
@@ -39,10 +44,12 @@ export class MobileControls {
     this.controller.touchMove.z = 0
     this.controller.touchCrouch = false
     this.controller.touchSprint = false
+    this.controller.touchDive = false
+    this.controller.touchUp = false
     this.joy.id = null
     this.look.id = null
     this.joyBase.classList.add('hidden')
-    for (const id of ['btnCrouch', 'btnSprint', 'btnJump', 'btnUse', 'btnInteract']) {
+    for (const id of ['btnCrouch', 'btnSprint', 'btnJump', 'btnUse', 'btnInteract', 'btnDive']) {
       $(id).classList.remove('on')
     }
     this.setInteractGlow(false)
@@ -139,14 +146,18 @@ export class MobileControls {
     area.addEventListener('pointercancel', end)
   }
 
-  _bindHold(id, down) {
+  _bindHold(id, down, onChange = null) {
     const el = $(id)
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation()
       el.classList.add('on')
+      if (onChange) onChange(true)
       down()
     })
-    const release = (e) => { e.preventDefault(); el.classList.remove('on') }
+    const release = (e) => {
+      e.preventDefault(); el.classList.remove('on')
+      if (onChange) onChange(false)
+    }
     el.addEventListener('pointerup', release)
     el.addEventListener('pointercancel', release)
     el.addEventListener('contextmenu', (e) => e.preventDefault())
