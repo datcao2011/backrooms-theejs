@@ -10,6 +10,10 @@
   <body>
     <div id="game"></div>
 
+    <!-- underwater tint: Level 7 only, faded in by main.js as the camera goes
+         under the surface (a cheap depth cue on top of the fog change) -->
+    <div id="waterTint"></div>
+
     <!-- subtle CSS grain over everything (under shader grain, cheap atmosphere) -->
     <div id="cssGrain"></div>
 
@@ -23,6 +27,10 @@
         <div class="statRow">
           <span class="statLabel">SANITY</span>
           <div class="barOuter"><div id="sanityBar" class="barFill sanity"></div></div>
+        </div>
+        <div class="statRow hidden" id="breathRow">
+          <span class="statLabel">BREATH</span>
+          <div class="barOuter"><div id="breathBar" class="barFill breath"></div></div>
         </div>
         <div class="statRow hidden" id="batteryRow">
           <span class="statLabel">BATTERY</span>
@@ -52,9 +60,10 @@
       <div id="touchButtons">
         <button id="btnUse" class="tBtn small" title="Use item">USE</button>
         <button id="btnInteract" class="tBtn big" title="Interact">E</button>
-        <button id="btnJump" class="tBtn" title="Jump">JUMP</button>
+        <button id="btnJump" class="tBtn" title="Jump / swim up">JUMP</button>
         <button id="btnCrouch" class="tBtn" title="Crouch">CRCH</button>
         <button id="btnSprint" class="tBtn" title="Sprint">RUN</button>
+        <button id="btnDive" class="tBtn dive" title="Dive / surface (water)">LẶN<br/>DIVE</button>
       </div>
     </div>
 
@@ -235,6 +244,10 @@
         </div>
         <p class="changelogIntro">Selected milestones from the Git history, newest first. Related commits are grouped; times are UTC+7.</p>
         <ol class="changelogList">
+          <li class="changelogItem">
+            <time class="changelogTime" datetime="2026-12-26T18:40:00+07:00">26 Dec 2026 · 18:40</time>
+            <p class="changelogText"><b>Level 7 — Thalassophobia</b> — the ocean under a concrete ceiling, down Level 6's stairwell. The <b>entrance room</b> (carpet, bookcase, coffee table, one chair, a working fluorescent, a puddle no deeper than a puddle) is the only dry floor and the only safe haven; its <b>doorway</b> is a hole through the ceiling 4.5 m above the water, with a rope ladder back up. The sea is one custom-water plane: five swells plus fine chop, both sides shaded, wake and drip <b>ripples</b> ringing out across it, marine snow and air-pocket bubbles. <b>Swimming:</b> on PC hold the sprint key to DIVE and the jump key to RISE (both are rebindable); on mobile the new <b>DIVE</b> button toggles down/up and JUMP held swims up. A new <b>BREATH</b> bar (under SANITY) drains while your head is under, faster the deeper you go; when it empties your sanity drains instead. The level itself never drains sanity otherwise. Dive the <b>guide cable</b> past three rock spires with <b>air pockets</b>: the giant <b>mountain</b> out from the doorway holds the wiki's cave (46 m, Level 8), and the ring of <b>pipes and pillars</b> (78 m down, 95 m west) holds the wooden door to Level 9. <b>Tiny</b> patrols the pipe circle and hears you swim — the <b>bell</b> on its cable pulls it away, and Liquid Silence hides you. <b>The Thing On Level 7</b> owns everything below 45 m; its eyes cannot stand your flashlight. Bones, half-fish skeletons, tar mountains, underwater fog that closes in with depth, muffled underwater audio and a new Level 6 → Level 7 → Level 8 chain.</p>
+          </li>
           <li class="changelogItem">
             <time class="changelogTime" datetime="2026-12-26T16:22:00+07:00">26 Dec 2026 · 16:22</time>
             <p class="changelogText"><b>Safe levels keep steady nerves</b> — Levels 1, 4, 10 and 11 are safe floors, so sanity no longer drains there during normal play (lit or dark, moving or standing still). Scares on those floors still land — the Smiler's approach/catch in Level 1, the Duller's stare, trap window and phone call in Level 4, rain, fog, lakes, canola and worm eruptions in Level 10 — but they now cost only glitch, a shove, sound or a toast, never sanity. Safe havens (Level 1 corridors, Base Omega, Level 10 barns/stables, Level 11 lobbies) still restore +4.5/s. <b>Level 1 exception:</b> while The Flickering blacks the lights out, sanity drains slowly at 0.35/s everywhere, including the corridors, and stops the moment the lights stagger back.</p>

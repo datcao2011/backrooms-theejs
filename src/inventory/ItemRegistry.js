@@ -810,6 +810,46 @@ Dark red, one ring with a jagged saw-tooth and a low red arc at the screen edge:
 Faint white rings are only your own boots. Nobody is following you. Probably.
 
 The stairwell goes down to Level 7. There are waves down there. Real ones.`
+  },
+
+  // ===================== Level 7 — Thalassophobia =====================
+  'l7-arrival': {
+    title: 'NOTE — under the almond water, on the coffee table',
+    body: `So you came down the stairs. Welcome to the sea.
+
+Everything you can see from that doorway is water, and above it there is a ceiling of poured concrete with a daylight under it that comes from nothing. Don't look for the sun. There isn't one. Don't swim to the edge either — there isn't one of those either, not one you'll reach.
+
+Read this part twice.
+
+You can hold your breath a long time down here. Longer than you should. It still runs out. When the bar goes, your head starts going with it, and the dark starts talking. Go up. There is always air above you, and if you are too deep for that, the guide cable is knotted at three rock spires and every crown of rock in this level has a pocket of air trapped under it. Look for the bubbles.
+
+The water is cold enough to hurt. It does not get warmer.
+
+The mountain out from the doorway has a crack in it that runs down past the halfway dark. That is the way to Level 8. Out west, past the blues, there is a circle of pipes and stone pillars with a wooden door laid in the floor. That is Level 9, and I would not go down there without a light you trust.
+
+One more thing. When the water goes completely black and it is not your eyes, and the pressure changes — that is not the depth. Turn your light on it. It hates that.`
+  },
+  'l7-fort': {
+    title: 'SCRAP — nailed to a tar-sealed table leg',
+    body: `FORT SURRENDER. That is what the others called it before they stopped being the others.
+
+The wiki has a word for this place: an outpost. Somebody dragged a bookcase, a coffee table and a chair out of the entrance room and set them up on the only island for a kilometre, and then sealed every joint of it with tar so it would hold. It holds. It has held a long time.
+
+Four to nine of them live here, depending on who you ask and when. They do not talk first. They do not talk much at all. If you come up on this beach, come up with your hands where they can see them and do not touch the furniture, because the furniture is the walls.
+
+Take the water if it is out. Take the battery. Leave the note. Do not stay the night.`
+  },
+  'l7-cable': {
+    title: 'NOTE — wrapped around the cable at the second spire',
+    body: `Tied this here so the next one finds it about a minute before the air does.
+
+Follow the cable down. It is anchored at the doorway and at the cave, and it is knotted at three spires: two, three, four pulls. Each of those spires breaks the surface of the water — a pocket of air under the rock, kept there since before anyone came down. Swim up the rock, not the cable. The bubbles will find you.
+
+Do not follow the cable past the third spire. It ends at the cave, yes, but between here and there the water stops being water and starts being a mouth. Past forty metres the light goes out of everything and something in it notices.
+
+If it comes up at you: your flashlight. Everything else down here has lived without light for a very long time, and that one cannot bear it. It will fold away from the beam.
+
+Tiny is a different problem. Tiny hears. If you hear a long, low sound like a hull being struck, it is already turning, and the only thing that will stop it is noise loud enough to hurt: the bell at the pipe circle, or nothing at all — go still, let it pass, and do not swim.`
   }
 }
 

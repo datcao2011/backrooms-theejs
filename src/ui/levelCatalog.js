@@ -169,6 +169,22 @@ export const LEVEL_CATALOG = [
     wiki: 'https://backrooms-wiki.wikidot.com/level-6'
   },
   {
+    id: 'level7',
+    num: 7,
+    name: 'Thalassophobia',
+    cls: 4,
+    summary: 'An ocean under a concrete ceiling. The doorway is 4.5 m above the water — and you have to hold your breath.',
+    aliases: ['ocean', 'sea', 'water', 'thalassophobia', 'dive', 'swim', 'breath', 'entrance room', 'tiny', 'thing'],
+    quote: 'An impossibly large ocean that seems to stretch infinitely in all directions, with a high concrete ceiling suspended above the water. The entrance room is the most habitable point in the level and should be used as a home base. Dropping a rope or ladder from the doorway to the surface of the ocean is essential — it is the only conceivable way to climb back up to safety.',
+    objective: 'Step through the <b>doorway</b> into the sea. <b>DIVE</b> with the sprint key (SPRINT / SHIFT) and <b>RISE</b> with the jump key (SPACE) — on mobile it is the <b>DIVE</b> button, and JUMP held swims up. Watch the new <b>BREATH</b> bar: black out and your sanity goes. Follow the <b>guide cable</b> and its three <b>air pockets</b> down to the cave in the mountain (46 m) — Level 8. The <b>pipes and pillars</b> 95 m west and 78 m down hide a wooden door: Level 9.',
+    hudObjective: 'Step through the doorway into the sea. DIVE (sprint key) / RISE (jump key). Follow the guide cable down to the cave — breathe at the air pockets. The BREATH bar has to last the dive.',
+    hudObjectiveAlt: 'The entrance room is the only dry floor here. The sea is 4.5 m below the doorway.',
+    toast: 'Level 7 — Thalassophobia. The doorway opens onto open water, four and a half metres down. The room behind you is the only dry floor in the level. The lamp still works. The rope still holds.',
+    collapse: 'You come to on the carpet of the entrance room, soaked through, the fluorescent buzzing above you. The doorway is still open. The sea below it has not moved.',
+    rating: ['Unsafe.', 'Unsecure.', 'Presence of Hostile Entities.'],
+    wiki: 'https://backrooms-wiki.wikidot.com/level-7'
+  },
+  {
     id: 'level9',
     num: 9,
     name: 'The Suburbs',
